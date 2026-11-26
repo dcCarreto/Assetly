@@ -161,4 +161,13 @@ public class CamadaInterfaceTests
         finalizou.ShouldBeTrue();
         fechada.ShouldBeTrue();
     });
+
+    [Fact]
+    public void TestesDeInterfaceNuncaIniciamOProgramaDeVerdade() => InterfaceWpf.Executar(() =>
+    {
+        // Com o App do Assetly, o OnStartup abriria o banco de produção e a janela principal no meio dos testes.
+        System.Windows.Application.Current.ShouldNotBeOfType<Assetly.Apresentacao.App>();
+        System.Windows.Application.Current.MainWindow.ShouldBeNull();
+        Assetly.Apresentacao.RegistroErros.DiretorioLogs.ShouldStartWith(Path.GetTempPath());
+    });
 }
