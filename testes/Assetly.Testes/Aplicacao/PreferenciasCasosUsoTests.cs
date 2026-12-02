@@ -33,6 +33,20 @@ public class PreferenciasCasosUsoTests
     }
 
     [Fact]
+    public void ModuloNovoEntraDepoisDoAnteriorMantendoAOrdemDoUsuario()
+    {
+        var repositorio = new RepositorioConfiguracaoPreferenciasMemoria();
+        new SincronizarModulosPreferencias(repositorio).Executar(["Painel", "Bens", "Patrimônio", "Backup"]);
+        var configuracao = repositorio.Obter();
+        configuracao.MoverModuloParaCima("Backup");
+        repositorio.Salvar(configuracao);
+
+        var atualizada = new SincronizarModulosPreferencias(repositorio).Executar(["Painel", "Bens", "Patrimônio", "Finanças", "Backup", "Novo"]);
+
+        atualizada.OrdemModulos.ShouldBe(["Painel", "Bens", "Backup", "Novo", "Patrimônio", "Finanças"]);
+    }
+
+    [Fact]
     public void DeveDefinirTema()
     {
         var repositorio = new RepositorioConfiguracaoPreferenciasMemoria();

@@ -68,11 +68,13 @@ public sealed class ConfiguracaoPreferencias
     {
         var validos = titulosAtuais.ToHashSet();
         _ordemModulos.RemoveAll(titulo => !validos.Contains(titulo));
-        foreach (var titulo in titulosAtuais)
+        // Um módulo novo entra logo depois do que o antecede na ordem padrão (e não no fim, depois de Backup).
+        for (var i = 0; i < titulosAtuais.Count; i++)
         {
-            if (!_ordemModulos.Contains(titulo))
+            if (!_ordemModulos.Contains(titulosAtuais[i]))
             {
-                _ordemModulos.Add(titulo);
+                var anterior = i == 0 ? -1 : _ordemModulos.IndexOf(titulosAtuais[i - 1]);
+                _ordemModulos.Insert(anterior + 1, titulosAtuais[i]);
             }
         }
 

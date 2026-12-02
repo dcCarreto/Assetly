@@ -5,6 +5,7 @@ using Assetly.Dominio.Backup;
 using Assetly.Dominio.Bem;
 using Assetly.Dominio.Compartilhado;
 using Assetly.Dominio.Documento;
+using Assetly.Dominio.Financeiro;
 using Assetly.Dominio.Garantia;
 using Assetly.Dominio.Manutencao;
 using Assetly.Dominio.Preferencias;
@@ -84,6 +85,10 @@ internal static partial class Formatador
         StatusDespesa v => RotuloStatusDespesa(v),
         TipoImovel v => RotuloTipoImovel(v),
         SituacaoImovel v => RotuloSituacaoImovel(v),
+        TipoConta v => RotuloTipoConta(v),
+        TipoLancamento v => v switch { TipoLancamento.Receita => "Receita", TipoLancamento.Transferencia => "Transferência", _ => "Despesa" },
+        StatusLancamento v => v switch { StatusLancamento.Pago => "Pago", StatusLancamento.Atrasado => "Atrasado", _ => "Previsto" },
+        TipoCategoria v => v == TipoCategoria.Receita ? "Receita" : "Despesa",
         _ => RegexSeparadorMaiuscula().Replace(valor.ToString(), " $1").ToLowerInvariant()
     };
 
@@ -330,6 +335,29 @@ internal static partial class Formatador
         valor is null ? ValorAusente : valor.Value.ToString("N" + casas, CulturaMonetaria);
 
     internal static string Inteiro(int? valor) => valor?.ToString(CulturaMonetaria) ?? ValorAusente;
+
+    /// <summary>Valor com sinal (saldo negativo, saída de dinheiro): "-R$ 70,00" ou "USD -70,00".</summary>
+    internal static string Valor(decimal valor, string moeda) =>
+        moeda == "BRL" ? valor.ToString("C2", CulturaMonetaria) : $"{moeda} {valor.ToString("N2", CulturaMonetaria)}";
+
+    /// <summary>Soma com sinal agrupando por moeda (como <see cref="Total"/>, mas aceita negativos).</summary>
+    internal static string TotalComSinal(IEnumerable<(decimal Valor, string Moeda)> valores)
+    {
+        var porMoeda = valores.GroupBy(v => v.Moeda).OrderBy(g => g.Key == "BRL" ? 0 : 1).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => Valor(g.Sum(v => v.Valor), g.Key)).ToList();
+        return porMoeda.Count == 0 ? Valor(0, "BRL") : string.Join(" + ", porMoeda);
+    }
+
+    private static string RotuloTipoConta(TipoConta valor) => valor switch
+    {
+        TipoConta.ContaCorrente => "Conta corrente",
+        TipoConta.Poupanca => "Poupança",
+        TipoConta.Carteira => "Dinheiro (carteira)",
+        TipoConta.Investimento => "Conta de investimento",
+        TipoConta.CartaoCredito => "Cartão de crédito",
+        TipoConta.Beneficio => "Benefício (VR/VA)",
+        _ => "Outra"
+    };
 
     [GeneratedRegex("(?<!^)([A-Z])")]
     private static partial Regex RegexSeparadorMaiuscula();

@@ -244,7 +244,7 @@ public sealed class Lancamentos(FonteFinanceira fonte)
 
         ValidarCategoria(comando.Tipo, comando.Categoria);
         lancamento.Atualizar(comando.Tipo, conta.Id, comando.ContaDestino, Dinheiro.De(comando.Valor, conta.Moeda), comando.Data, comando.Descricao,
-            comando.Categoria, comando.Titular, comando.Bem, comando.Observacoes);
+            comando.Categoria, comando.Titular ?? conta.TitularId, comando.Bem, comando.Observacoes);
         lancamento.DefinirRecorrencia(comando.Recorrente && lancamento.TotalParcelas is null);
         lancamento.DefinirFatura(comando.FaturaReferencia);
         if (lancamento.PagoEm != comando.PagoEm)

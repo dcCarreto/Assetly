@@ -91,6 +91,7 @@ internal sealed class TelaPrincipal
         _modulos.Add(new ModuloPainel(_contexto, IrParaModulo));
         _modulos.Add(new ModuloBens(_contexto));
         _modulos.Add(new ModuloPatrimonio(_contexto));
+        _modulos.Add(ModuloFinancas.Criar(_contexto));
         _modulos.Add(new ModuloGarantias(_contexto));
         _modulos.Add(new ModuloManutencoes(_contexto));
         _modulos.Add(new ModuloDocumentos(_contexto));
@@ -415,6 +416,7 @@ internal sealed class TelaPrincipal
         "Painel" => "",
         "Bens" => "",
         "Patrimônio" => "",
+        "Finanças" => "",
         "Garantias" => "",
         "Manutenções" => "",
         "Documentos" => "",
