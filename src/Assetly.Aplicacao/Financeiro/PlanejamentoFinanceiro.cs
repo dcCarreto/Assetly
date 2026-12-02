@@ -195,6 +195,26 @@ public sealed class PlanejamentoFinanceiro(FonteFinanceira fonte, IRepositorioOr
                 null, false));
         }
 
+        // DARF da renda variável do mês passado (e de antes, ainda sem pagamento lançado na categoria DARF).
+        var vendas = _fonte.Ativos.Listar().Select(a => Carteira.Posicao(a, _fonte.Operacoes.Listar(), _ => [], hoje)).SelectMany(p => p.Vendas).ToList();
+        if (vendas.Count > 0)
+        {
+            var darfsPagos = movimentos.Where(m => m.Categoria == CategoriasPadrao.Id(CategoriasPadrao.Darf) && m.PagoEm is not null).ToList();
+            var meses = ImpostoRenda.Apurar(vendas, hoje.Year).Concat(hoje.Month == 1 ? ImpostoRenda.Apurar(vendas, hoje.Year - 1) : []);
+            foreach (var mes in meses.Where(m => m.Darf6015 + m.Darf4600 > 0 && m.Mes < new DateOnly(hoje.Year, hoje.Month, 1)
+                                                 && m.Vencimento >= hoje.AddDays(-60) && m.Vencimento <= hoje.AddDays(10)))
+            {
+                var pago = darfsPagos.Any(d => d.PagoEm >= mes.Mes.AddMonths(1) && d.PagoEm <= mes.Vencimento.AddDays(60));
+                if (!pago)
+                {
+                    var vencido = mes.Vencimento < hoje;
+                    pendencias.Add(new PendenciaFinanceira($"darf:{mes.Mes:yyyyMM}:{(vencido ? "vencido" : "vence")}", vencido ? "DARF vencido" : "DARF a pagar",
+                        $"Imposto sobre investimentos de {mes.Mes:MM/yyyy}: {Valor(mes.Darf6015 + mes.Darf4600, MoedaOrcamento)} — vence em {Data(mes.Vencimento)}"
+                        + " (lance o pagamento na categoria DARF)", mes.Vencimento, vencido));
+                }
+            }
+        }
+
         foreach (var meta in Metas(hoje, movimentos).Where(p => p.PrazoVencido))
         {
             pendencias.Add(new PendenciaFinanceira($"meta:{meta.Meta.Id.Valor}", "Meta com prazo vencido",

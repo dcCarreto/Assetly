@@ -20,7 +20,7 @@ internal static class ModuloInvestimentos
     {
         var operacoes = new PaginaOperacoes(contexto);
         var carteira = new PaginaCarteira(contexto, operacoes);
-        return new ModuloComAbas(Titulo, "Carteira e operações", () => carteira.Quantidade, carteira, operacoes);
+        return new ModuloComAbas(Titulo, "Carteira, operações e IR", () => carteira.Quantidade, carteira, operacoes, new PaginaImpostoRenda(contexto));
     }
 
     internal static string Quantidade(decimal quantidade) => quantidade.ToString("#,##0.########", CultureInfo.GetCultureInfo("pt-BR"));
@@ -399,5 +399,101 @@ internal sealed class PaginaOperacoes : IPagina
 
         _contexto.Investimentos().ExcluirOperacao(linha.Id);
         _contexto.NotificarAlteracao();
+    }
+}
+
+internal sealed record ApuracaoLinha(
+    DateOnly Id, string Mes, string VendasAcoes, string Comum, string DayTrade, string Fii, string Cripto, string Imposto, string IrRetido, string Darf,
+    string Vencimento, string Status, string StatusClasse, string LinhaClasse, ApuracaoMes Origem)
+{
+    public decimal DarfOrdenacao => Origem.Darf6015 + Origem.Darf4600;
+}
+
+/// <summary>Imposto de renda dos investimentos: apuração mês a mês (DARF 6015 e 4600), prejuízos a compensar e o relatório
+/// para a declaração.</summary>
+internal sealed class PaginaImpostoRenda : IPagina
+{
+    private readonly ContextoAplicacao _contexto;
+    private readonly DataGrid _tabela = new();
+    private readonly FiltroTabela<ApuracaoLinha> _filtro;
+    private readonly ComboBox _ano;
+    private readonly TextBlock _resumoEsquerda = new();
+    private readonly TextBlock _resumoDireita = new();
+
+    public string Titulo => "Imposto de renda";
+    public UIElement Conteudo { get; }
+
+    internal PaginaImpostoRenda(ContextoAplicacao contexto)
+    {
+        _contexto = contexto;
+        ConfigurarTabela();
+        var anos = Enumerable.Range(0, 6).Select(i => Hoje().Year - i).Select(a => new ItemValor<int>(a, a.ToString(CultureInfo.InvariantCulture))).ToList();
+        _ano = ApoioFichas.ComboItens(anos, a => a == Hoje().Year);
+        _ano.Width = 90;
+        _ano.ToolTip = "Ano-calendário";
+        _ano.SelectionChanged += (_, _) => Atualizar();
+        var relatorio = BotaoPrimarioCriacao("Relatório para o IRPF", () => RelatorioIrpfApoio.Gerar(_contexto));
+        var direita = UiApoio.Linha(10, _ano, relatorio);
+
+        _filtro = new FiltroTabela<ApuracaoLinha>(_tabela, l => l.Id, l => l.Mes,
+        [
+            new("Todos os meses", _ => true),
+            new("Com vendas", l => l.Origem.TemMovimento),
+            new("Com DARF", l => l.DarfOrdenacao > 0)
+        ]) { TextoSemRegistros = "Nenhuma venda de ações, ETFs, BDRs, FIIs ou cripto neste ano — nada a apurar mês a mês. Proventos e renda fixa vão para o relatório do IRPF." };
+
+        Conteudo = TelaComTabela(Titulo, "Apuração mensal da renda variável e o DARF de cada mês.", direita,
+            _filtro.Barra, _tabela, BarraContextual(_tabela, [], []), BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+    }
+
+    public void Atualizar()
+    {
+        var ano = _ano.SelectedItem is ItemValor<int> item ? item.Valor : Hoje().Year;
+        var resumo = _contexto.Investimentos().ResumoIr(ano);
+        var hoje = Hoje();
+        string R(decimal valor) => Formatador.Valor(valor, ApoioFichas.MoedaPadrao);
+        string Resultado(ApuracaoMes mes, GrupoIr grupo) =>
+            mes.Grupos.FirstOrDefault(g => g.Grupo == grupo) is { } g && (g.Vendas > 0 || g.Resultado != 0) ? R(g.Resultado) : Formatador.TextoOuTraco(null);
+
+        _resumoEsquerda.Text = $"DARF no ano {R(resumo.Meses.Sum(m => m.Darf6015 + m.Darf4600))} · isentos {R(resumo.GanhoIsentoAcoes)}";
+        _resumoDireita.Text = $"A compensar: comum {R(resumo.PrejuizoComum)} · DT {R(resumo.PrejuizoDayTrade)} · FII {R(resumo.PrejuizoFii)}";
+        var cultura = CultureInfo.GetCultureInfo("pt-BR");
+        _filtro.AtualizarDados(resumo.Meses.Select(m =>
+        {
+            var darf = m.Darf6015 + m.Darf4600;
+            var (status, classe, linha) = darf > 0 ? (m.Vencimento < hoje ? ("Venceu", "etiqueta-vencida", "linha-perigo") : ("A pagar", "etiqueta-a-vencer", "linha-aviso"))
+                : m.AcumuladoParaProximo > 0 ? ("Abaixo de R$ 10", "etiqueta-informativo", "linha-informativa")
+                : m.GanhoIsentoAcoes > 0 || m.GanhoIsentoCripto > 0 ? ("Isento", "etiqueta-em-dia", "linha-ok")
+                : m.TemMovimento ? ("Sem imposto", "etiqueta-em-dia", "linha-ok")
+                : ("Sem vendas", "etiqueta-arquivado", "linha-neutra");
+            var nomeMes = m.Mes.ToString("MMMM", cultura);
+            return new ApuracaoLinha(m.Mes, char.ToUpperInvariant(nomeMes[0]) + nomeMes[1..], m.VendasAcoes > 0 ? R(m.VendasAcoes) : Formatador.TextoOuTraco(null),
+                Resultado(m, GrupoIr.Comum), Resultado(m, GrupoIr.DayTrade), Resultado(m, GrupoIr.Fii), Resultado(m, GrupoIr.Cripto),
+                R(m.ImpostoRendaVariavel + m.Darf4600), m.IrRetido > 0 ? R(m.IrRetido) : Formatador.TextoOuTraco(null), darf > 0 ? R(darf) : Formatador.TextoOuTraco(null),
+                darf > 0 ? Formatador.Data(m.Vencimento) : Formatador.TextoOuTraco(null), status, classe, linha, m);
+        }).ToList());
+    }
+
+    private void ConfigurarTabela()
+    {
+        TabelaApoio.AplicarEstiloBase(_tabela);
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Mês", nameof(ApuracaoLinha.Mes), Estrela(1), 90, estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ApuracaoLinha.Status), nameof(ApuracaoLinha.StatusClasse), new DataGridLength(120)));
+        var vendas = TabelaApoio.ColunaTextoMono("Vendas ações", nameof(ApuracaoLinha.VendasAcoes), new DataGridLength(110));
+        _tabela.Columns.Add(vendas);
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Comum", nameof(ApuracaoLinha.Comum), new DataGridLength(105)));
+        var dayTrade = TabelaApoio.ColunaTextoMono("Day trade", nameof(ApuracaoLinha.DayTrade), new DataGridLength(100));
+        _tabela.Columns.Add(dayTrade);
+        var fii = TabelaApoio.ColunaTextoMono("FII", nameof(ApuracaoLinha.Fii), new DataGridLength(100));
+        _tabela.Columns.Add(fii);
+        var cripto = TabelaApoio.ColunaTextoMono("Cripto", nameof(ApuracaoLinha.Cripto), new DataGridLength(100));
+        _tabela.Columns.Add(cripto);
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Imposto", nameof(ApuracaoLinha.Imposto), new DataGridLength(100)));
+        var retido = TabelaApoio.ColunaTextoMono("IR retido", nameof(ApuracaoLinha.IrRetido), new DataGridLength(90));
+        _tabela.Columns.Add(retido);
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("DARF", nameof(ApuracaoLinha.Darf), new DataGridLength(100), nameof(ApuracaoLinha.DarfOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Vence", nameof(ApuracaoLinha.Vencimento), new DataGridLength(96)));
+        TabelaApoio.ColunasOpcionais(_tabela, retido, cripto, dayTrade, vendas, fii);
+        TabelaApoio.ConfigurarLinhas<ApuracaoLinha>(_tabela, l => l.LinhaClasse);
     }
 }

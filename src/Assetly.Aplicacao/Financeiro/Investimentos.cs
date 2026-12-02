@@ -102,6 +102,10 @@ public sealed class Investimentos(FonteFinanceira fonte, IRepositorioIndice indi
         return _fonte.Ativos.Listar().Select(a => Financeiro.Carteira.Posicao(a, operacoes, indices, hoje)).ToList();
     }
 
+    /// <summary>Imposto de renda do ano: apuração mensal, DARFs e o que vai para a declaração.</summary>
+    public ResumoIrFinanceiro ResumoIr(int ano) =>
+        ImpostoRenda.Resumir(ano, _fonte.Ativos.Listar(), _fonte.Operacoes.Listar(), _fonte.Contas.Listar(), new LivroCaixa(_fonte).Movimentos(), Indices());
+
     /// <summary>Séries guardadas, lidas uma vez por consulta.</summary>
     public Func<SerieIndice, IReadOnlyList<ValorIndice>> Indices()
     {

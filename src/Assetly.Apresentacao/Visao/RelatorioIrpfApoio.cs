@@ -42,9 +42,10 @@ internal static class RelatorioIrpfApoio
         }
 
         var relatorio = contexto.GerarRelatorioIrpf().Executar(escolhido);
-        File.WriteAllText(dialogo.FileName, relatorio.ParaTexto(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        var financeiro = contexto.Investimentos().ResumoIr(escolhido);
+        File.WriteAllText(dialogo.FileName, relatorio.ParaTexto() + financeiro.ParaTexto(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         if (MostrarConfirmacao("Relatório salvo",
-                $"{relatorio.Pagamentos.Count} prestador(es) de saúde · total dedutível {Formatador.Dinheiro(Dominio.Compartilhado.Dinheiro.De(relatorio.TotalDedutivel, "BRL"))} · {relatorio.Bens.Count} bem(ns).\n\n{dialogo.FileName}\n\nDeseja abrir o relatório agora?",
+                $"{relatorio.Pagamentos.Count} prestador(es) de saúde · total dedutível {Formatador.Dinheiro(Dominio.Compartilhado.Dinheiro.De(relatorio.TotalDedutivel, "BRL"))} · {relatorio.Bens.Count} bem(ns) · {financeiro.Bens.Count} investimento(s) e conta(s).\n\n{dialogo.FileName}\n\nDeseja abrir o relatório agora?",
                 "Abrir"))
         {
             Process.Start(new ProcessStartInfo(dialogo.FileName) { UseShellExecute = true });
