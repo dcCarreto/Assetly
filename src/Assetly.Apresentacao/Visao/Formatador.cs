@@ -89,6 +89,9 @@ internal static partial class Formatador
         TipoLancamento v => v switch { TipoLancamento.Receita => "Receita", TipoLancamento.Transferencia => "Transferência", _ => "Despesa" },
         StatusLancamento v => v switch { StatusLancamento.Pago => "Pago", StatusLancamento.Atrasado => "Atrasado", _ => "Previsto" },
         TipoCategoria v => v == TipoCategoria.Receita ? "Receita" : "Despesa",
+        ClasseAtivo v => RotuloClasseAtivo(v),
+        TipoOperacao v => v switch { TipoOperacao.Compra => "Compra", TipoOperacao.Venda => "Venda", TipoOperacao.Dividendo => "Dividendo", TipoOperacao.Jcp => "JCP", TipoOperacao.Rendimento => "Rendimento", _ => "Amortização" },
+        Indexador v => v switch { Indexador.Cdi => "% do CDI", Indexador.Selic => "% da Selic", Indexador.Ipca => "IPCA + taxa", _ => "Prefixado" },
         _ => RegexSeparadorMaiuscula().Replace(valor.ToString(), " $1").ToLowerInvariant()
     };
 
@@ -347,6 +350,20 @@ internal static partial class Formatador
             .Select(g => Valor(g.Sum(v => v.Valor), g.Key)).ToList();
         return porMoeda.Count == 0 ? Valor(0, "BRL") : string.Join(" + ", porMoeda);
     }
+
+    private static string RotuloClasseAtivo(ClasseAtivo valor) => valor switch
+    {
+        ClasseAtivo.Acao => "Ação",
+        ClasseAtivo.Fii => "Fundo imobiliário (FII)",
+        ClasseAtivo.Etf => "ETF",
+        ClasseAtivo.Bdr => "BDR",
+        ClasseAtivo.RendaFixa => "Renda fixa (CDB, LCI, LCA...)",
+        ClasseAtivo.TesouroDireto => "Tesouro Direto",
+        ClasseAtivo.Fundo => "Fundo de investimento",
+        ClasseAtivo.Cripto => "Criptomoeda",
+        ClasseAtivo.Previdencia => "Previdência (PGBL/VGBL)",
+        _ => "Outro"
+    };
 
     private static string RotuloTipoConta(TipoConta valor) => valor switch
     {

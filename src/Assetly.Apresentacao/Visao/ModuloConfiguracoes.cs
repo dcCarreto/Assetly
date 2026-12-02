@@ -84,7 +84,7 @@ internal sealed class ModuloConfiguracoes : IModulo
         var cabecalho = CabecalhoTela("Configurações", "Personalize aparência, navegação e comportamento do Assetly.", null);
         cabecalho.Margin = new Thickness(0, 0, 0, 14);
 
-        var cartoes = UiApoio.Coluna(14, CardVersao(preferenciasIniciais.AtualizarAutomaticamente), cardAparencia, cardModulos, cardAtualizacao, CardSegundoPlanoPrivacidade(), CardDadosLocais());
+        var cartoes = UiApoio.Coluna(14, CardVersao(preferenciasIniciais.AtualizarAutomaticamente), cardAparencia, cardModulos, cardAtualizacao, CardCotacoes(), CardSegundoPlanoPrivacidade(), CardDadosLocais());
 
         var rolagem = new ScrollViewer { Content = cartoes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var raiz = new Grid { Margin = new Thickness(18, 16, 20, 18) };
@@ -183,6 +183,52 @@ internal sealed class ModuloConfiguracoes : IModulo
     }
 
     /// <summary>Bandeja + iniciar com o Windows (para as notificações funcionarem com a janela fechada) e PIN de abertura.</summary>
+    /// <summary>Cotações online: o que é enviado e a quem, a opção de obter sozinho (liga e desliga a qualquer momento) e o botão.</summary>
+    private Border CardCotacoes()
+    {
+        var recursos = Application.Current.Resources;
+        var configuracao = _contexto.RepositorioConfiguracaoFinanceira.Obter();
+        var automatica = CaixaMarcacao($"Obter cotações e índices automaticamente (ao abrir e a cada {Aplicacao.Financeiro.ObterCotacoes.IntervaloHoras} horas)",
+            configuracao.CotacoesAutomaticas);
+        var estado = UiApoio.Texto(string.Empty, 12, FontWeights.Normal, (Brush)recursos["TextSecondary"]);
+        void Atualizar()
+        {
+            var atual = _contexto.RepositorioConfiguracaoFinanceira.Obter();
+            estado.Text = atual.CotacoesAtualizadasEm is { } em
+                ? $"Última atualização: {Formatador.DataHora(em.LocalDateTime)}."
+                : "Ainda não foram obtidas cotações neste computador.";
+        }
+
+        automatica.Click += (_, _) => ExecutarComTratamento(() =>
+        {
+            var ligar = automatica.IsChecked == true;
+            if (ligar && !CotacoesApoio.AceitarAviso(_contexto))
+            {
+                automatica.IsChecked = false;
+                return;
+            }
+
+            var atual = _contexto.RepositorioConfiguracaoFinanceira.Obter();
+            _contexto.RepositorioConfiguracaoFinanceira.Salvar(atual with { CotacoesAutomaticas = ligar });
+            if (ligar)
+            {
+                CotacoesApoio.ObterSeDevida(_contexto);
+            }
+        });
+        var obter = BotaoSecundario("Obter cotações agora", () =>
+        {
+            CotacoesApoio.ObterAgora(_contexto);
+            Atualizar();
+        });
+        obter.HorizontalAlignment = HorizontalAlignment.Left;
+        Atualizar();
+
+        var nota = UiApoio.Texto(_contexto.DeclaracaoCotacoes + " Desligado, o Assetly só acessa esses serviços quando você clica em \"Obter cotações\".",
+            11.5, FontWeights.Normal, (Brush)recursos["TextMuted"]);
+        nota.TextWrapping = TextWrapping.Wrap;
+        return CardConfiguracao("Cotações online", UiApoio.Coluna(10, automatica, estado, obter, nota));
+    }
+
     private Border CardSegundoPlanoPrivacidade()
     {
         var recursos = Application.Current.Resources;

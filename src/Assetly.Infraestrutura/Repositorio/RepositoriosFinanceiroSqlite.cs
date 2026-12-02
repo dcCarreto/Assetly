@@ -1,4 +1,5 @@
 using Assetly.Aplicacao.Repositorio;
+using Assetly.Aplicacao.Servico;
 using Assetly.Dominio.Bem;
 using Assetly.Dominio.Financeiro;
 using Assetly.Infraestrutura.Banco;
@@ -224,14 +225,24 @@ public sealed class RepositorioConfiguracaoFinanceiraSqlite(FabricaConexaoSqlite
     private readonly ExecutorSqlite _executor = new(fabricaConexao);
 
     public ConfiguracaoFinanceira Obter() =>
-        _executor.Consultar("SELECT * FROM configuracao_financeira WHERE id = 1", leitor => new ConfiguracaoFinanceira(LeituraFinanceira.Conta(leitor, "conta_padrao_id")),
+        _executor.Consultar("SELECT * FROM configuracao_financeira WHERE id = 1", leitor => new ConfiguracaoFinanceira(
+                LeituraFinanceira.Conta(leitor, "conta_padrao_id"),
+                leitor.GetInt64(leitor.GetOrdinal("cotacoes_automaticas")) != 0,
+                leitor.GetInt64(leitor.GetOrdinal("aviso_cotacoes_aceito")) != 0,
+                ConversorSqlite.DataHora(leitor, "cotacoes_atualizadas_em")),
             "Não foi possível ler a configuração do financeiro").FirstOrDefault() ?? new ConfiguracaoFinanceira(null);
 
     public void Salvar(ConfiguracaoFinanceira configuracao) =>
         _executor.Executar("""
-            INSERT INTO configuracao_financeira (id, conta_padrao_id) VALUES (1, $conta)
-            ON CONFLICT(id) DO UPDATE SET conta_padrao_id = excluded.conta_padrao_id
-            """, "Não foi possível salvar a configuração do financeiro", ("$conta", LeituraFinanceira.Texto(configuracao.ContaPadrao?.Valor)));
+            INSERT INTO configuracao_financeira (id, conta_padrao_id, cotacoes_automaticas, aviso_cotacoes_aceito, cotacoes_atualizadas_em)
+            VALUES (1, $conta, $automaticas, $aviso, $atualizadas)
+            ON CONFLICT(id) DO UPDATE SET conta_padrao_id = excluded.conta_padrao_id, cotacoes_automaticas = excluded.cotacoes_automaticas,
+                aviso_cotacoes_aceito = excluded.aviso_cotacoes_aceito, cotacoes_atualizadas_em = excluded.cotacoes_atualizadas_em
+            """, "Não foi possível salvar a configuração do financeiro",
+            ("$conta", LeituraFinanceira.Texto(configuracao.ContaPadrao?.Valor)),
+            ("$automaticas", configuracao.CotacoesAutomaticas ? 1 : 0),
+            ("$aviso", configuracao.AvisoCotacoesAceito ? 1 : 0),
+            ("$atualizadas", ConversorSqlite.Nulo(ConversorSqlite.Texto(configuracao.CotacoesAtualizadasEm))));
 }
 
 public sealed class RepositorioOrcamentoSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioOrcamento
@@ -287,4 +298,121 @@ public sealed class RepositorioMetaSqlite(FabricaConexaoSqlite fabricaConexao) :
 
     public void Excluir(MetaId id) =>
         _executor.Executar("DELETE FROM metas WHERE id = $id", "Não foi possível excluir a meta", ("$id", id.Valor.ToString()));
+}
+
+public sealed class RepositorioAtivoSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioAtivo
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<Ativo> Listar() =>
+        _executor.Consultar("SELECT * FROM ativos ORDER BY arquivado, nome", Mapear, "Não foi possível listar os investimentos");
+
+    public Ativo? BuscarPorId(AtivoId id) =>
+        _executor.Consultar("SELECT * FROM ativos WHERE id = $id", Mapear, "Não foi possível buscar o investimento", ("$id", id.Valor.ToString())).FirstOrDefault();
+
+    public void Salvar(Ativo ativo) =>
+        _executor.Executar("""
+            INSERT INTO ativos (id, nome, codigo, classe, moeda, conta_id, titular_id, indexador, taxa, vencimento, isento_ir, cnpj, cotacao, cotacao_em,
+                fonte_cotacao, arquivado)
+            VALUES ($id, $nome, $codigo, $classe, $moeda, $conta, $titular, $indexador, $taxa, $vencimento, $isento, $cnpj, $cotacao, $cotacaoEm, $fonte, $arquivado)
+            ON CONFLICT(id) DO UPDATE SET nome = excluded.nome, codigo = excluded.codigo, classe = excluded.classe, moeda = excluded.moeda,
+                conta_id = excluded.conta_id, titular_id = excluded.titular_id, indexador = excluded.indexador, taxa = excluded.taxa,
+                vencimento = excluded.vencimento, isento_ir = excluded.isento_ir, cnpj = excluded.cnpj, cotacao = excluded.cotacao,
+                cotacao_em = excluded.cotacao_em, fonte_cotacao = excluded.fonte_cotacao, arquivado = excluded.arquivado
+            """, "Não foi possível salvar o investimento",
+            ("$id", ativo.Id.Valor.ToString()),
+            ("$nome", ativo.Nome),
+            ("$codigo", ativo.Codigo),
+            ("$classe", ConversorSqlite.EnumParaTexto(ativo.Classe)),
+            ("$moeda", ativo.Moeda),
+            ("$conta", LeituraFinanceira.Texto(ativo.ContaId?.Valor)),
+            ("$titular", LeituraFinanceira.Texto(ativo.TitularId?.Valor)),
+            ("$indexador", ConversorSqlite.Nulo(ativo.Indexador is { } indexador ? ConversorSqlite.EnumParaTexto(indexador) : null)),
+            ("$taxa", ConversorSqlite.Nulo(ConversorSqlite.Texto(ativo.Taxa))),
+            ("$vencimento", ConversorSqlite.Nulo(ConversorSqlite.Texto(ativo.Vencimento))),
+            ("$isento", ativo.IsentoIr ? 1 : 0),
+            ("$cnpj", ativo.Cnpj),
+            ("$cotacao", ConversorSqlite.Nulo(ConversorSqlite.Texto(ativo.Cotacao))),
+            ("$cotacaoEm", ConversorSqlite.Nulo(ConversorSqlite.Texto(ativo.CotacaoEm))),
+            ("$fonte", ativo.FonteCotacao),
+            ("$arquivado", ativo.Arquivado ? 1 : 0));
+
+    public void Excluir(AtivoId id) =>
+        _executor.Executar("DELETE FROM ativos WHERE id = $id", "Não foi possível excluir o investimento", ("$id", id.Valor.ToString()));
+
+    private static Ativo Mapear(SqliteDataReader leitor) =>
+        Ativo.Restaurar(
+            new AtivoId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
+            leitor.GetString(leitor.GetOrdinal("nome")),
+            leitor.GetString(leitor.GetOrdinal("codigo")),
+            ConversorSqlite.EnumDeTexto<ClasseAtivo>(leitor.GetString(leitor.GetOrdinal("classe"))),
+            leitor.GetString(leitor.GetOrdinal("moeda")),
+            LeituraFinanceira.Conta(leitor, "conta_id"),
+            LeituraFinanceira.Bem(leitor, "titular_id"),
+            ConversorSqlite.TextoColuna(leitor, "indexador") is { Length: > 0 } indexador ? ConversorSqlite.EnumDeTexto<Indexador>(indexador) : null,
+            ConversorSqlite.DecimalOpcional(leitor, "taxa"),
+            ConversorSqlite.Data(leitor, "vencimento"),
+            leitor.GetInt64(leitor.GetOrdinal("isento_ir")) != 0,
+            leitor.GetString(leitor.GetOrdinal("cnpj")),
+            ConversorSqlite.DecimalOpcional(leitor, "cotacao"),
+            ConversorSqlite.DataHora(leitor, "cotacao_em"),
+            leitor.GetString(leitor.GetOrdinal("fonte_cotacao")),
+            leitor.GetInt64(leitor.GetOrdinal("arquivado")) != 0);
+}
+
+public sealed class RepositorioOperacaoInvestimentoSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioOperacaoInvestimento
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<OperacaoInvestimento> Listar() =>
+        _executor.Consultar("SELECT * FROM operacoes_investimento ORDER BY data", leitor => OperacaoInvestimento.Restaurar(
+            new OperacaoInvestimentoId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
+            new AtivoId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("ativo_id")))),
+            ConversorSqlite.EnumDeTexto<TipoOperacao>(leitor.GetString(leitor.GetOrdinal("tipo"))),
+            ConversorSqlite.Data(leitor, "data")!.Value,
+            ConversorSqlite.DecimalOpcional(leitor, "quantidade") ?? 0m,
+            ConversorSqlite.DecimalOpcional(leitor, "valor") ?? 0m,
+            ConversorSqlite.DecimalOpcional(leitor, "custos") ?? 0m,
+            ConversorSqlite.DecimalOpcional(leitor, "imposto_retido") ?? 0m,
+            leitor.GetInt64(leitor.GetOrdinal("day_trade")) != 0,
+            leitor.GetString(leitor.GetOrdinal("observacao"))), "Não foi possível listar as operações");
+
+    public void Salvar(OperacaoInvestimento o) =>
+        _executor.Executar("""
+            INSERT INTO operacoes_investimento (id, ativo_id, tipo, data, quantidade, valor, custos, imposto_retido, day_trade, observacao)
+            VALUES ($id, $ativo, $tipo, $data, $quantidade, $valor, $custos, $imposto, $dayTrade, $observacao)
+            ON CONFLICT(id) DO UPDATE SET ativo_id = excluded.ativo_id, tipo = excluded.tipo, data = excluded.data, quantidade = excluded.quantidade,
+                valor = excluded.valor, custos = excluded.custos, imposto_retido = excluded.imposto_retido, day_trade = excluded.day_trade,
+                observacao = excluded.observacao
+            """, "Não foi possível salvar a operação",
+            ("$id", o.Id.Valor.ToString()),
+            ("$ativo", o.AtivoId.Valor.ToString()),
+            ("$tipo", ConversorSqlite.EnumParaTexto(o.Tipo)),
+            ("$data", ConversorSqlite.Texto(o.Data)!),
+            ("$quantidade", ConversorSqlite.Texto(o.Quantidade)!),
+            ("$valor", ConversorSqlite.Texto(o.Valor)!),
+            ("$custos", ConversorSqlite.Texto(o.Custos)!),
+            ("$imposto", ConversorSqlite.Texto(o.ImpostoRetido)!),
+            ("$dayTrade", o.DayTrade ? 1 : 0),
+            ("$observacao", o.Observacao));
+
+    public void Excluir(OperacaoInvestimentoId id) =>
+        _executor.Executar("DELETE FROM operacoes_investimento WHERE id = $id", "Não foi possível excluir a operação", ("$id", id.Valor.ToString()));
+}
+
+public sealed class RepositorioIndiceSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioIndice
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<ValorIndice> Listar(SerieIndice serie) =>
+        _executor.Consultar("SELECT data, valor FROM indices_economicos WHERE serie = $serie ORDER BY data", leitor => new ValorIndice(
+            ConversorSqlite.Data(leitor, "data")!.Value, ConversorSqlite.DecimalOpcional(leitor, "valor") ?? 0m),
+            "Não foi possível ler os índices", ("$serie", (int)serie));
+
+    public void Salvar(SerieIndice serie, IEnumerable<ValorIndice> valores) =>
+        _executor.ExecutarEmLote("""
+            INSERT INTO indices_economicos (serie, data, valor) VALUES ($serie, $data, $valor)
+            ON CONFLICT(serie, data) DO UPDATE SET valor = excluded.valor
+            """, "Não foi possível salvar os índices",
+            valores.Select(v => new (string, object)[] { ("$serie", (int)serie), ("$data", ConversorSqlite.Texto(v.Data)!), ("$valor", ConversorSqlite.Texto(v.Valor)!) }));
 }

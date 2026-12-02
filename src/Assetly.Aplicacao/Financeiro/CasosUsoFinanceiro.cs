@@ -61,7 +61,7 @@ public sealed class GerenciarContas(FonteFinanceira fonte)
 
         if (_fonte.Configuracao.Obter().ContaPadrao == id)
         {
-            _fonte.Configuracao.Salvar(new ConfiguracaoFinanceira(null));
+            _fonte.Configuracao.Salvar(_fonte.Configuracao.Obter() with { ContaPadrao = null });
         }
 
         _fonte.Contas.Excluir(id);
@@ -316,9 +316,11 @@ public sealed class Lancamentos(FonteFinanceira fonte)
     /// <summary>Conta, categoria e titular de um registro de outro módulo no financeiro (nulo = o padrão).</summary>
     public void DefinirVinculo(OrigemMovimento origem, Guid id, ContaFinanceiraId? conta, CategoriaId? categoria, BemId? titular)
     {
-        if (origem == OrigemMovimento.Lancamento)
+        if (origem is OrigemMovimento.Lancamento or OrigemMovimento.Investimento)
         {
-            throw new InvalidOperationException("para um lançamento do financeiro, use Editar.");
+            throw new InvalidOperationException(origem == OrigemMovimento.Lancamento
+                ? "para um lançamento do financeiro, use Editar."
+                : "a conta de um investimento é escolhida no cadastro dele, em Investimentos.");
         }
 
         if (conta is { } idConta)
@@ -337,7 +339,7 @@ public sealed class Lancamentos(FonteFinanceira fonte)
             Conta(id);
         }
 
-        _fonte.Configuracao.Salvar(new ConfiguracaoFinanceira(conta));
+        _fonte.Configuracao.Salvar(_fonte.Configuracao.Obter() with { ContaPadrao = conta });
     }
 
     /// <summary>Paga (total ou parcialmente) a fatura do cartão que vence em <paramref name="vencimentoFatura"/>: uma

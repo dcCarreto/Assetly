@@ -122,6 +122,7 @@ internal static class FinancasApoio
         OrigemMovimento.Manutencao => "Manutenção",
         OrigemMovimento.Abastecimento => "Abastecimento",
         OrigemMovimento.GastoSaude => "Gasto de saúde",
+        OrigemMovimento.Investimento => "Investimento",
         _ => "Lançamento"
     };
 
@@ -131,6 +132,7 @@ internal static class FinancasApoio
         OrigemMovimento.Manutencao => "Manutenções",
         OrigemMovimento.Abastecimento => "Automóveis › Abastecimentos",
         OrigemMovimento.GastoSaude => "Gastos de saúde",
+        OrigemMovimento.Investimento => "Investimentos › Operações",
         _ => "Automóveis ou Imóveis (aba de contas)"
     };
 

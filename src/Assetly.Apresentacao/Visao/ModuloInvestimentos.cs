@@ -1,0 +1,403 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using Assetly.Aplicacao.Financeiro;
+using Assetly.Dominio.Financeiro;
+using static Assetly.Apresentacao.Visao.AcoesApoio;
+using static Assetly.Apresentacao.Visao.ContextoApoio;
+using static Assetly.Apresentacao.Visao.DialogoApoio;
+using static Assetly.Apresentacao.Visao.FinancasApoio;
+using static Assetly.Apresentacao.Visao.LayoutApoio;
+
+namespace Assetly.Apresentacao.Visao;
+
+/// <summary>Montagem do módulo "Investimentos" a partir das suas páginas.</summary>
+internal static class ModuloInvestimentos
+{
+    internal const string Titulo = "Investimentos";
+
+    internal static ModuloComAbas Criar(ContextoAplicacao contexto)
+    {
+        var operacoes = new PaginaOperacoes(contexto);
+        var carteira = new PaginaCarteira(contexto, operacoes);
+        return new ModuloComAbas(Titulo, "Carteira e operações", () => carteira.Quantidade, carteira, operacoes);
+    }
+
+    internal static string Quantidade(decimal quantidade) => quantidade.ToString("#,##0.########", CultureInfo.GetCultureInfo("pt-BR"));
+
+    internal static string Percentual(decimal? valor) => valor is { } v ? v.ToString("+0.00%;-0.00%;0.00%", CultureInfo.GetCultureInfo("pt-BR")) : "—";
+}
+
+internal sealed record PosicaoLinha(
+    AtivoId Id, string Nome, string Classe, string Quantidade, string PrecoMedio, string Investido, string Atual, string Resultado, string Rentabilidade,
+    string Proventos, string Fonte, string LinhaClasse, PosicaoAtivo Origem)
+{
+    public decimal InvestidoOrdenacao => Origem.Investido;
+    public decimal AtualOrdenacao => Origem.ValorAtual;
+    public decimal ResultadoOrdenacao => Origem.ResultadoAberto;
+    public decimal RentabilidadeOrdenacao => Origem.Rentabilidade ?? 0;
+}
+
+/// <summary>A carteira: cada investimento com quantidade, preço médio, quanto foi investido, quanto vale e o resultado.</summary>
+internal sealed class PaginaCarteira : IPagina
+{
+    private readonly ContextoAplicacao _contexto;
+    private readonly PaginaOperacoes _operacoes;
+    private readonly DataGrid _tabela = new();
+    private readonly FiltroTabela<PosicaoLinha> _filtro;
+    private readonly TextBlock _resumoEsquerda = new();
+    private readonly TextBlock _resumoDireita = new();
+
+    public string Titulo => "Carteira";
+    public UIElement Conteudo { get; }
+    internal int Quantidade { get; private set; }
+
+    internal PaginaCarteira(ContextoAplicacao contexto, PaginaOperacoes operacoes)
+    {
+        _contexto = contexto;
+        _operacoes = operacoes;
+        ConfigurarTabela();
+        var (direita, busca) = CabecalhoBuscaCriacao("Buscar investimento", "Novo investimento", () => AbrirFormulario(_contexto, null));
+        busca.Width = 150;
+        var obter = BotaoSecundario("Obter cotações", () => CotacoesApoio.ObterAgora(_contexto));
+        obter.ToolTip = "Busca na internet o preço de ações, FIIs, ETFs, BDRs e cripto (Yahoo Finance) e os índices CDI, Selic e IPCA (Banco Central). Só os códigos são enviados.";
+        ((Panel)direita).Children.Insert(1, obter);
+
+        _filtro = new FiltroTabela<PosicaoLinha>(_tabela, l => l.Id, l => $"{l.Nome} {l.Classe}",
+        [
+            new("Em carteira", l => !l.Origem.Encerrada && !l.Origem.Ativo.Arquivado),
+            new("Renda variável", l => !l.Origem.Encerrada && l.Origem.Ativo.EhRendaVariavel),
+            new("Renda fixa e Tesouro", l => !l.Origem.Encerrada && l.Origem.Ativo.UsaIndexador),
+            new("Outros", l => !l.Origem.Encerrada && !l.Origem.Ativo.EhRendaVariavel && !l.Origem.Ativo.UsaIndexador),
+            new("Encerrados", l => l.Origem.Encerrada),
+            new("Todos", _ => true)
+        ]) { TextoSemRegistros = "Nenhum investimento. Cadastre ações, FIIs, CDBs, Tesouro, fundos, cripto ou previdência e registre as compras — preço médio, resultado e proventos são calculados." };
+        _filtro.ConectarBusca(busca);
+
+        var contextual = BarraContextual(_tabela,
+        [
+            ("Nova operação", () => _operacoes.AbrirFormulario(null, Selecionada().Origem.Ativo.Id)),
+            ("Informar cotação", () => InformarCotacao(Selecionada().Origem.Ativo)),
+            ("Editar", () => AbrirFormulario(_contexto, Selecionada().Origem.Ativo)),
+            ("Arquivar / reativar", () => Arquivar(Selecionada().Origem.Ativo))
+        ],
+        [
+            ("Excluir", () => Excluir(Selecionada().Origem.Ativo))
+        ]);
+
+        Conteudo = TelaComTabela(Titulo, "Investido, valor de hoje e resultado.", direita,
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+        ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(_contexto, null), () => AbrirFormulario(_contexto, Selecionada().Origem.Ativo),
+            () => Excluir(Selecionada().Origem.Ativo));
+    }
+
+    public void Atualizar()
+    {
+        var posicoes = _contexto.Investimentos().Carteira(Hoje());
+        Quantidade = posicoes.Count(p => !p.Encerrada);
+        var abertas = posicoes.Where(p => !p.Encerrada).ToList();
+        _resumoEsquerda.Text = $"Investido {Formatador.TotalComSinal(abertas.Select(p => (p.Investido, p.Ativo.Moeda)))}"
+            + $" · vale {Formatador.TotalComSinal(abertas.Select(p => (p.ValorAtual, p.Ativo.Moeda)))}"
+            + $" · proventos {Formatador.TotalComSinal(posicoes.Select(p => (p.Proventos, p.Ativo.Moeda)))}";
+        var configuracao = _contexto.RepositorioConfiguracaoFinanceira.Obter();
+        _resumoDireita.Text = configuracao.CotacoesAtualizadasEm is { } em
+            ? $"Cotações de {Formatador.DataHora(em.LocalDateTime)}{(configuracao.CotacoesAutomaticas ? " · automáticas" : string.Empty)}"
+            : "Cotações: use \"Obter cotações\" ou informe à mão";
+
+        _filtro.AtualizarDados(posicoes.Select(p =>
+        {
+            var moeda = p.Ativo.Moeda;
+            var linha = p.Encerrada ? "linha-neutra" : p.ResultadoAberto < 0 ? "linha-aviso" : "linha-ok";
+            return new PosicaoLinha(p.Ativo.Id, p.Ativo.Codigo.Length > 0 ? $"{p.Ativo.Codigo} · {p.Ativo.Nome}" : p.Ativo.Nome, Formatador.TextoEnum(p.Ativo.Classe),
+                ModuloInvestimentos.Quantidade(p.Quantidade), Formatador.Valor(p.PrecoMedio, moeda), Formatador.Valor(p.Investido, moeda),
+                Formatador.Valor(p.ValorAtual, moeda), Formatador.Valor(p.ResultadoAberto, moeda), ModuloInvestimentos.Percentual(p.Rentabilidade),
+                Formatador.Valor(p.Proventos, moeda), p.OrigemValor, linha, p);
+        }).OrderBy(l => l.Origem.Encerrada).ThenByDescending(l => l.Origem.ValorAtual).ToList());
+    }
+
+    private PosicaoLinha Selecionada() => Selecionado<PosicaoLinha>(_tabela, "Selecione um investimento.");
+
+    private void ConfigurarTabela()
+    {
+        TabelaApoio.AplicarEstiloBase(_tabela);
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Investimento", nameof(PosicaoLinha.Nome), Estrela(1.6), 160, estiloBase: "CelulaDestaqueStyle"));
+        var tipo = TabelaApoio.ColunaTexto("Tipo", nameof(PosicaoLinha.Classe), Estrela(1), 110, estiloBase: "CelulaSecundariaStyle");
+        _tabela.Columns.Add(tipo);
+        var quantidade = TabelaApoio.ColunaTextoMono("Qtde.", nameof(PosicaoLinha.Quantidade), new DataGridLength(90));
+        _tabela.Columns.Add(quantidade);
+        var precoMedio = TabelaApoio.ColunaTextoMono("Preço médio", nameof(PosicaoLinha.PrecoMedio), new DataGridLength(110));
+        _tabela.Columns.Add(precoMedio);
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Investido", nameof(PosicaoLinha.Investido), new DataGridLength(120), nameof(PosicaoLinha.InvestidoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Vale hoje", nameof(PosicaoLinha.Atual), new DataGridLength(120), nameof(PosicaoLinha.AtualOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Resultado", nameof(PosicaoLinha.Resultado), new DataGridLength(120), nameof(PosicaoLinha.ResultadoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("%", nameof(PosicaoLinha.Rentabilidade), new DataGridLength(80), nameof(PosicaoLinha.RentabilidadeOrdenacao)));
+        var proventos = TabelaApoio.ColunaTextoMono("Proventos", nameof(PosicaoLinha.Proventos), new DataGridLength(110));
+        _tabela.Columns.Add(proventos);
+        var fonte = TabelaApoio.ColunaTexto("Valor por", nameof(PosicaoLinha.Fonte), new DataGridLength(130), estiloBase: "CelulaSecundariaStyle");
+        _tabela.Columns.Add(fonte);
+        TabelaApoio.ColunasOpcionais(_tabela, fonte, proventos, tipo, precoMedio, quantidade);
+        TabelaApoio.ConfigurarLinhas<PosicaoLinha>(_tabela, l => l.LinhaClasse, null, l => _operacoes.AbrirFormulario(null, l.Origem.Ativo.Id));
+    }
+
+    internal static void AbrirFormulario(ContextoAplicacao contexto, Ativo? ativo)
+    {
+        var classe = Combo(ativo?.Classe ?? ClasseAtivo.Acao);
+        var nome = CampoTexto("Ex.: Petrobras PN, CDB Banco X 110% CDI", ativo?.Nome);
+        var codigo = CampoTexto("PETR4, HGLG11, IVVB11, BTC — vazio na renda fixa", ativo?.Codigo);
+        var moeda = ComboMoeda(ativo?.Moeda);
+        var conta = ComboContas(contexto, ativo?.ContaId, "(nenhuma — não mexe em conta)", c => !c.EhCartao);
+        var titular = ComboTitulares(contexto, ativo?.TitularId);
+        var indexador = ComboItens(Enum.GetValues<Indexador>().Select(i => new ItemValor<Indexador?>(i, Formatador.TextoEnum(i)))
+            .Prepend(new ItemValor<Indexador?>(null, "(sem cálculo — cotação informada)")).ToList(), ativo?.Indexador);
+        var taxa = CampoTexto("% a.a. ou % do índice (110)", TextoValor(ativo?.Taxa));
+        var vencimento = DataPicker(ativo?.Vencimento);
+        var isento = CaixaMarcacao("Isento de IR (LCI, LCA, CRI, CRA, poupança, debênture incentivada)", ativo?.IsentoIr ?? false);
+        var cnpj = CampoTexto("Do emissor, fundo ou corretora (vai para o IRPF)", ativo?.Cnpj);
+
+        void AjustarClasse()
+        {
+            var rendaFixa = ValorEnum<ClasseAtivo>(classe) is ClasseAtivo.RendaFixa or ClasseAtivo.TesouroDireto;
+            indexador.IsEnabled = taxa.IsEnabled = rendaFixa;
+        }
+
+        classe.SelectionChanged += (_, _) => AjustarClasse();
+        AjustarClasse();
+
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "Tipo *", classe);
+        AdicionarCampo(grade, 0, 1, "Código (para a cotação online)", codigo);
+        AdicionarCampo(grade, 1, 0, "Nome *", nome, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 2, 0, "Corretora ou banco (conta)", conta);
+        AdicionarCampo(grade, 2, 1, "Pessoa (titular)", titular);
+        AdicionarCampo(grade, 3, 0, "Moeda *", moeda);
+        AdicionarCampo(grade, 3, 1, "CNPJ", cnpj);
+        AdicionarSecao(grade, 4, "Renda fixa e Tesouro");
+        AdicionarCampo(grade, 5, 0, "Rende por", indexador);
+        AdicionarCampo(grade, 5, 1, "Taxa", taxa);
+        AdicionarCampo(grade, 6, 0, "Vencimento", vencimento);
+        AdicionarCampo(grade, 7, 0, "Imposto de renda", isento, ocupaLinhaToda: true);
+
+        var salvou = MostrarFormulario(ativo is null ? "Novo investimento" : $"Editar: {ativo.Nome}", grade, () =>
+        {
+            var comando = new AtivoComando(nome.Text, codigo.Text, ValorEnum<ClasseAtivo>(classe), MoedaEscolhida(moeda), ContaEscolhida(conta),
+                TitularEscolhido(titular), (indexador.SelectedItem as ItemValor<Indexador?>)?.Valor, DecimalOpcional(taxa.Text), ValorData(vencimento),
+                isento.IsChecked == true, cnpj.Text);
+            if (ativo is null)
+            {
+                contexto.Investimentos().CriarAtivo(comando);
+            }
+            else
+            {
+                contexto.Investimentos().EditarAtivo(ativo.Id, comando);
+            }
+        }, 660);
+
+        if (salvou)
+        {
+            contexto.NotificarAlteracao();
+        }
+    }
+
+    private static ComboBox ComboItens<T>(IReadOnlyList<ItemValor<T>> itens, T selecionado) =>
+        ApoioFichas.ComboItens(itens, v => EqualityComparer<T>.Default.Equals(v, selecionado));
+
+    private void InformarCotacao(Ativo ativo)
+    {
+        var preco = CampoTexto("Vazio = voltar ao cálculo automático", TextoValor(ativo.Cotacao));
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, ativo.UsaIndexador ? "Valor de cada unidade hoje (como no extrato)" : "Preço de cada cota/ação hoje", preco, ocupaLinhaToda: true);
+        if (MostrarFormulario($"Cotação: {ativo.Nome}", grade,
+                () => _contexto.Investimentos().InformarCotacao(ativo.Id, DecimalOpcional(preco.Text), DateTimeOffset.Now), 520))
+        {
+            _contexto.NotificarAlteracao();
+        }
+    }
+
+    private void Arquivar(Ativo ativo)
+    {
+        _contexto.Investimentos().Arquivar(ativo.Id, !ativo.Arquivado);
+        _contexto.NotificarAlteracao();
+    }
+
+    private void Excluir(Ativo ativo)
+    {
+        if (!MostrarConfirmacao("Excluir investimento", $"\"{ativo.Nome}\" será excluído permanentemente. Deseja continuar?", "Excluir"))
+        {
+            return;
+        }
+
+        _contexto.Investimentos().ExcluirAtivo(ativo.Id);
+        _contexto.NotificarAlteracao();
+    }
+}
+
+internal sealed record OperacaoLinha(
+    OperacaoInvestimentoId Id, string Data, string Ativo, string Tipo, string TipoClasse, string Quantidade, string Preco, string Valor, string Custos,
+    string Imposto, string Resultado, string LinhaClasse, OperacaoInvestimento Origem)
+{
+    public DateOnly DataOrdenacao => Origem.Data;
+    public decimal ValorOrdenacao => Origem.Valor;
+}
+
+/// <summary>Compras, vendas, proventos e amortizações. O dinheiro entra e sai da conta da corretora sozinho (no livro-caixa).</summary>
+internal sealed class PaginaOperacoes : IPagina
+{
+    private readonly ContextoAplicacao _contexto;
+    private readonly DataGrid _tabela = new();
+    private readonly FiltroTabela<OperacaoLinha> _filtro;
+    private readonly TextBlock _resumoEsquerda = new();
+    private readonly TextBlock _resumoDireita = new();
+
+    public string Titulo => "Operações";
+    public UIElement Conteudo { get; }
+
+    internal PaginaOperacoes(ContextoAplicacao contexto)
+    {
+        _contexto = contexto;
+        ConfigurarTabela();
+        var (direita, busca) = CabecalhoBuscaCriacao("Buscar por investimento ou tipo", "Nova operação", () => AbrirFormulario(null, null));
+        _filtro = new FiltroTabela<OperacaoLinha>(_tabela, l => l.Id, l => $"{l.Ativo} {l.Tipo}",
+        [
+            new("Este ano", l => l.Origem.Data.Year == Hoje().Year),
+            new("Compras", l => l.Origem.Tipo == TipoOperacao.Compra),
+            new("Vendas", l => l.Origem.Tipo == TipoOperacao.Venda),
+            new("Proventos", l => l.Origem.Tipo is TipoOperacao.Dividendo or TipoOperacao.Jcp or TipoOperacao.Rendimento),
+            new("Todas", _ => true)
+        ]) { TextoSemRegistros = "Nenhuma operação. Registre as compras (com a posição que já tinha, numa compra com a data e o preço médio), vendas e proventos." };
+        _filtro.ConectarBusca(busca);
+
+        var contextual = BarraContextual(_tabela, [("Editar", () => AbrirFormulario(Selecionada().Origem, null))], [("Excluir", () => Excluir(Selecionada()))]);
+        Conteudo = TelaComTabela(Titulo, "Compras, vendas, dividendos, JCP, rendimentos e amortizações.", direita,
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+        ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null, null), () => AbrirFormulario(Selecionada().Origem, null), () => Excluir(Selecionada()));
+    }
+
+    public void Atualizar()
+    {
+        var ano = Hoje().Year;
+        var ativos = _contexto.RepositorioAtivo.Listar().ToDictionary(a => a.Id);
+        var operacoes = _contexto.RepositorioOperacaoInvestimento.Listar();
+        var vendas = _contexto.Investimentos().Carteira(Hoje()).SelectMany(p => p.Vendas).ToDictionary(v => v.Operacao.Id);
+        var doAno = operacoes.Where(o => o.Data.Year == ano && ativos.ContainsKey(o.AtivoId)).ToList();
+        _resumoEsquerda.Text = $"Em {ano}: proventos {Formatador.TotalComSinal(doAno.Where(o => !o.MexeNaQuantidade && o.Tipo != TipoOperacao.Amortizacao).Select(o => (o.Valor - o.ImpostoRetido, ativos[o.AtivoId].Moeda)))}"
+            + $" · resultado das vendas {Formatador.TotalComSinal(vendas.Values.Where(v => v.Operacao.Data.Year == ano).Select(v => (v.Ganho, v.Ativo.Moeda)))}";
+        _resumoDireita.Text = $"{operacoes.Count} operação(ões)";
+
+        _filtro.AtualizarDados(operacoes.Where(o => ativos.ContainsKey(o.AtivoId)).Select(o =>
+        {
+            var ativo = ativos[o.AtivoId];
+            var moeda = ativo.Moeda;
+            var resultado = vendas.TryGetValue(o.Id, out var venda) ? Formatador.Valor(venda.Ganho, moeda) : Formatador.TextoOuTraco(null);
+            var classe = o.Tipo switch
+            {
+                TipoOperacao.Compra => "etiqueta-informativo",
+                TipoOperacao.Venda => "etiqueta-aviso",
+                _ => "etiqueta-paga"
+            };
+            return new OperacaoLinha(o.Id, Formatador.Data(o.Data), ativo.Codigo.Length > 0 ? ativo.Codigo : ativo.Nome,
+                Formatador.TextoEnum(o.Tipo) + (o.DayTrade ? " · day trade" : string.Empty), classe,
+                o.MexeNaQuantidade ? ModuloInvestimentos.Quantidade(o.Quantidade) : Formatador.TextoOuTraco(null),
+                o.MexeNaQuantidade ? Formatador.Valor(o.PrecoUnitario, moeda) : Formatador.TextoOuTraco(null), Formatador.Valor(o.Valor, moeda),
+                o.Custos > 0 ? Formatador.Valor(o.Custos, moeda) : Formatador.TextoOuTraco(null),
+                o.ImpostoRetido > 0 ? Formatador.Valor(o.ImpostoRetido, moeda) : Formatador.TextoOuTraco(null), resultado, "linha-informativa", o);
+        }).OrderByDescending(l => l.Origem.Data).ToList());
+    }
+
+    private OperacaoLinha Selecionada() => Selecionado<OperacaoLinha>(_tabela, "Selecione uma operação.");
+
+    private void ConfigurarTabela()
+    {
+        TabelaApoio.AplicarEstiloBase(_tabela);
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(OperacaoLinha.Data), new DataGridLength(96), nameof(OperacaoLinha.DataOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Investimento", nameof(OperacaoLinha.Ativo), Estrela(1.3), 120, estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Tipo", nameof(OperacaoLinha.Tipo), nameof(OperacaoLinha.TipoClasse), new DataGridLength(130)));
+        var quantidade = TabelaApoio.ColunaTextoMono("Qtde.", nameof(OperacaoLinha.Quantidade), new DataGridLength(90));
+        _tabela.Columns.Add(quantidade);
+        var preco = TabelaApoio.ColunaTextoMono("Preço", nameof(OperacaoLinha.Preco), new DataGridLength(100));
+        _tabela.Columns.Add(preco);
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(OperacaoLinha.Valor), new DataGridLength(120), nameof(OperacaoLinha.ValorOrdenacao)));
+        var custos = TabelaApoio.ColunaTextoMono("Custos", nameof(OperacaoLinha.Custos), new DataGridLength(90));
+        _tabela.Columns.Add(custos);
+        var imposto = TabelaApoio.ColunaTextoMono("IR retido", nameof(OperacaoLinha.Imposto), new DataGridLength(90));
+        _tabela.Columns.Add(imposto);
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Resultado", nameof(OperacaoLinha.Resultado), new DataGridLength(110)));
+        TabelaApoio.ColunasOpcionais(_tabela, imposto, custos, preco, quantidade);
+        TabelaApoio.ConfigurarLinhas<OperacaoLinha>(_tabela, l => l.LinhaClasse, null, l => AbrirFormulario(l.Origem, null));
+    }
+
+    internal void AbrirFormulario(OperacaoInvestimento? operacao, AtivoId? ativoInicial)
+    {
+        var ativos = _contexto.RepositorioAtivo.Listar().Where(a => !a.Arquivado || a.Id == operacao?.AtivoId)
+            .Select(a => new ItemValor<AtivoId>(a.Id, a.Codigo.Length > 0 ? $"{a.Codigo} · {a.Nome}" : a.Nome)).ToList();
+        if (ativos.Count == 0)
+        {
+            throw new InvalidOperationException("cadastre primeiro o investimento na aba Carteira.");
+        }
+
+        var alvo = operacao?.AtivoId ?? ativoInicial;
+        var ativo = ApoioFichas.ComboItens(ativos, id => id == alvo);
+        var tipo = Combo(operacao?.Tipo ?? TipoOperacao.Compra);
+        var data = DataPicker(operacao?.Data ?? Hoje());
+        var quantidade = CampoTexto("Ex.: 100 ou 0,005", operacao is { MexeNaQuantidade: true } ? ModuloInvestimentos.Quantidade(operacao.Quantidade) : null);
+        var valor = CampoTexto("Total (quantidade × preço) ou valor recebido", TextoValor(operacao?.Valor));
+        var custos = CampoTexto("Corretagem, emolumentos, taxas", TextoValor(operacao?.Custos ?? 0));
+        var imposto = CampoTexto("JCP 15%, IR da renda fixa, dedo-duro", TextoValor(operacao?.ImpostoRetido ?? 0));
+        var dayTrade = CaixaMarcacao("Day trade (comprou e vendeu no mesmo dia)", operacao?.DayTrade ?? false);
+        var observacao = CampoTexto("Opcional", operacao?.Observacao);
+
+        void AjustarTipo()
+        {
+            var escolhido = ValorEnum<TipoOperacao>(tipo);
+            quantidade.IsEnabled = escolhido is TipoOperacao.Compra or TipoOperacao.Venda;
+            dayTrade.IsEnabled = quantidade.IsEnabled;
+            imposto.IsEnabled = escolhido != TipoOperacao.Compra;
+        }
+
+        tipo.SelectionChanged += (_, _) => AjustarTipo();
+        AjustarTipo();
+
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "Investimento *", ativo, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 1, 0, "Operação *", tipo);
+        AdicionarCampo(grade, 1, 1, "Data *", data);
+        AdicionarCampo(grade, 2, 0, "Quantidade *", quantidade);
+        AdicionarCampo(grade, 2, 1, "Valor total *", valor);
+        AdicionarCampo(grade, 3, 0, "Custos", custos);
+        AdicionarCampo(grade, 3, 1, "Imposto retido na fonte", imposto);
+        AdicionarCampo(grade, 4, 0, "Tipo de operação", dayTrade, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 5, 0, "Observação", observacao, ocupaLinhaToda: true);
+
+        var salvou = MostrarFormulario(operacao is null ? "Nova operação" : "Editar operação", grade, () =>
+        {
+            var escolhido = ValorEnum<TipoOperacao>(tipo);
+            var comando = new OperacaoComando(ApoioFichas.ValorItem<AtivoId>(ativo, "escolha o investimento"), escolhido, DataObrigatoria(data, "data"),
+                escolhido is TipoOperacao.Compra or TipoOperacao.Venda ? DecimalOpcional(quantidade.Text) ?? throw new ArgumentException("informe a quantidade.") : 0,
+                DecimalOpcional(valor.Text) ?? throw new ArgumentException("informe o valor."), DecimalOpcional(custos.Text) ?? 0,
+                DecimalOpcional(imposto.Text) ?? 0, dayTrade.IsChecked == true, observacao.Text);
+            if (operacao is null)
+            {
+                _contexto.Investimentos().RegistrarOperacao(comando);
+            }
+            else
+            {
+                _contexto.Investimentos().EditarOperacao(operacao.Id, comando);
+            }
+        }, 620);
+
+        if (salvou)
+        {
+            _contexto.NotificarAlteracao();
+        }
+    }
+
+    private void Excluir(OperacaoLinha linha)
+    {
+        if (!MostrarConfirmacao("Excluir operação", $"A operação {linha.Tipo} de {linha.Ativo} ({linha.Valor}, {linha.Data}) será excluída. Deseja continuar?", "Excluir"))
+        {
+            return;
+        }
+
+        _contexto.Investimentos().ExcluirOperacao(linha.Id);
+        _contexto.NotificarAlteracao();
+    }
+}

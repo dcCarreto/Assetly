@@ -18,7 +18,9 @@ public sealed record FonteFinanceira(
     IRepositorioDespesa Despesas,
     IRepositorioManutencao Manutencoes,
     IRepositorioAbastecimento Abastecimentos,
-    IRepositorioGastoSaude GastosSaude);
+    IRepositorioGastoSaude GastosSaude,
+    IRepositorioAtivo Ativos,
+    IRepositorioOperacaoInvestimento Operacoes);
 
 /// <summary>Uma linha do livro-caixa: um lançamento do financeiro ou um registro de outro módulo visto como lançamento.</summary>
 public sealed record MovimentoFinanceiro(
@@ -125,6 +127,26 @@ public sealed class LivroCaixa(FonteFinanceira fonte)
         movimentos.AddRange(_fonte.GastosSaude.Listar().Select(g => Projetado(OrigemMovimento.GastoSaude, g.Id.Valor, g.Valor.Valor,
             g.Valor.CodigoMoeda, g.Data, g.Data, g.Prestador.Length > 0 ? $"{g.Descricao} — {g.Prestador}" : g.Descricao,
             ChaveSaude(g.Tipo), g.BemId)));
+
+        // Investimentos: compra tira dinheiro da conta da corretora e venda devolve (transferência para/de o investimento, não é
+        // despesa nem receita); proventos são receita.
+        var ativos = _fonte.Ativos.Listar().Where(a => a.ContaId is not null).ToDictionary(a => a.Id);
+        movimentos.AddRange(_fonte.Operacoes.Listar().Where(o => ativos.ContainsKey(o.AtivoId)).Select(o =>
+        {
+            var ativo = ativos[o.AtivoId];
+            var nome = ativo.Codigo.Length > 0 ? ativo.Codigo : ativo.Nome;
+            var (tipo, conta, destino, descricao, categoria) = o.Tipo switch
+            {
+                TipoOperacao.Compra => (TipoLancamento.Transferencia, ativo.ContaId, (ContaFinanceiraId?)null, $"Compra {nome} ({o.Quantidade:0.########})", (CategoriaId?)null),
+                TipoOperacao.Venda => (TipoLancamento.Transferencia, null, ativo.ContaId, $"Venda {nome} ({o.Quantidade:0.########})", null),
+                TipoOperacao.Amortizacao => (TipoLancamento.Transferencia, null, ativo.ContaId, $"Amortização {nome}", null),
+                TipoOperacao.Rendimento => (TipoLancamento.Receita, ativo.ContaId, null, $"Rendimento {nome}", CategoriasPadrao.Id(CategoriasPadrao.Rendimentos)),
+                TipoOperacao.Jcp => (TipoLancamento.Receita, ativo.ContaId, null, $"JCP {nome}", CategoriasPadrao.Id(CategoriasPadrao.Dividendos)),
+                _ => (TipoLancamento.Receita, ativo.ContaId, null, $"Dividendo {nome}", CategoriasPadrao.Id(CategoriasPadrao.Dividendos))
+            };
+            return new MovimentoFinanceiro(OrigemMovimento.Investimento, o.Id.Valor, tipo, conta, destino, Math.Abs(o.EfeitoNaConta), ativo.Moeda,
+                o.Data, o.Data, descricao, categoria, ativo.TitularId, null);
+        }));
 
         return movimentos.OrderByDescending(m => m.Data).ThenBy(m => m.Descricao, StringComparer.CurrentCulture).ToList();
     }

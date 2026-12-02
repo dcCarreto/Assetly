@@ -18,6 +18,7 @@ public sealed class ContextoAplicacao
     private readonly IArmazenamentoDocumento _armazenamentoDocumento;
     private readonly IServicoBackup _servicoBackup = new ServicoBackupLocal();
     private readonly IProtecaoSenha _protecaoSenha = new ProtecaoSenhaWindows();
+    private readonly Lazy<IServicoCotacoes> _servicoCotacoes = new(() => new Infraestrutura.Cotacoes.ServicoCotacoesOnline());
     private readonly string _diretorioSeguranca;
 
     public string RotuloAmbiente { get; }
@@ -81,6 +82,12 @@ public sealed class ContextoAplicacao
 
     public IRepositorioMeta RepositorioMeta { get; }
 
+    public IRepositorioAtivo RepositorioAtivo { get; }
+
+    public IRepositorioOperacaoInvestimento RepositorioOperacaoInvestimento { get; }
+
+    public IRepositorioIndice RepositorioIndice { get; }
+
     /// <summary>Última falha do backup automático nesta sessão (nula se o último deu certo) — mostrada no módulo Backup e no painel.</summary>
     public string? FalhaBackupAutomatico { get; set; }
 
@@ -121,6 +128,9 @@ public sealed class ContextoAplicacao
         RepositorioConfiguracaoFinanceira = new RepositorioConfiguracaoFinanceiraSqlite(fabricaConexao);
         RepositorioOrcamento = new RepositorioOrcamentoSqlite(fabricaConexao);
         RepositorioMeta = new RepositorioMetaSqlite(fabricaConexao);
+        RepositorioAtivo = new RepositorioAtivoSqlite(fabricaConexao);
+        RepositorioOperacaoInvestimento = new RepositorioOperacaoInvestimentoSqlite(fabricaConexao);
+        RepositorioIndice = new RepositorioIndiceSqlite(fabricaConexao);
         GerenciarCategorias().GarantirPadrao();
         SincronizacaoAutomatica = new SincronizacaoAutomatica(SincronizarDados, RepositorioConfiguracaoSincronizacao);
         RotuloAmbiente = rotuloAmbiente ?? throw new ArgumentNullException(nameof(rotuloAmbiente), "rótulo do ambiente é obrigatório");
@@ -161,7 +171,8 @@ public sealed class ContextoAplicacao
 
     public FonteFinanceira FonteFinanceira() =>
         new(RepositorioContaFinanceira, RepositorioCategoria, RepositorioLancamento, RepositorioVinculoFinanceiro, RepositorioConfiguracaoFinanceira,
-            RepositorioBem, RepositorioDespesa, RepositorioManutencao, RepositorioAbastecimento, RepositorioGastoSaude);
+            RepositorioBem, RepositorioDespesa, RepositorioManutencao, RepositorioAbastecimento, RepositorioGastoSaude, RepositorioAtivo,
+            RepositorioOperacaoInvestimento);
 
     public LivroCaixa LivroCaixa() => new(FonteFinanceira());
 
@@ -172,6 +183,14 @@ public sealed class ContextoAplicacao
     public Lancamentos Lancamentos() => new(FonteFinanceira());
 
     public PlanejamentoFinanceiro PlanejamentoFinanceiro() => new(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta);
+
+    public Investimentos Investimentos() => new(FonteFinanceira(), RepositorioIndice);
+
+    /// <summary>Só consulta a internet quando executado (botão "Obter cotações" ou a opção automática ligada pelo usuário).</summary>
+    public ObterCotacoes ObterCotacoes() => new(FonteFinanceira(), RepositorioIndice, _servicoCotacoes.Value);
+
+    /// <summary>O que é enviado e a quem ao obter cotações (mostrado antes da primeira vez e em Configurações).</summary>
+    public string DeclaracaoCotacoes => _servicoCotacoes.Value.Declaracao;
 
     // Um backup antigo restaurado não tem as categorias do sistema: elas voltam junto com as migrações.
     private void InicializarBanco()

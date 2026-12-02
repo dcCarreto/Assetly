@@ -1,4 +1,5 @@
 using Assetly.Dominio.Bem;
+using Assetly.Aplicacao.Servico;
 using Assetly.Dominio.Financeiro;
 
 namespace Assetly.Aplicacao.Repositorio;
@@ -67,7 +68,8 @@ public enum OrigemMovimento
     DespesaBem,
     Manutencao,
     Abastecimento,
-    GastoSaude
+    GastoSaude,
+    Investimento
 }
 
 /// <summary>Conta, categoria e titular escolhidos para um registro de outro módulo (conta de veículo, abastecimento...) no
@@ -82,7 +84,10 @@ public interface IRepositorioVinculoFinanceiro
 }
 
 /// <summary>Conta usada para os registros de outros módulos que não têm conta escolhida.</summary>
-public sealed record ConfiguracaoFinanceira(ContaFinanceiraId? ContaPadrao);
+/// <param name="CotacoesAutomaticas">Obter cotações e índices online sozinho (ligado pelo usuário em Configurações).</param>
+/// <param name="AvisoCotacoesAceito">O usuário já viu e aceitou o aviso do que é enviado ao obter cotações.</param>
+public sealed record ConfiguracaoFinanceira(ContaFinanceiraId? ContaPadrao, bool CotacoesAutomaticas = false, bool AvisoCotacoesAceito = false,
+    DateTimeOffset? CotacoesAtualizadasEm = null);
 
 public interface IRepositorioConfiguracaoFinanceira
 {
@@ -107,4 +112,32 @@ public interface IRepositorioMeta
     void Salvar(Meta meta);
 
     void Excluir(MetaId id);
+}
+
+public interface IRepositorioAtivo
+{
+    IReadOnlyList<Ativo> Listar();
+
+    Ativo? BuscarPorId(AtivoId id);
+
+    void Salvar(Ativo ativo);
+
+    void Excluir(AtivoId id);
+}
+
+public interface IRepositorioOperacaoInvestimento
+{
+    IReadOnlyList<OperacaoInvestimento> Listar();
+
+    void Salvar(OperacaoInvestimento operacao);
+
+    void Excluir(OperacaoInvestimentoId id);
+}
+
+/// <summary>Séries de índices (CDI, Selic, IPCA) guardadas localmente para calcular a renda fixa sem internet.</summary>
+public interface IRepositorioIndice
+{
+    IReadOnlyList<ValorIndice> Listar(SerieIndice serie);
+
+    void Salvar(SerieIndice serie, IEnumerable<ValorIndice> valores);
 }

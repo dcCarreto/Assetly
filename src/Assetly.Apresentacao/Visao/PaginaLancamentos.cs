@@ -85,12 +85,15 @@ internal sealed class PaginaLancamentos : IPagina
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(LancamentoLinha.Data), new DataGridLength(96), nameof(LancamentoLinha.DataOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(LancamentoLinha.Status), nameof(LancamentoLinha.StatusClasse), new DataGridLength(100)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(LancamentoLinha.Descricao), Estrela(2), estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(LancamentoLinha.Descricao), Estrela(2), 150, estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(LancamentoLinha.Categoria), Estrela(1.3), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(LancamentoLinha.Conta), Estrela(1.2)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Pessoa", nameof(LancamentoLinha.Titular), new DataGridLength(110), estiloBase: "CelulaSecundariaStyle"));
+        var pessoa = TabelaApoio.ColunaTexto("Pessoa", nameof(LancamentoLinha.Titular), new DataGridLength(110), estiloBase: "CelulaSecundariaStyle");
+        _tabela.Columns.Add(pessoa);
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(LancamentoLinha.Valor), new DataGridLength(124), nameof(LancamentoLinha.ValorOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Origem", nameof(LancamentoLinha.Origem), new DataGridLength(120), estiloBase: "CelulaSecundariaStyle"));
+        var origem = TabelaApoio.ColunaTexto("Origem", nameof(LancamentoLinha.Origem), new DataGridLength(120), estiloBase: "CelulaSecundariaStyle");
+        _tabela.Columns.Add(origem);
+        TabelaApoio.ColunasOpcionais(_tabela, origem, pessoa);
         TabelaApoio.ConfigurarLinhas<LancamentoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => Editar(l.Movimento));
     }
 
@@ -119,7 +122,8 @@ internal sealed class PaginaLancamentos : IPagina
                 + (m.TotalParcelas is { } total ? $" · {m.Parcela}/{total}" : string.Empty)
                 + (m.Recorrente ? " · mensal" : string.Empty);
             return new LancamentoLinha(m.Id, Formatador.Data(m.Data), Formatador.TextoEnum(status), ClasseEtiqueta(status), ClasseLinha(status),
-                descricao, m.Tipo == TipoLancamento.Transferencia ? "Transferência" : categoria(m.Categoria), conta,
+                descricao, m.Origem == OrigemMovimento.Investimento && m.Tipo == TipoLancamento.Transferencia ? "Investimento"
+                    : m.Tipo == TipoLancamento.Transferencia ? "Transferência" : categoria(m.Categoria), conta,
                 m.Titular is { } titular ? nomeBem(titular) : Formatador.TextoOuTraco(null), Formatador.Valor(ValorComSinal(m), m.Moeda),
                 Origem(m.Origem), m);
         }).ToList();
@@ -132,7 +136,8 @@ internal sealed class PaginaLancamentos : IPagina
         var menu = new ContextMenu();
         menu.Items.Add(ItemMenu("Pagar…", () => Pagar(m), pagavel && m.PagoEm is null));
         menu.Items.Add(ItemMenu("Desfazer pagamento", () => DesfazerPagamento(m), pagavel && m.PagoEm is not null));
-        menu.Items.Add(ItemMenu(m.Origem == OrigemMovimento.Lancamento ? "Editar" : "Conta, categoria e pessoa…", () => Editar(m)));
+        menu.Items.Add(ItemMenu(m.Origem == OrigemMovimento.Lancamento ? "Editar" : "Conta, categoria e pessoa…", () => Editar(m),
+            m.Origem != OrigemMovimento.Investimento));
         menu.Items.Add(new Separator());
         menu.Items.Add(ItemMenu("Excluir…", () => Excluir(m), m.Origem == OrigemMovimento.Lancamento));
         return menu;
@@ -147,6 +152,11 @@ internal sealed class PaginaLancamentos : IPagina
 
     private void Editar(MovimentoFinanceiro movimento)
     {
+        if (movimento.Origem == OrigemMovimento.Investimento)
+        {
+            throw new InvalidOperationException($"este movimento é uma operação de investimento: edite-a em {ModuloDeOrigem(movimento.Origem)}.");
+        }
+
         if (movimento.Origem == OrigemMovimento.Lancamento)
         {
             AbrirFormulario(_contexto.RepositorioLancamento.BuscarPorId(new LancamentoId(movimento.Id)));
