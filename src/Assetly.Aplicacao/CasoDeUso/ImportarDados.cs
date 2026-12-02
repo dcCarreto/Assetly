@@ -63,7 +63,13 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
                 throw new ArgumentException("o arquivo não é uma exportação do Assetly (falta a lista de bens).");
             }
 
-            return Gravar(Ler(conteudo));
+            var lote = Ler(conteudo);
+            // O financeiro é lido (e validado) antes de gravar qualquer coisa: um registro inválido não deixa a importação pela metade.
+            var bensDepois = _dados.Bens.Listar().Select(b => b.Id).Concat(lote.Bens.Select(b => b.Id)).ToHashSet();
+            var financeiro = _dados.Financeiro is null ? null : Financeiro.ExportacaoFinanceira.Ler(conteudo, bensDepois.Contains);
+            var resultado = Gravar(lote);
+            return financeiro is null ? resultado
+                : resultado with { Registros = resultado.Registros + Financeiro.ExportacaoFinanceira.Gravar(_dados.Financeiro!, financeiro) };
         }
     }
 

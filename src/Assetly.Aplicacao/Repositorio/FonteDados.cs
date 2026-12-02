@@ -13,4 +13,5 @@ public sealed record FonteDados(
     IRepositorioVeiculo Veiculos,
     IRepositorioAbastecimento Abastecimentos,
     IRepositorioImovel Imoveis,
-    IRepositorioDespesa Despesas);
+    IRepositorioDespesa Despesas,
+    Financeiro.DadosFinanceiros? Financeiro = null);

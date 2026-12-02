@@ -36,7 +36,8 @@ public sealed class ExportarDados(FonteDados dados)
     /// <summary>Verdadeiro quando ainda não há nenhum cadastro (instalação nova) — alertas automáticos não contam.</summary>
     public bool SemDados() =>
         _dados.Bens.Listar().Count == 0 && _dados.Documentos.Listar().Count == 0 && _dados.Garantias.Listar().Count == 0
-        && _dados.Manutencoes.Listar().Count == 0 && _dados.Alertas.Listar().All(a => a.Automatico);
+        && _dados.Manutencoes.Listar().Count == 0 && _dados.Alertas.Listar().All(a => a.Automatico)
+        && (_dados.Financeiro is null || Financeiro.ExportacaoFinanceira.Vazio(_dados.Financeiro));
 
     /// <summary>Só o bem e tudo o que é ligado a ele, no formato de "dados" — usado pela lixeira para devolver o bem
     /// excluído com <see cref="ImportarDados"/>. Inclui quais bens tinham este (uma pessoa) como responsável.</summary>
@@ -152,6 +153,12 @@ public sealed class ExportarDados(FonteDados dados)
                 return despesa;
             })
         };
+
+        // O financeiro não é ligado a um bem só: fica fora do conteúdo de um bem (lixeira).
+        if (soDoBem is null && _dados.Financeiro is { } financeiro)
+        {
+            Financeiro.ExportacaoFinanceira.Montar(financeiro, conteudo, paraComparacao);
+        }
 
         if (!paraComparacao && envelope)
         {
