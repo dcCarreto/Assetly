@@ -1,5 +1,6 @@
 using System.IO;
 using Assetly.Aplicacao.CasoDeUso;
+using Assetly.Aplicacao.Financeiro;
 using Assetly.Aplicacao.Repositorio;
 using Assetly.Aplicacao.Servico;
 using Assetly.Apresentacao.Semeadura;
@@ -66,6 +67,16 @@ public sealed class ContextoAplicacao
 
     public IRepositorioLixeira RepositorioLixeira { get; }
 
+    public IRepositorioContaFinanceira RepositorioContaFinanceira { get; }
+
+    public IRepositorioCategoria RepositorioCategoria { get; }
+
+    public IRepositorioLancamento RepositorioLancamento { get; }
+
+    public IRepositorioVinculoFinanceiro RepositorioVinculoFinanceiro { get; }
+
+    public IRepositorioConfiguracaoFinanceira RepositorioConfiguracaoFinanceira { get; }
+
     /// <summary>Última falha do backup automático nesta sessão (nula se o último deu certo) — mostrada no módulo Backup e no painel.</summary>
     public string? FalhaBackupAutomatico { get; set; }
 
@@ -99,6 +110,12 @@ public sealed class ContextoAplicacao
         RepositorioConfiguracaoPreferencias = new RepositorioConfiguracaoPreferenciasSqlite(fabricaConexao);
         RepositorioConfiguracaoSincronizacao = new RepositorioConfiguracaoSincronizacaoSqlite(fabricaConexao);
         RepositorioLixeira = new RepositorioLixeiraSqlite(fabricaConexao);
+        RepositorioContaFinanceira = new RepositorioContaFinanceiraSqlite(fabricaConexao);
+        RepositorioCategoria = new RepositorioCategoriaSqlite(fabricaConexao);
+        RepositorioLancamento = new RepositorioLancamentoSqlite(fabricaConexao);
+        RepositorioVinculoFinanceiro = new RepositorioVinculoFinanceiroSqlite(fabricaConexao);
+        RepositorioConfiguracaoFinanceira = new RepositorioConfiguracaoFinanceiraSqlite(fabricaConexao);
+        GerenciarCategorias().GarantirPadrao();
         SincronizacaoAutomatica = new SincronizacaoAutomatica(SincronizarDados, RepositorioConfiguracaoSincronizacao);
         RotuloAmbiente = rotuloAmbiente ?? throw new ArgumentNullException(nameof(rotuloAmbiente), "rótulo do ambiente é obrigatório");
         AmbienteTeste = ambienteTeste;
@@ -135,6 +152,25 @@ public sealed class ContextoAplicacao
             RepositorioGastoSaude, RepositorioVeiculo, RepositorioAbastecimento, RepositorioImovel, RepositorioDespesa);
 
     public ExportarDados ExportarDados() => new(FonteDados());
+
+    public FonteFinanceira FonteFinanceira() =>
+        new(RepositorioContaFinanceira, RepositorioCategoria, RepositorioLancamento, RepositorioVinculoFinanceiro, RepositorioConfiguracaoFinanceira,
+            RepositorioBem, RepositorioDespesa, RepositorioManutencao, RepositorioAbastecimento, RepositorioGastoSaude);
+
+    public LivroCaixa LivroCaixa() => new(FonteFinanceira());
+
+    public GerenciarContas GerenciarContas() => new(FonteFinanceira());
+
+    public GerenciarCategorias GerenciarCategorias() => new(RepositorioCategoria, RepositorioLancamento, RepositorioVinculoFinanceiro);
+
+    public Lancamentos Lancamentos() => new(FonteFinanceira());
+
+    // Um backup antigo restaurado não tem as categorias do sistema: elas voltam junto com as migrações.
+    private void InicializarBanco()
+    {
+        _bancoDados.Inicializar();
+        GerenciarCategorias().GarantirPadrao();
+    }
 
     public BuscaGeral BuscaGeral() => new(FonteDados());
 
@@ -302,7 +338,7 @@ public sealed class ContextoAplicacao
     public TestarBackup TestarBackup() => new(_servicoBackup, DiretorioDocumentos);
 
     public RestaurarBackup RestaurarBackup() =>
-        new(RepositorioConfiguracaoBackup, RepositorioDocumento, _servicoBackup, _armazenamentoDocumento, _bancoDados.Inicializar,
+        new(RepositorioConfiguracaoBackup, RepositorioDocumento, _servicoBackup, _armazenamentoDocumento, InicializarBanco,
             ArquivoBanco, DiretorioDocumentos, _diretorioSeguranca, RepositorioConfiguracaoSincronizacao, _protecaoSenha, RepositorioLixeira);
 
     /// <summary>Copia o estado atual para a pasta de segurança (antes de uma importação), com a senha dos backups se ela puder

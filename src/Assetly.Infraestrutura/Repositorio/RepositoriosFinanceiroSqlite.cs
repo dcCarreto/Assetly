@@ -1,0 +1,235 @@
+using Assetly.Aplicacao.Repositorio;
+using Assetly.Dominio.Bem;
+using Assetly.Dominio.Financeiro;
+using Assetly.Infraestrutura.Banco;
+using Microsoft.Data.Sqlite;
+
+namespace Assetly.Infraestrutura.Repositorio;
+
+internal static class LeituraFinanceira
+{
+    internal static Guid? Guid(SqliteDataReader leitor, string coluna) =>
+        ConversorSqlite.TextoColuna(leitor, coluna) is { Length: > 0 } texto ? System.Guid.Parse(texto) : null;
+
+    internal static BemId? Bem(SqliteDataReader leitor, string coluna) => Guid(leitor, coluna) is { } id ? new BemId(id) : null;
+
+    internal static ContaFinanceiraId? Conta(SqliteDataReader leitor, string coluna) => Guid(leitor, coluna) is { } id ? new ContaFinanceiraId(id) : null;
+
+    internal static CategoriaId? Categoria(SqliteDataReader leitor, string coluna) => Guid(leitor, coluna) is { } id ? new CategoriaId(id) : null;
+
+    internal static object Texto(Guid? id) => ConversorSqlite.Nulo(id?.ToString());
+}
+
+public sealed class RepositorioContaFinanceiraSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioContaFinanceira
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<ContaFinanceira> Listar() =>
+        _executor.Consultar("SELECT * FROM contas_financeiras ORDER BY arquivada, nome", Mapear, "Não foi possível listar as contas");
+
+    public ContaFinanceira? BuscarPorId(ContaFinanceiraId id) =>
+        _executor.Consultar("SELECT * FROM contas_financeiras WHERE id = $id", Mapear, "Não foi possível buscar a conta", ("$id", id.Valor.ToString())).FirstOrDefault();
+
+    public void Salvar(ContaFinanceira conta) =>
+        _executor.Executar("""
+            INSERT INTO contas_financeiras (id, nome, tipo, instituicao, moeda, saldo_inicial, saldo_inicial_em, titular_id, arquivada, limite,
+                dia_fechamento, dia_vencimento, conta_pagamento_id)
+            VALUES ($id, $nome, $tipo, $instituicao, $moeda, $saldo, $saldoEm, $titular, $arquivada, $limite, $fechamento, $vencimento, $pagamento)
+            ON CONFLICT(id) DO UPDATE SET nome = excluded.nome, tipo = excluded.tipo, instituicao = excluded.instituicao, moeda = excluded.moeda,
+                saldo_inicial = excluded.saldo_inicial, saldo_inicial_em = excluded.saldo_inicial_em, titular_id = excluded.titular_id,
+                arquivada = excluded.arquivada, limite = excluded.limite, dia_fechamento = excluded.dia_fechamento,
+                dia_vencimento = excluded.dia_vencimento, conta_pagamento_id = excluded.conta_pagamento_id
+            """, "Não foi possível salvar a conta",
+            ("$id", conta.Id.Valor.ToString()),
+            ("$nome", conta.Nome),
+            ("$tipo", ConversorSqlite.EnumParaTexto(conta.Tipo)),
+            ("$instituicao", conta.Instituicao),
+            ("$moeda", conta.Moeda),
+            ("$saldo", ConversorSqlite.Texto(conta.SaldoInicial)!),
+            ("$saldoEm", ConversorSqlite.Texto(conta.SaldoInicialEm)!),
+            ("$titular", LeituraFinanceira.Texto(conta.TitularId?.Valor)),
+            ("$arquivada", conta.Arquivada ? 1 : 0),
+            ("$limite", ConversorSqlite.Nulo(ConversorSqlite.Texto(conta.Limite))),
+            ("$fechamento", ConversorSqlite.Nulo(conta.DiaFechamento)),
+            ("$vencimento", ConversorSqlite.Nulo(conta.DiaVencimento)),
+            ("$pagamento", LeituraFinanceira.Texto(conta.ContaPagamentoId?.Valor)));
+
+    public void Excluir(ContaFinanceiraId id) =>
+        _executor.Executar("DELETE FROM contas_financeiras WHERE id = $id", "Não foi possível excluir a conta", ("$id", id.Valor.ToString()));
+
+    private static ContaFinanceira Mapear(SqliteDataReader leitor) =>
+        ContaFinanceira.Restaurar(
+            new ContaFinanceiraId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
+            leitor.GetString(leitor.GetOrdinal("nome")),
+            ConversorSqlite.EnumDeTexto<TipoConta>(leitor.GetString(leitor.GetOrdinal("tipo"))),
+            leitor.GetString(leitor.GetOrdinal("instituicao")),
+            leitor.GetString(leitor.GetOrdinal("moeda")),
+            ConversorSqlite.DecimalOpcional(leitor, "saldo_inicial") ?? 0m,
+            ConversorSqlite.Data(leitor, "saldo_inicial_em")!.Value,
+            LeituraFinanceira.Bem(leitor, "titular_id"),
+            leitor.GetInt64(leitor.GetOrdinal("arquivada")) != 0,
+            ConversorSqlite.DecimalOpcional(leitor, "limite"),
+            ConversorSqlite.InteiroOpcional(leitor, "dia_fechamento"),
+            ConversorSqlite.InteiroOpcional(leitor, "dia_vencimento"),
+            LeituraFinanceira.Conta(leitor, "conta_pagamento_id"));
+}
+
+public sealed class RepositorioCategoriaSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioCategoria
+{
+    private const string SqlSalvar = """
+        INSERT INTO categorias_financeiras (id, nome, tipo, pai_id, sistema, oculta) VALUES ($id, $nome, $tipo, $pai, $sistema, $oculta)
+        ON CONFLICT(id) DO UPDATE SET nome = excluded.nome, tipo = excluded.tipo, pai_id = excluded.pai_id, sistema = excluded.sistema, oculta = excluded.oculta
+        """;
+
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<Categoria> Listar() =>
+        _executor.Consultar("SELECT * FROM categorias_financeiras ORDER BY nome", leitor => Categoria.Restaurar(
+            new CategoriaId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
+            leitor.GetString(leitor.GetOrdinal("nome")),
+            ConversorSqlite.EnumDeTexto<TipoCategoria>(leitor.GetString(leitor.GetOrdinal("tipo"))),
+            LeituraFinanceira.Categoria(leitor, "pai_id"),
+            leitor.GetInt64(leitor.GetOrdinal("sistema")) != 0,
+            leitor.GetInt64(leitor.GetOrdinal("oculta")) != 0), "Não foi possível listar as categorias");
+
+    public void Salvar(Categoria categoria) => _executor.Executar(SqlSalvar, "Não foi possível salvar a categoria", Parametros(categoria));
+
+    public void SalvarTodos(IEnumerable<Categoria> categorias) =>
+        _executor.ExecutarEmLote(SqlSalvar, "Não foi possível salvar as categorias", categorias.Select(Parametros));
+
+    public void Excluir(CategoriaId id) =>
+        _executor.Executar("DELETE FROM categorias_financeiras WHERE id = $id", "Não foi possível excluir a categoria", ("$id", id.Valor.ToString()));
+
+    private static (string, object)[] Parametros(Categoria categoria) =>
+    [
+        ("$id", categoria.Id.Valor.ToString()),
+        ("$nome", categoria.Nome),
+        ("$tipo", ConversorSqlite.EnumParaTexto(categoria.Tipo)),
+        ("$pai", LeituraFinanceira.Texto(categoria.PaiId?.Valor)),
+        ("$sistema", categoria.Sistema ? 1 : 0),
+        ("$oculta", categoria.Oculta ? 1 : 0)
+    ];
+}
+
+public sealed class RepositorioLancamentoSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioLancamento
+{
+    private const string SqlSalvar = """
+        INSERT INTO lancamentos (id, tipo, conta_id, conta_destino_id, valor, moeda, data, pago_em, descricao, categoria_id, titular_id, bem_id,
+            observacoes, parcela, total_parcelas, grupo_id, recorrente, id_externo, fatura_referencia, origem_tipo, origem_id)
+        VALUES ($id, $tipo, $conta, $destino, $valor, $moeda, $data, $pagoEm, $descricao, $categoria, $titular, $bem, $observacoes, $parcela,
+            $totalParcelas, $grupo, $recorrente, $idExterno, $fatura, $origemTipo, $origemId)
+        ON CONFLICT(id) DO UPDATE SET tipo = excluded.tipo, conta_id = excluded.conta_id, conta_destino_id = excluded.conta_destino_id,
+            valor = excluded.valor, moeda = excluded.moeda, data = excluded.data, pago_em = excluded.pago_em, descricao = excluded.descricao,
+            categoria_id = excluded.categoria_id, titular_id = excluded.titular_id, bem_id = excluded.bem_id, observacoes = excluded.observacoes,
+            parcela = excluded.parcela, total_parcelas = excluded.total_parcelas, grupo_id = excluded.grupo_id, recorrente = excluded.recorrente,
+            id_externo = excluded.id_externo, fatura_referencia = excluded.fatura_referencia, origem_tipo = excluded.origem_tipo,
+            origem_id = excluded.origem_id
+        """;
+
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<Lancamento> Listar() =>
+        _executor.Consultar("SELECT * FROM lancamentos ORDER BY data DESC", Mapear, "Não foi possível listar os lançamentos");
+
+    public Lancamento? BuscarPorId(LancamentoId id) =>
+        _executor.Consultar("SELECT * FROM lancamentos WHERE id = $id", Mapear, "Não foi possível buscar o lançamento", ("$id", id.Valor.ToString())).FirstOrDefault();
+
+    public void Salvar(Lancamento lancamento) => _executor.Executar(SqlSalvar, "Não foi possível salvar o lançamento", Parametros(lancamento));
+
+    public void SalvarTodos(IEnumerable<Lancamento> lancamentos) =>
+        _executor.ExecutarEmLote(SqlSalvar, "Não foi possível salvar os lançamentos", lancamentos.Select(Parametros));
+
+    public void Excluir(LancamentoId id) =>
+        _executor.Executar("DELETE FROM lancamentos WHERE id = $id", "Não foi possível excluir o lançamento", ("$id", id.Valor.ToString()));
+
+    public void ExcluirTodos(IEnumerable<LancamentoId> ids) =>
+        _executor.ExecutarEmLote("DELETE FROM lancamentos WHERE id = $id", "Não foi possível excluir os lançamentos",
+            ids.Select(id => new (string, object)[] { ("$id", id.Valor.ToString()) }));
+
+    private static (string, object)[] Parametros(Lancamento l) =>
+    [
+        ("$id", l.Id.Valor.ToString()),
+        ("$tipo", ConversorSqlite.EnumParaTexto(l.Tipo)),
+        ("$conta", l.ContaId.Valor.ToString()),
+        ("$destino", LeituraFinanceira.Texto(l.ContaDestinoId?.Valor)),
+        ("$valor", ConversorSqlite.Valor(l.Valor)!),
+        ("$moeda", l.Valor.CodigoMoeda),
+        ("$data", ConversorSqlite.Texto(l.Data)!),
+        ("$pagoEm", ConversorSqlite.Nulo(ConversorSqlite.Texto(l.PagoEm))),
+        ("$descricao", l.Descricao),
+        ("$categoria", LeituraFinanceira.Texto(l.CategoriaId?.Valor)),
+        ("$titular", LeituraFinanceira.Texto(l.TitularId?.Valor)),
+        ("$bem", LeituraFinanceira.Texto(l.BemId?.Valor)),
+        ("$observacoes", l.Observacoes),
+        ("$parcela", ConversorSqlite.Nulo(l.Parcela)),
+        ("$totalParcelas", ConversorSqlite.Nulo(l.TotalParcelas)),
+        ("$grupo", LeituraFinanceira.Texto(l.GrupoId)),
+        ("$recorrente", l.Recorrente ? 1 : 0),
+        ("$idExterno", l.IdExterno),
+        ("$fatura", ConversorSqlite.Nulo(ConversorSqlite.Texto(l.FaturaReferencia))),
+        ("$origemTipo", ConversorSqlite.Nulo(l.Origem is { } origem ? ConversorSqlite.EnumParaTexto(origem) : null)),
+        ("$origemId", LeituraFinanceira.Texto(l.OrigemId))
+    ];
+
+    private static Lancamento Mapear(SqliteDataReader leitor) =>
+        Lancamento.Restaurar(
+            new LancamentoId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
+            ConversorSqlite.EnumDeTexto<TipoLancamento>(leitor.GetString(leitor.GetOrdinal("tipo"))),
+            new ContaFinanceiraId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("conta_id")))),
+            LeituraFinanceira.Conta(leitor, "conta_destino_id"),
+            ConversorSqlite.LerDinheiro(leitor, "valor", "moeda")!,
+            ConversorSqlite.Data(leitor, "data")!.Value,
+            ConversorSqlite.Data(leitor, "pago_em"),
+            leitor.GetString(leitor.GetOrdinal("descricao")),
+            LeituraFinanceira.Categoria(leitor, "categoria_id"),
+            LeituraFinanceira.Bem(leitor, "titular_id"),
+            LeituraFinanceira.Bem(leitor, "bem_id"),
+            leitor.GetString(leitor.GetOrdinal("observacoes")),
+            ConversorSqlite.InteiroOpcional(leitor, "parcela"),
+            ConversorSqlite.InteiroOpcional(leitor, "total_parcelas"),
+            LeituraFinanceira.Guid(leitor, "grupo_id"),
+            leitor.GetInt64(leitor.GetOrdinal("recorrente")) != 0,
+            leitor.GetString(leitor.GetOrdinal("id_externo")),
+            ConversorSqlite.Data(leitor, "fatura_referencia"),
+            ConversorSqlite.TextoColuna(leitor, "origem_tipo") is { Length: > 0 } origem ? ConversorSqlite.EnumDeTexto<OrigemLancamento>(origem) : null,
+            LeituraFinanceira.Guid(leitor, "origem_id"));
+}
+
+public sealed class RepositorioVinculoFinanceiroSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioVinculoFinanceiro
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<VinculoFinanceiro> Listar() =>
+        _executor.Consultar("SELECT * FROM vinculos_financeiros", leitor => new VinculoFinanceiro(
+            ConversorSqlite.EnumDeTexto<OrigemMovimento>(leitor.GetString(leitor.GetOrdinal("origem_tipo"))),
+            System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("origem_id"))),
+            LeituraFinanceira.Conta(leitor, "conta_id"),
+            LeituraFinanceira.Categoria(leitor, "categoria_id"),
+            LeituraFinanceira.Bem(leitor, "titular_id")), "Não foi possível ler os vínculos do financeiro");
+
+    public void Salvar(VinculoFinanceiro vinculo) =>
+        _executor.Executar("""
+            INSERT INTO vinculos_financeiros (origem_tipo, origem_id, conta_id, categoria_id, titular_id) VALUES ($origem, $id, $conta, $categoria, $titular)
+            ON CONFLICT(origem_tipo, origem_id) DO UPDATE SET conta_id = excluded.conta_id, categoria_id = excluded.categoria_id, titular_id = excluded.titular_id
+            """, "Não foi possível salvar o vínculo do financeiro",
+            ("$origem", ConversorSqlite.EnumParaTexto(vinculo.Origem)),
+            ("$id", vinculo.OrigemId.ToString()),
+            ("$conta", LeituraFinanceira.Texto(vinculo.Conta?.Valor)),
+            ("$categoria", LeituraFinanceira.Texto(vinculo.Categoria?.Valor)),
+            ("$titular", LeituraFinanceira.Texto(vinculo.Titular?.Valor)));
+}
+
+public sealed class RepositorioConfiguracaoFinanceiraSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioConfiguracaoFinanceira
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public ConfiguracaoFinanceira Obter() =>
+        _executor.Consultar("SELECT * FROM configuracao_financeira WHERE id = 1", leitor => new ConfiguracaoFinanceira(LeituraFinanceira.Conta(leitor, "conta_padrao_id")),
+            "Não foi possível ler a configuração do financeiro").FirstOrDefault() ?? new ConfiguracaoFinanceira(null);
+
+    public void Salvar(ConfiguracaoFinanceira configuracao) =>
+        _executor.Executar("""
+            INSERT INTO configuracao_financeira (id, conta_padrao_id) VALUES (1, $conta)
+            ON CONFLICT(id) DO UPDATE SET conta_padrao_id = excluded.conta_padrao_id
+            """, "Não foi possível salvar a configuração do financeiro", ("$conta", LeituraFinanceira.Texto(configuracao.ContaPadrao?.Valor)));
+}
