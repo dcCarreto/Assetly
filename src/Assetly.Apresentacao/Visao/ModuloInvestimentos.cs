@@ -91,6 +91,8 @@ internal sealed class PaginaCarteira : IPagina
             () => Excluir(Selecionada().Origem.Ativo));
     }
 
+    public bool Localizar(object chave) => _filtro.Localizar(chave);
+
     public void Atualizar()
     {
         var posicoes = _contexto.Investimentos().Carteira(Hoje());

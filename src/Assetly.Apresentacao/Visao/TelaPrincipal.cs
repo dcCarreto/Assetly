@@ -173,6 +173,8 @@ internal sealed class TelaPrincipal
             Aplicacao.CasoDeUso.AreaBusca.Convenio => "Convênios",
             Aplicacao.CasoDeUso.AreaBusca.GastoSaude => "Gastos de saúde",
             Aplicacao.CasoDeUso.AreaBusca.Imovel => ModulosVeiculoImovel.TituloImoveis,
+            Aplicacao.CasoDeUso.AreaBusca.ContaFinanceira or Aplicacao.CasoDeUso.AreaBusca.Lancamento or Aplicacao.CasoDeUso.AreaBusca.Emprestimo => FinancasApoio.TituloModulo,
+            Aplicacao.CasoDeUso.AreaBusca.Investimento => ModuloInvestimentos.Titulo,
             Aplicacao.CasoDeUso.AreaBusca.Despesa when _contexto.RepositorioVeiculo.BuscarPorBem(resultado.BemId) is null => ModulosVeiculoImovel.TituloImoveis,
             _ => ModulosVeiculoImovel.TituloAutomoveis
         };

@@ -105,6 +105,24 @@ public class ExportacaoFinanceiraTests
         new RepositorioBemSqlite(outro.Fabrica).Listar().ShouldBeEmpty();
     }
 
+    [Fact]
+    public void BuscaGeralAchaContasLancamentosInvestimentosEEmprestimos()
+    {
+        var banco = Banco();
+        var dados = banco.Dados();
+        var conta = new GerenciarContas(dados.Fonte).Criar(new ContaComando("Nubank", TipoConta.ContaCorrente, "Nu Pagamentos", "BRL", 0, new DateOnly(2026, 1, 1), null));
+        new Lancamentos(dados.Fonte).Registrar(new LancamentoComando(TipoLancamento.Despesa, conta.Id, null, 89.9m, new DateOnly(2026, 3, 1), null, "Farmácia São João", null));
+        new Investimentos(dados.Fonte, new RepositorioIndiceSqlite(banco.Fabrica)).CriarAtivo(new AtivoComando("Itaú Unibanco", "ITUB4", ClasseAtivo.Acao, "BRL", null, null));
+        new Emprestimos(dados.Fonte, dados.Emprestimos).Criar(new EmprestimoComando("Financiamento da casa", TipoEmprestimo.Financiamento, "Caixa", SistemaAmortizacao.Sac,
+            100_000m, 0.8m, 120, new DateOnly(2026, 4, 1), conta.Id));
+        var busca = new BuscaGeral(banco.FonteDados(comFinanceiro: true));
+
+        busca.Executar("nubank").ShouldContain(r => r.Area == AreaBusca.ContaFinanceira && Equals(r.Chave, conta.Id));
+        busca.Executar("farmacia sao").Single(r => r.Area == AreaBusca.Lancamento).Detalhe.ShouldContain("Nubank");
+        busca.Executar("itub4").Single().Area.ShouldBe(AreaBusca.Investimento);
+        busca.Executar("casa caixa").ShouldContain(r => r.Area == AreaBusca.Emprestimo);
+    }
+
     private static BancoTeste Banco()
     {
         var pasta = Path.Combine(Path.GetTempPath(), $"assetly-{Guid.NewGuid()}");

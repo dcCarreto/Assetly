@@ -57,6 +57,8 @@ internal sealed class PaginaEmprestimos : IPagina
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Emprestimo), () => Excluir(Selecionada()));
     }
 
+    public bool Localizar(object chave) => _filtro.Localizar(chave);
+
     public void Atualizar()
     {
         var situacao = _contexto.Emprestimos().Situacao();

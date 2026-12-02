@@ -17,7 +17,11 @@ public enum AreaBusca
     Veiculo,
     Imovel,
     Despesa,
-    Abastecimento
+    Abastecimento,
+    ContaFinanceira,
+    Lancamento,
+    Investimento,
+    Emprestimo
 }
 
 /// <summary>Um registro encontrado: onde ele mora, o que mostrar e a chave para a tela selecioná-lo.
@@ -109,6 +113,40 @@ public sealed class BuscaGeral(FonteDados dados)
                 yield return (new ResultadoBusca(AreaBusca.Abastecimento, $"Abastecimento {a.Data.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)}",
                         Juntar(Nome(a.BemId), a.Posto), a.Id, a.BemId),
                     $"abastecimento {a.Posto} {Nome(a.BemId)}");
+            }
+
+            if (_dados.Financeiro is not { } financeiro)
+            {
+                yield break;
+            }
+
+            var semBem = new Dominio.Bem.BemId(Guid.Empty);
+            var contas = financeiro.Fonte.Contas.Listar();
+            var nomesContas = contas.ToDictionary(c => c.Id, c => c.Nome);
+            foreach (var c in contas)
+            {
+                yield return (new ResultadoBusca(AreaBusca.ContaFinanceira, c.Nome, Juntar(c.Instituicao, c.EhCartao ? "cartão" : "conta"), c.Id, c.TitularId ?? semBem),
+                    $"{c.Nome} {c.Instituicao} conta cartao");
+            }
+
+            foreach (var l in financeiro.Fonte.Lancamentos.Listar())
+            {
+                var valor = l.Valor.Valor.ToString("N2", CultureInfo.GetCultureInfo("pt-BR"));
+                yield return (new ResultadoBusca(AreaBusca.Lancamento, l.Descricao,
+                        $"{nomesContas.GetValueOrDefault(l.ContaId, "—")} · {l.Data.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)} · {valor}", l.Id.Valor, l.TitularId ?? semBem),
+                    $"{l.Descricao} {l.Observacoes} {valor} {nomesContas.GetValueOrDefault(l.ContaId)}");
+            }
+
+            foreach (var a in financeiro.Fonte.Ativos.Listar())
+            {
+                yield return (new ResultadoBusca(AreaBusca.Investimento, a.Codigo.Length > 0 ? $"{a.Codigo} · {a.Nome}" : a.Nome, "investimento", a.Id, a.TitularId ?? semBem),
+                    $"{a.Codigo} {a.Nome} investimento");
+            }
+
+            foreach (var e in financeiro.Emprestimos.Listar())
+            {
+                yield return (new ResultadoBusca(AreaBusca.Emprestimo, e.Descricao, Juntar(e.Credor, "empréstimo"), e.Id, e.TitularId ?? semBem),
+                    $"{e.Descricao} {e.Credor} emprestimo financiamento");
             }
         }
 

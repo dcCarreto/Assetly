@@ -116,6 +116,10 @@ internal static class BuscaGeralDialogo
         AreaBusca.Veiculo => "Veículo",
         AreaBusca.Imovel => "Imóvel",
         AreaBusca.Despesa => "Conta",
+        AreaBusca.ContaFinanceira => "Conta/cartão",
+        AreaBusca.Lancamento => "Lançamento",
+        AreaBusca.Investimento => "Investimento",
+        AreaBusca.Emprestimo => "Empréstimo",
         _ => "Abastecimento"
     };
 }
