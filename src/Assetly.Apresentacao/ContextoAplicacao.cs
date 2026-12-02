@@ -77,6 +77,10 @@ public sealed class ContextoAplicacao
 
     public IRepositorioConfiguracaoFinanceira RepositorioConfiguracaoFinanceira { get; }
 
+    public IRepositorioOrcamento RepositorioOrcamento { get; }
+
+    public IRepositorioMeta RepositorioMeta { get; }
+
     /// <summary>Última falha do backup automático nesta sessão (nula se o último deu certo) — mostrada no módulo Backup e no painel.</summary>
     public string? FalhaBackupAutomatico { get; set; }
 
@@ -115,6 +119,8 @@ public sealed class ContextoAplicacao
         RepositorioLancamento = new RepositorioLancamentoSqlite(fabricaConexao);
         RepositorioVinculoFinanceiro = new RepositorioVinculoFinanceiroSqlite(fabricaConexao);
         RepositorioConfiguracaoFinanceira = new RepositorioConfiguracaoFinanceiraSqlite(fabricaConexao);
+        RepositorioOrcamento = new RepositorioOrcamentoSqlite(fabricaConexao);
+        RepositorioMeta = new RepositorioMetaSqlite(fabricaConexao);
         GerenciarCategorias().GarantirPadrao();
         SincronizacaoAutomatica = new SincronizacaoAutomatica(SincronizarDados, RepositorioConfiguracaoSincronizacao);
         RotuloAmbiente = rotuloAmbiente ?? throw new ArgumentNullException(nameof(rotuloAmbiente), "rótulo do ambiente é obrigatório");
@@ -164,6 +170,8 @@ public sealed class ContextoAplicacao
     public GerenciarCategorias GerenciarCategorias() => new(RepositorioCategoria, RepositorioLancamento, RepositorioVinculoFinanceiro);
 
     public Lancamentos Lancamentos() => new(FonteFinanceira());
+
+    public PlanejamentoFinanceiro PlanejamentoFinanceiro() => new(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta);
 
     // Um backup antigo restaurado não tem as categorias do sistema: elas voltam junto com as migrações.
     private void InicializarBanco()

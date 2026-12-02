@@ -27,6 +27,7 @@ public partial class App : Application
     private BandejaSistema? _bandeja;
     private EventWaitHandle? _pedidoMostrar;
     private readonly HashSet<Dominio.Alerta.AlertaId> _alertasAvisados = [];
+    private readonly HashSet<string> _pendenciasAvisadas = [];
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -134,6 +135,7 @@ public partial class App : Application
                 _janela.Show();
                 // Com a janela à vista, os alertas atuais não viram notificação — só os que surgirem depois.
                 NotificacaoAlertas.Novos(_contexto.ListarAlertas().Executar(), _alertasAvisados, _ => string.Empty);
+                NotificacaoAlertas.NovasPendencias(_contexto.PlanejamentoFinanceiro().Pendencias(DateOnly.FromDateTime(DateTime.Now)), _pendenciasAvisadas);
             }
 
             _atualizacoes.Iniciar();
@@ -226,9 +228,15 @@ public partial class App : Application
     private void NotificarAlertas()
     {
         var aviso = NotificacaoAlertas.Novos(_contexto.ListarAlertas().Executar(), _alertasAvisados, ContextoApoio.NomesBens(_contexto));
-        if (aviso is not null && _bandeja is not null && !(_janela.IsVisible && _janela.IsActive))
+        var financeiro = NotificacaoAlertas.NovasPendencias(_contexto.PlanejamentoFinanceiro().Pendencias(DateOnly.FromDateTime(DateTime.Now)), _pendenciasAvisadas);
+        if (_bandeja is null || (_janela.IsVisible && _janela.IsActive))
         {
-            _bandeja.Notificar(aviso.Titulo, aviso.Texto);
+            return;
+        }
+
+        foreach (var notificacao in new[] { aviso, financeiro }.OfType<AvisoNotificacao>())
+        {
+            _bandeja.Notificar(notificacao.Titulo, notificacao.Texto);
         }
     }
 

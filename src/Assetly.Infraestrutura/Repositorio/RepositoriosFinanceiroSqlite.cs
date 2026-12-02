@@ -233,3 +233,58 @@ public sealed class RepositorioConfiguracaoFinanceiraSqlite(FabricaConexaoSqlite
             ON CONFLICT(id) DO UPDATE SET conta_padrao_id = excluded.conta_padrao_id
             """, "Não foi possível salvar a configuração do financeiro", ("$conta", LeituraFinanceira.Texto(configuracao.ContaPadrao?.Valor)));
 }
+
+public sealed class RepositorioOrcamentoSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioOrcamento
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<Orcamento> Listar() =>
+        _executor.Consultar("SELECT * FROM orcamentos", leitor => Orcamento.Restaurar(
+            new OrcamentoId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
+            new CategoriaId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("categoria_id")))),
+            LeituraFinanceira.Bem(leitor, "titular_id"),
+            ConversorSqlite.DecimalOpcional(leitor, "limite_mensal") ?? 0m), "Não foi possível listar os orçamentos");
+
+    public void Salvar(Orcamento orcamento) =>
+        _executor.Executar("""
+            INSERT INTO orcamentos (id, categoria_id, titular_id, limite_mensal) VALUES ($id, $categoria, $titular, $limite)
+            ON CONFLICT(id) DO UPDATE SET categoria_id = excluded.categoria_id, titular_id = excluded.titular_id, limite_mensal = excluded.limite_mensal
+            """, "Não foi possível salvar o orçamento",
+            ("$id", orcamento.Id.Valor.ToString()),
+            ("$categoria", orcamento.CategoriaId.Valor.ToString()),
+            ("$titular", LeituraFinanceira.Texto(orcamento.TitularId?.Valor)),
+            ("$limite", ConversorSqlite.Texto(orcamento.LimiteMensal)!));
+
+    public void Excluir(OrcamentoId id) =>
+        _executor.Executar("DELETE FROM orcamentos WHERE id = $id", "Não foi possível excluir o orçamento", ("$id", id.Valor.ToString()));
+}
+
+public sealed class RepositorioMetaSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioMeta
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<Meta> Listar() =>
+        _executor.Consultar("SELECT * FROM metas ORDER BY nome", leitor => Meta.Restaurar(
+            new MetaId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
+            leitor.GetString(leitor.GetOrdinal("nome")),
+            ConversorSqlite.DecimalOpcional(leitor, "valor_alvo") ?? 0m,
+            ConversorSqlite.Data(leitor, "prazo"),
+            LeituraFinanceira.Conta(leitor, "conta_id"),
+            ConversorSqlite.DecimalOpcional(leitor, "guardado") ?? 0m), "Não foi possível listar as metas");
+
+    public void Salvar(Meta meta) =>
+        _executor.Executar("""
+            INSERT INTO metas (id, nome, valor_alvo, prazo, conta_id, guardado) VALUES ($id, $nome, $alvo, $prazo, $conta, $guardado)
+            ON CONFLICT(id) DO UPDATE SET nome = excluded.nome, valor_alvo = excluded.valor_alvo, prazo = excluded.prazo,
+                conta_id = excluded.conta_id, guardado = excluded.guardado
+            """, "Não foi possível salvar a meta",
+            ("$id", meta.Id.Valor.ToString()),
+            ("$nome", meta.Nome),
+            ("$alvo", ConversorSqlite.Texto(meta.ValorAlvo)!),
+            ("$prazo", ConversorSqlite.Nulo(ConversorSqlite.Texto(meta.Prazo))),
+            ("$conta", LeituraFinanceira.Texto(meta.ContaId?.Valor)),
+            ("$guardado", ConversorSqlite.Texto(meta.Guardado)!));
+
+    public void Excluir(MetaId id) =>
+        _executor.Executar("DELETE FROM metas WHERE id = $id", "Não foi possível excluir a meta", ("$id", id.Valor.ToString()));
+}

@@ -549,6 +549,7 @@ internal sealed class TelaPrincipal
         var imoveis = _contexto.ListarImoveis().Executar().Select(i => i.BemId).ToHashSet();
         var pendentes = _contexto.ListarAlertas().Executar().Where(a => a.EstaAcionavel()).ToList();
         var porModulo = pendentes.ToLookup(a => ModuloDoAlerta.Titulo(a, veiculos, imoveis));
+        var financeiras = _contexto.PlanejamentoFinanceiro().Pendencias(DateOnly.FromDateTime(DateTime.Now));
 
         foreach (var modulo in _modulos.Where(m => m.ComContador))
         {
@@ -563,12 +564,20 @@ internal sealed class TelaPrincipal
             }
 
             var alertas = modulo.Titulo == "Alertas" ? pendentes : porModulo[modulo.Titulo].ToList();
-            contador.Text = alertas.Count == 0 ? string.Empty : alertas.Count.ToString();
-            contador.Tag = alertas.Count > 0 ? "alerta-pendente" : null;
-            contador.Foreground = (Brush)recursos[alertas.Any(a => a.Severidade == Dominio.Alerta.SeveridadeAlerta.Critico) ? "StatusPerigoText" : "StatusAvisoText"];
+            var quantidade = alertas.Count;
+            var critico = alertas.Any(a => a.Severidade == Dominio.Alerta.SeveridadeAlerta.Critico);
+            if (modulo.Titulo == FinancasApoio.TituloModulo)
+            {
+                quantidade += financeiras.Count;
+                critico |= financeiras.Any(p => p.Critico);
+            }
+
+            contador.Text = quantidade == 0 ? string.Empty : quantidade.ToString();
+            contador.Tag = quantidade > 0 ? "alerta-pendente" : null;
+            contador.Foreground = (Brush)recursos[critico ? "StatusPerigoText" : "StatusAvisoText"];
             if (botao is not null)
             {
-                System.Windows.Automation.AutomationProperties.SetHelpText(botao, alertas.Count == 0 ? "nada pendente" : $"{alertas.Count} pendência(s)");
+                System.Windows.Automation.AutomationProperties.SetHelpText(botao, quantidade == 0 ? "nada pendente" : $"{quantidade} pendência(s)");
             }
         }
 

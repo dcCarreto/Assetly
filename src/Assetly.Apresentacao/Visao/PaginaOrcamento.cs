@@ -1,0 +1,141 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using Assetly.Aplicacao.Financeiro;
+using Assetly.Dominio.Financeiro;
+using static Assetly.Apresentacao.Visao.AcoesApoio;
+using static Assetly.Apresentacao.Visao.ContextoApoio;
+using static Assetly.Apresentacao.Visao.DialogoApoio;
+using static Assetly.Apresentacao.Visao.FinancasApoio;
+using static Assetly.Apresentacao.Visao.LayoutApoio;
+
+namespace Assetly.Apresentacao.Visao;
+
+internal sealed record OrcamentoLinha(
+    OrcamentoId Id, string Categoria, string Pessoa, string Limite, string Gasto, string Disponivel, string Percentual, string Status,
+    string StatusClasse, string LinhaClasse, AcompanhamentoOrcamento Origem)
+{
+    public decimal LimiteOrdenacao => Origem.Orcamento.LimiteMensal;
+    public decimal GastoOrdenacao => Origem.Gasto;
+    public decimal DisponivelOrdenacao => Origem.Disponivel;
+    public decimal PercentualOrdenacao => Origem.Percentual;
+}
+
+/// <summary>Orçamento do mês: limite por categoria (da família ou de uma pessoa) e quanto já foi gasto, contando pagas e a pagar.</summary>
+internal sealed class PaginaOrcamento : IPagina
+{
+    private readonly ContextoAplicacao _contexto;
+    private readonly DataGrid _tabela = new();
+    private readonly FiltroTabela<OrcamentoLinha> _filtro;
+    private readonly ComboBox _mes;
+    private readonly TextBlock _resumoEsquerda = new();
+    private readonly TextBlock _resumoDireita = new();
+
+    public string Titulo => "Orçamento";
+    public UIElement Conteudo { get; }
+
+    internal PaginaOrcamento(ContextoAplicacao contexto)
+    {
+        _contexto = contexto;
+        ConfigurarTabela();
+        var (direita, busca) = CabecalhoBuscaCriacao("Buscar categoria ou pessoa", "Novo orçamento", () => AbrirFormulario(null));
+        var cultura = CultureInfo.GetCultureInfo("pt-BR");
+        var meses = Enumerable.Range(-1, 14).Select(i => InicioMes(Hoje()).AddMonths(-i))
+            .Select(m => new ItemValor<DateOnly>(m, Maiuscula(m.ToString("MMMM 'de' yyyy", cultura)))).ToList();
+        _mes = ApoioFichas.ComboItens(meses, m => m == InicioMes(Hoje()));
+        _mes.Width = 160;
+        busca.Width = 150;
+        _mes.ToolTip = "Mês acompanhado";
+        _mes.SelectionChanged += (_, _) => Atualizar();
+        ((Panel)direita).Children.Insert(0, _mes);
+
+        _filtro = new FiltroTabela<OrcamentoLinha>(_tabela, l => l.Id, l => $"{l.Categoria} {l.Pessoa}",
+        [
+            new("Todos", _ => true),
+            new("Estourados", l => l.Origem.Situacao == SituacaoOrcamento.Estourado),
+            new($"Acima de {PlanejamentoFinanceiro.PercentualAtencao:P0}", l => l.Origem.Situacao != SituacaoOrcamento.Folga),
+            new("Da família", l => l.Origem.Orcamento.TitularId is null),
+            new("Por pessoa", l => l.Origem.Orcamento.TitularId is not null)
+        ]) { TextoSemRegistros = "Nenhum orçamento. Defina quanto quer gastar por mês em mercado, restaurantes, combustível... — a família toda ou cada pessoa — e acompanhe aqui." };
+        _filtro.ConectarBusca(busca);
+
+        var contextual = BarraContextual(_tabela, [("Editar", () => AbrirFormulario(Selecionada().Origem.Orcamento))], [("Excluir", () => Excluir(Selecionada()))]);
+        Conteudo = TelaComTabela(Titulo, "Limite mensal por categoria e quanto já foi.", direita,
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+        ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Orcamento), () => Excluir(Selecionada()));
+    }
+
+    public void Atualizar()
+    {
+        var mes = _mes.SelectedItem is ItemValor<DateOnly> item ? item.Valor : InicioMes(Hoje());
+        var acompanhamento = _contexto.PlanejamentoFinanceiro().Acompanhar(mes);
+        var categoria = NomesCategorias(_contexto.RepositorioCategoria.Listar());
+        var nomeBem = NomesBens(_contexto);
+        var moeda = ApoioFichas.MoedaPadrao;
+        var limite = acompanhamento.Where(a => a.Orcamento.TitularId is null).Sum(a => a.Orcamento.LimiteMensal);
+        var gasto = acompanhamento.Where(a => a.Orcamento.TitularId is null).Sum(a => a.Gasto);
+        _resumoEsquerda.Text = $"Família: gasto {Formatador.Valor(gasto, moeda)} de {Formatador.Valor(limite, moeda)} orçados";
+        var estourados = acompanhamento.Count(a => a.Situacao == SituacaoOrcamento.Estourado);
+        _resumoDireita.Text = $"{estourados} estourado{(estourados == 1 ? "" : "s")}";
+
+        _filtro.AtualizarDados(acompanhamento.Select(a =>
+        {
+            var (status, classe, linha) = a.Situacao switch
+            {
+                SituacaoOrcamento.Estourado => ("Estourado", "etiqueta-vencida", "linha-perigo"),
+                SituacaoOrcamento.Atencao => ("Atenção", "etiqueta-atencao", "linha-aviso"),
+                _ => ("Com folga", "etiqueta-em-dia", "linha-ok")
+            };
+            return new OrcamentoLinha(a.Orcamento.Id, categoria(a.Orcamento.CategoriaId),
+                a.Orcamento.TitularId is { } titular ? nomeBem(titular) : "Família toda", Formatador.Valor(a.Orcamento.LimiteMensal, moeda),
+                Formatador.Valor(a.Gasto, moeda), Formatador.Valor(a.Disponivel, moeda), a.Percentual.ToString("P0", CultureInfo.GetCultureInfo("pt-BR")),
+                status, classe, linha, a);
+        }).OrderBy(l => l.Categoria, StringComparer.CurrentCulture).ThenBy(l => l.Pessoa, StringComparer.CurrentCulture).ToList());
+    }
+
+    private static string Maiuscula(string texto) => texto.Length == 0 ? texto : char.ToUpperInvariant(texto[0]) + texto[1..];
+
+    private OrcamentoLinha Selecionada() => Selecionado<OrcamentoLinha>(_tabela, "Selecione um orçamento.");
+
+    private void ConfigurarTabela()
+    {
+        TabelaApoio.AplicarEstiloBase(_tabela);
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(OrcamentoLinha.Categoria), Estrela(1.6), estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Pessoa", nameof(OrcamentoLinha.Pessoa), Estrela(0.9), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(OrcamentoLinha.Status), nameof(OrcamentoLinha.StatusClasse), new DataGridLength(104)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Limite", nameof(OrcamentoLinha.Limite), new DataGridLength(120), nameof(OrcamentoLinha.LimiteOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Gasto", nameof(OrcamentoLinha.Gasto), new DataGridLength(120), nameof(OrcamentoLinha.GastoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Disponível", nameof(OrcamentoLinha.Disponivel), new DataGridLength(120), nameof(OrcamentoLinha.DisponivelOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Usado", nameof(OrcamentoLinha.Percentual), new DataGridLength(80), nameof(OrcamentoLinha.PercentualOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<OrcamentoLinha>(_tabela, l => l.LinhaClasse, null, l => AbrirFormulario(l.Origem.Orcamento));
+    }
+
+    private void AbrirFormulario(Orcamento? orcamento)
+    {
+        var categoria = ComboCategorias(_contexto, TipoCategoria.Despesa, orcamento?.CategoriaId);
+        var titular = ComboTitulares(_contexto, orcamento?.TitularId);
+        var limite = CampoTexto("Por mês, em reais", TextoValor(orcamento?.LimiteMensal));
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "Categoria * (inclui as subcategorias)", categoria, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 1, 0, "De quem (vazio = família toda)", titular);
+        AdicionarCampo(grade, 1, 1, "Limite mensal *", limite);
+        if (MostrarFormulario(orcamento is null ? "Novo orçamento" : "Editar orçamento", grade, () =>
+                _contexto.PlanejamentoFinanceiro().DefinirOrcamento(orcamento?.Id,
+                    CategoriaEscolhida(categoria) ?? throw new ArgumentException("escolha a categoria."), TitularEscolhido(titular),
+                    DecimalOpcional(limite.Text) ?? throw new ArgumentException("informe o limite mensal.")), 560))
+        {
+            _contexto.NotificarAlteracao();
+        }
+    }
+
+    private void Excluir(OrcamentoLinha linha)
+    {
+        if (!MostrarConfirmacao("Excluir orçamento", $"O orçamento de \"{linha.Categoria}\" ({linha.Pessoa}) será excluído. Os lançamentos não mudam. Continuar?", "Excluir"))
+        {
+            return;
+        }
+
+        _contexto.PlanejamentoFinanceiro().ExcluirOrcamento(linha.Id);
+        _contexto.NotificarAlteracao();
+    }
+}

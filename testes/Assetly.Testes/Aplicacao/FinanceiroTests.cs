@@ -271,6 +271,86 @@ public class FinanceiroTests
         f.Fonte.Lancamentos.BuscarPorId(lancamento.Id)!.TitularId.ShouldBeNull();
     }
 
+    [Fact]
+    public void OrcamentoSomaSubcategoriasEFiltraPorPessoa()
+    {
+        var f = Novo();
+        var ana = Bem.Criar(new NomeBem("Ana"), TipoBem.Pessoa);
+        f.Fonte.Bens.Salvar(ana);
+        var conta = f.Conta();
+        var alimentacao = CategoriasPadrao.Todas.Single(d => d.Nome == "Alimentação").Chave;
+        var supermercado = CategoriasPadrao.Todas.First(d => d.ChavePai == alimentacao).Chave;
+        f.Lancamentos.Registrar(new LancamentoComando(TipoLancamento.Despesa, conta.Id, null, 700m, new DateOnly(2026, 3, 2), null, "Mercado",
+            CategoriasPadrao.Id(supermercado), ana.Id));
+        f.Lancamentos.Registrar(new LancamentoComando(TipoLancamento.Despesa, conta.Id, null, 200m, new DateOnly(2026, 3, 9), null, "Padaria",
+            CategoriasPadrao.Id(alimentacao)));
+        f.Lancamentos.Registrar(new LancamentoComando(TipoLancamento.Despesa, conta.Id, null, 999m, new DateOnly(2026, 2, 9), null, "Mês passado",
+            CategoriasPadrao.Id(alimentacao)));
+
+        var familia = f.Planejamento.DefinirOrcamento(null, CategoriasPadrao.Id(alimentacao), null, 1000m);
+        var daAna = f.Planejamento.DefinirOrcamento(null, CategoriasPadrao.Id(alimentacao), ana.Id, 600m);
+        var marco = f.Planejamento.Acompanhar(Hoje).ToDictionary(a => a.Orcamento.Id);
+
+        marco[familia.Id].Gasto.ShouldBe(900m);
+        marco[familia.Id].Situacao.ShouldBe(SituacaoOrcamento.Atencao);
+        marco[daAna.Id].Gasto.ShouldBe(700m);
+        marco[daAna.Id].Situacao.ShouldBe(SituacaoOrcamento.Estourado);
+        Should.Throw<InvalidOperationException>(() => f.Planejamento.DefinirOrcamento(null, CategoriasPadrao.Id(alimentacao), null, 50m));
+        Should.Throw<ArgumentException>(() => f.Planejamento.DefinirOrcamento(null, CategoriasPadrao.Id(CategoriasPadrao.Salario), null, 50m));
+        f.Planejamento.Pendencias(Hoje).ShouldContain(p => p.Titulo == "Orçamento estourado" && p.Mensagem.Contains("Ana"));
+
+        // Excluir a pessoa leva junto o orçamento dela.
+        f.Fonte.Bens.Excluir(ana.Id);
+        f.Planejamento.Acompanhar(Hoje).Single().Orcamento.Id.ShouldBe(familia.Id);
+    }
+
+    [Fact]
+    public void MetaUsaOSaldoDaContaLigadaOuOValorInformado()
+    {
+        var f = Novo();
+        var reserva = f.Contas.Criar(new ContaComando("Reserva", TipoConta.Poupanca, null, "BRL", 3000m, new DateOnly(2026, 1, 1), null));
+        var comConta = f.Planejamento.SalvarMeta(null, "Reserva de emergência", 12000m, new DateOnly(2026, 12, 31), reserva.Id, 999m);
+        var manual = f.Planejamento.SalvarMeta(null, "Viagem", 5000m, new DateOnly(2026, 1, 31), null, 1000m);
+        f.Planejamento.SalvarMeta(null, "Celular", 1000m, null, null, 1500m);
+
+        var progresso = f.Planejamento.Metas(Hoje).ToDictionary(p => p.Meta.Nome);
+
+        progresso["Reserva de emergência"].Atual.ShouldBe(3000m);
+        progresso["Reserva de emergência"].PorMes.ShouldBe(1000m); // 9000 em 9 meses (março → dezembro)
+        comConta.Guardado.ShouldBe(0);
+        progresso["Viagem"].PrazoVencido.ShouldBeTrue();
+        progresso["Celular"].Atingida.ShouldBeTrue();
+        progresso["Celular"].Percentual.ShouldBe(1);
+        f.Planejamento.Pendencias(Hoje).ShouldContain(p => p.Chave == $"meta:{manual.Id.Valor}");
+    }
+
+    [Fact]
+    public void PendenciasDeContasFaturasSaldoELimite()
+    {
+        var f = Novo();
+        var corrente = f.Conta(saldoInicial: 100m, em: new DateOnly(2026, 1, 1));
+        var cartao = f.Contas.Criar(new ContaComando("Cartão", TipoConta.CartaoCredito, null, "BRL", 0, new DateOnly(2026, 1, 1), null, 100m, 3, 10));
+        var atrasada = f.Registrar(TipoLancamento.Despesa, corrente, 50m, new DateOnly(2026, 3, 10));
+        var vence = f.Registrar(TipoLancamento.Despesa, corrente, 30m, new DateOnly(2026, 3, 17));
+        f.Registrar(TipoLancamento.Despesa, corrente, 30m, new DateOnly(2026, 3, 30)); // longe: não pende
+        f.Registrar(TipoLancamento.Despesa, corrente, 300m, new DateOnly(2026, 3, 1), pagoEm: new DateOnly(2026, 3, 1));
+        f.Registrar(TipoLancamento.Despesa, cartao, 150m, new DateOnly(2026, 2, 20));
+
+        var pendencias = f.Planejamento.Pendencias(Hoje);
+
+        pendencias.ShouldContain(p => p.Chave == $"lancamento:{atrasada.Id.Valor}:atrasado" && p.Critico);
+        pendencias.ShouldContain(p => p.Chave == $"lancamento:{vence.Id.Valor}:vence" && !p.Critico);
+        pendencias.Count(p => p.Chave.StartsWith("lancamento:", StringComparison.Ordinal)).ShouldBe(2);
+        pendencias.ShouldContain(p => p.Titulo == "Fatura vencida" && p.Critico);
+        pendencias.ShouldContain(p => p.Titulo == "Saldo negativo");
+        pendencias.ShouldContain(p => p.Titulo == "Limite do cartão");
+        pendencias[0].Critico.ShouldBeTrue();
+
+        var avisadas = new HashSet<string>();
+        Assetly.Aplicacao.CasoDeUso.NotificacaoAlertas.NovasPendencias(pendencias, avisadas)!.Critico.ShouldBeTrue();
+        Assetly.Aplicacao.CasoDeUso.NotificacaoAlertas.NovasPendencias(f.Planejamento.Pendencias(Hoje), avisadas).ShouldBeNull();
+    }
+
     private static Financeiro Novo()
     {
         var banco = new BancoDadosAssetly(new FabricaConexaoSqlite(Path.Combine(Path.GetTempPath(), $"assetly-{Guid.NewGuid()}", "assetly.sqlite3")));
@@ -292,6 +372,8 @@ public class FinanceiroTests
         public GerenciarContas Contas => new(Fonte);
 
         public LivroCaixa Livro => new(Fonte);
+
+        public PlanejamentoFinanceiro Planejamento => new(Fonte, new RepositorioOrcamentoSqlite(Fabrica), new RepositorioMetaSqlite(Fabrica));
 
         public GerenciarCategorias Categorias() => new(Fonte.Categorias, Fonte.Lancamentos, Fonte.Vinculos);
 

@@ -128,6 +128,8 @@ internal sealed class ModuloPainel : IModulo
             .Concat(documentosAusentes.Select(d => new Prioridade("Arquivo", nomeBem(d.BemId), $"{d.Nome.Valor}: arquivo não encontrado",
                 Formatador.ClasseEtiqueta(StatusDocumento.Ausente), null, (int)SeveridadeAlerta.Aviso, "Documentos")))
             .ToList();
+        acoes.AddRange(_contexto.PlanejamentoFinanceiro().Pendencias(hoje).Select(p => new Prioridade("Finanças", p.Titulo, p.Mensagem,
+            p.Critico ? "etiqueta-critico" : "etiqueta-aviso", p.Prazo, (int)(p.Critico ? SeveridadeAlerta.Critico : SeveridadeAlerta.Aviso), FinancasApoio.TituloModulo)));
         var vencidas = acoes.Count(a => GrupoPrazo(a.Prazo, hoje) == 0);
 
         _horarioVerificacao.Text = $"verificado {Formatador.DataHora(DateTime.Now)}";

@@ -17,7 +17,7 @@ internal static class ModuloFinancas
         var lancamentos = new PaginaLancamentos(contexto);
         var contas = new PaginaContas(contexto);
         return new ModuloComAbas(TituloModulo, "Contas e lançamentos", () => contas.Quantidade,
-            new PaginaVisaoFinanceira(contexto, lancamentos), lancamentos, contas, new PaginaFaturas(contexto), new PaginaCategorias(contexto));
+            new PaginaVisaoFinanceira(contexto, lancamentos), lancamentos, contas, new PaginaFaturas(contexto), new PaginaOrcamento(contexto), new PaginaMetas(contexto), new PaginaCategorias(contexto));
     }
 }
 

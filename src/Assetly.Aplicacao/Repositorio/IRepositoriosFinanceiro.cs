@@ -90,3 +90,21 @@ public interface IRepositorioConfiguracaoFinanceira
 
     void Salvar(ConfiguracaoFinanceira configuracao);
 }
+
+public interface IRepositorioOrcamento
+{
+    IReadOnlyList<Orcamento> Listar();
+
+    void Salvar(Orcamento orcamento);
+
+    void Excluir(OrcamentoId id);
+}
+
+public interface IRepositorioMeta
+{
+    IReadOnlyList<Meta> Listar();
+
+    void Salvar(Meta meta);
+
+    void Excluir(MetaId id);
+}
