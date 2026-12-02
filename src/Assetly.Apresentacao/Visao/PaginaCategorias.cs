@@ -45,7 +45,8 @@ internal sealed class PaginaCategorias : IPagina
         [
             ("Renomear", () => Renomear(Selecionada().Origem)),
             ("Nova subcategoria", () => Criar(Selecionada().Origem)),
-            ("Ocultar / mostrar", () => Ocultar(Selecionada().Origem))
+            ("Ocultar / mostrar", () => Ocultar(Selecionada().Origem)),
+            ("Regras de importação", () => ImportacaoExtratoDialogo.Regras(_contexto))
         ],
         [
             ("Excluir", () => Excluir(Selecionada().Origem))

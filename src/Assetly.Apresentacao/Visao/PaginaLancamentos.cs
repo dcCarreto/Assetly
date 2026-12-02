@@ -40,6 +40,10 @@ internal sealed class PaginaLancamentos : IPagina
         _contexto = contexto;
         ConfigurarTabela();
         var (direita, busca) = CabecalhoBuscaCriacao("Buscar por descrição, categoria, conta ou pessoa", "Novo lançamento", () => AbrirFormulario(null));
+        busca.Width = 160;
+        var importar = BotaoSecundario("Importar extrato", () => ImportacaoExtratoDialogo.Mostrar(_contexto));
+        importar.ToolTip = "Lê o extrato do banco ou do cartão (OFX ou CSV), mostra o que é novo e sugere as categorias. Importar de novo não duplica.";
+        ((Panel)direita).Children.Insert(1, importar);
 
         _filtro = new FiltroTabela<LancamentoLinha>(_tabela, l => l.Id, l => $"{l.Descricao} {l.Categoria} {l.Conta} {l.Titular} {l.Origem}",
         [
@@ -64,7 +68,7 @@ internal sealed class PaginaLancamentos : IPagina
             ("Excluir", () => Excluir(Selecionada().Movimento))
         ]);
 
-        Conteudo = TelaComTabela(Titulo, "Receitas, despesas e transferências de todas as contas, com o que vem dos outros módulos.", direita,
+        Conteudo = TelaComTabela(Titulo, "Entradas, saídas e transferências de todas as contas.", direita,
             _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => Editar(Selecionada().Movimento), () => Excluir(Selecionada().Movimento));
     }
@@ -86,8 +90,8 @@ internal sealed class PaginaLancamentos : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(LancamentoLinha.Data), new DataGridLength(96), nameof(LancamentoLinha.DataOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(LancamentoLinha.Status), nameof(LancamentoLinha.StatusClasse), new DataGridLength(100)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(LancamentoLinha.Descricao), Estrela(2), 150, estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(LancamentoLinha.Categoria), Estrela(1.3), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(LancamentoLinha.Conta), Estrela(1.2)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(LancamentoLinha.Categoria), Estrela(1.3), 110, estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(LancamentoLinha.Conta), Estrela(1.2), 100));
         var pessoa = TabelaApoio.ColunaTexto("Pessoa", nameof(LancamentoLinha.Titular), new DataGridLength(110), estiloBase: "CelulaSecundariaStyle");
         _tabela.Columns.Add(pessoa);
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(LancamentoLinha.Valor), new DataGridLength(124), nameof(LancamentoLinha.ValorOrdenacao)));

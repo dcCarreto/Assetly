@@ -460,3 +460,28 @@ public sealed class RepositorioEmprestimoSqlite(FabricaConexaoSqlite fabricaCone
     public void Excluir(EmprestimoId id) =>
         _executor.Executar("DELETE FROM emprestimos WHERE id = $id", "Não foi possível excluir o empréstimo", ("$id", id.Valor.ToString()));
 }
+
+public sealed class RepositorioRegraCategorizacaoSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioRegraCategorizacao
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<RegraCategorizacao> Listar() =>
+        _executor.Consultar("SELECT * FROM regras_categorizacao ORDER BY contem", leitor => RegraCategorizacao.Restaurar(
+            new RegraCategorizacaoId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
+            leitor.GetString(leitor.GetOrdinal("contem")),
+            new CategoriaId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("categoria_id")))),
+            LeituraFinanceira.Bem(leitor, "titular_id")), "Não foi possível listar as regras de categorização");
+
+    public void Salvar(RegraCategorizacao regra) =>
+        _executor.Executar("""
+            INSERT INTO regras_categorizacao (id, contem, categoria_id, titular_id) VALUES ($id, $contem, $categoria, $titular)
+            ON CONFLICT(id) DO UPDATE SET contem = excluded.contem, categoria_id = excluded.categoria_id, titular_id = excluded.titular_id
+            """, "Não foi possível salvar a regra de categorização",
+            ("$id", regra.Id.Valor.ToString()),
+            ("$contem", regra.Contem),
+            ("$categoria", regra.CategoriaId.Valor.ToString()),
+            ("$titular", LeituraFinanceira.Texto(regra.TitularId?.Valor)));
+
+    public void Excluir(RegraCategorizacaoId id) =>
+        _executor.Executar("DELETE FROM regras_categorizacao WHERE id = $id", "Não foi possível excluir a regra", ("$id", id.Valor.ToString()));
+}

@@ -150,3 +150,12 @@ public interface IRepositorioEmprestimo
 
     void Excluir(EmprestimoId id);
 }
+
+public interface IRepositorioRegraCategorizacao
+{
+    IReadOnlyList<RegraCategorizacao> Listar();
+
+    void Salvar(RegraCategorizacao regra);
+
+    void Excluir(RegraCategorizacaoId id);
+}
