@@ -34,8 +34,9 @@ internal sealed class BandejaSistema : IDisposable
         _icone.BalloonTipClicked += (_, _) => AlertasSolicitados?.Invoke();
     }
 
-    internal void Notificar(string titulo, string texto, bool critico) =>
-        _icone.ShowBalloonTip(10_000, Limitar(titulo, 63), Limitar(texto, 255), critico ? Formularios.ToolTipIcon.Warning : Formularios.ToolTipIcon.Info);
+    // Sem ícone de sistema (Info/Warning): assim o Windows mostra o ícone do Assetly na notificação.
+    internal void Notificar(string titulo, string texto) =>
+        _icone.ShowBalloonTip(10_000, Limitar(titulo, 63), Limitar(texto, 255), Formularios.ToolTipIcon.None);
 
     public void Dispose()
     {

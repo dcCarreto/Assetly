@@ -74,9 +74,7 @@ public partial class App : Application
                 return;
             }
 
-            MessageBox.Show(
-                "O Assetly já está aberto neste ambiente. Use a janela que já está aberta (verifique a barra de tarefas).",
-                "Assetly", MessageBoxButton.OK, MessageBoxImage.Information);
+            AvisarAntesDeSair("O Assetly já está aberto neste ambiente. Use a janela que já está aberta (verifique a barra de tarefas).");
             Shutdown();
             return;
         }
@@ -103,7 +101,7 @@ public partial class App : Application
                 MinWidth = 980,
                 MinHeight = 670,
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                Icon = new BitmapImage(new Uri("pack://application:,,,/Assetly;component/Recursos/Imagens/assetly-icon-32.png"))
+                Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assetly;component/Recursos/Imagens/assetly.ico"))
             };
 
             _atualizacoes = new GerenciadorAtualizacoes(CriarServicoAtualizacao(), () => _contexto.ObterPreferencias().Executar().AtualizarAutomaticamente);
@@ -159,7 +157,7 @@ public partial class App : Application
 
         _avisoBandejaMostrado = true;
         _bandeja.Notificar("O Assetly continua aberto na bandeja",
-            "Ele avisa garantias, contas e documentos vencendo. Para fechar de vez: botão direito no ícone → Sair.", critico: false);
+            "Ele avisa garantias, contas e documentos vencendo. Para fechar de vez: botão direito no ícone → Sair.");
     }
 
     /// <summary>Fecha o programa de verdade (mesmo com a bandeja ligada): sincroniza e termina o que estiver em andamento antes.</summary>
@@ -230,7 +228,7 @@ public partial class App : Application
         var aviso = NotificacaoAlertas.Novos(_contexto.ListarAlertas().Executar(), _alertasAvisados, ContextoApoio.NomesBens(_contexto));
         if (aviso is not null && _bandeja is not null && !(_janela.IsVisible && _janela.IsActive))
         {
-            _bandeja.Notificar(aviso.Titulo, aviso.Texto, aviso.Critico);
+            _bandeja.Notificar(aviso.Titulo, aviso.Texto);
         }
     }
 
@@ -301,10 +299,23 @@ public partial class App : Application
     private void FalharInicializacao(string mensagem, Exception excecao)
     {
         RegistroErros.Registrar("Falha ao iniciar", excecao);
-        MessageBox.Show(
-            $"{mensagem}\n\n{DialogoApoio.MensagemErro(excecao)}\n\nDetalhes técnicos foram gravados em:\n{RegistroErros.DiretorioLogs}",
-            "Assetly", MessageBoxButton.OK, MessageBoxImage.Error);
+        AvisarAntesDeSair($"{mensagem}\n\n{DialogoApoio.MensagemErro(excecao)}\n\nDetalhes técnicos foram gravados em:\n{RegistroErros.DiretorioLogs}");
         Shutdown(1);
+    }
+
+    // Diálogo do próprio Assetly (com o ícone do app); a caixa do Windows fica só para quando nem o tema carrega.
+    private void AvisarAntesDeSair(string mensagem)
+    {
+        // Sem janela principal, fechar o diálogo encerraria o app antes do Shutdown com o código certo.
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        try
+        {
+            DialogoApoio.MostrarAlerta("Assetly", mensagem);
+        }
+        catch (Exception excecao) when (excecao is not OutOfMemoryException)
+        {
+            MessageBox.Show(mensagem, "Assetly", MessageBoxButton.OK, MessageBoxImage.None);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -385,7 +396,7 @@ public partial class App : Application
             }
             catch (Exception excecaoDialogo) when (excecaoDialogo is not OutOfMemoryException)
             {
-                MessageBox.Show(DialogoApoio.MensagemErro(evento.Exception), "Assetly", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(DialogoApoio.MensagemErro(evento.Exception), "Assetly", MessageBoxButton.OK, MessageBoxImage.None);
             }
         };
         AppDomain.CurrentDomain.UnhandledException += (_, evento) =>
