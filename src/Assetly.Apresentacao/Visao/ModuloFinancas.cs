@@ -17,7 +17,7 @@ internal static class ModuloFinancas
         var lancamentos = new PaginaLancamentos(contexto);
         var contas = new PaginaContas(contexto);
         return new ModuloComAbas(TituloModulo, "Contas e lançamentos", () => contas.Quantidade,
-            new PaginaVisaoFinanceira(contexto, lancamentos), lancamentos, contas, new PaginaFaturas(contexto), new PaginaOrcamento(contexto), new PaginaMetas(contexto), new PaginaCategorias(contexto));
+            new PaginaVisaoFinanceira(contexto, lancamentos), lancamentos, contas, new PaginaFaturas(contexto), new PaginaOrcamento(contexto), new PaginaMetas(contexto), new PaginaEmprestimos(contexto), new PaginaCategorias(contexto));
     }
 }
 
@@ -28,8 +28,8 @@ internal sealed class PaginaVisaoFinanceira : IPagina
     private const int MaximoLinhas = 12;
 
     private readonly ContextoAplicacao _contexto;
-    // 4 cards lado a lado; na janela estreita, 2 por linha (senão os valores são cortados).
-    private readonly System.Windows.Controls.Primitives.UniformGrid _cards = new() { Columns = 4, Margin = new Thickness(0, 0, -12, 2) };
+    // 5 cards lado a lado; na janela estreita, 3 por linha (senão os valores são cortados).
+    private readonly System.Windows.Controls.Primitives.UniformGrid _cards = new() { Columns = 5, Margin = new Thickness(0, 0, -12, 2) };
     private readonly StackPanel _proximos = new() { Margin = new Thickness(18, 6, 18, 14) };
     private readonly StackPanel _categorias = new() { Margin = new Thickness(18, 6, 18, 14) };
     private readonly TextBlock _contadorProximos = new();
@@ -44,7 +44,7 @@ internal sealed class PaginaVisaoFinanceira : IPagina
         var novo = AcoesApoio.BotaoPrimarioCriacao("Novo lançamento", () => lancamentos.AbrirFormulario(null));
         var cabecalho = CabecalhoTela(Titulo, "Como está o dinheiro neste mês, somando contas, cartões e os gastos dos outros módulos.", novo);
         cabecalho.Margin = new Thickness(0, 0, 0, 14);
-        _cards.SizeChanged += (_, e) => _cards.Columns = e.NewSize.Width < 1000 ? 2 : 4;
+        _cards.SizeChanged += (_, e) => _cards.Columns = e.NewSize.Width >= 1350 ? 5 : e.NewSize.Width >= 900 ? 3 : 2;
 
         var listas = new Grid();
         listas.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -97,6 +97,10 @@ internal sealed class PaginaVisaoFinanceira : IPagina
             receitas - despesas >= 0 ? "StatusOk" : "StatusAviso");
         Card(3, "Faturas a pagar", Formatador.TotalComSinal(faturas.Select(f => (f.f.Restante, f.Moeda))),
             vencidas > 0 ? $"{vencidas} vencida(s)" : $"{faturas.Count} fechada(s)", vencidas > 0 ? "StatusPerigo" : "StatusNeutro");
+        var patrimonio = _contexto.PatrimonioConsolidado(hoje);
+        Card(4, "Patrimônio líquido", Formatador.Valor(patrimonio.Liquido, ApoioFichas.MoedaPadrao),
+            patrimonio.TotalDividas > 0 ? $"dívidas {Formatador.Valor(patrimonio.TotalDividas, ApoioFichas.MoedaPadrao)}" : "sem dívidas",
+            patrimonio.Liquido < 0 ? "StatusPerigo" : "StatusOk");
 
         var categoria = NomesCategorias(_contexto.RepositorioCategoria.Listar());
         var proximos = movimentos.Where(m => m.PagoEm is null && m.Data <= hoje.AddDays(DiasProximos)).OrderBy(m => m.Data).ToList();

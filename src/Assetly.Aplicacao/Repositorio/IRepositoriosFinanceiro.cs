@@ -141,3 +141,12 @@ public interface IRepositorioIndice
 
     void Salvar(SerieIndice serie, IEnumerable<ValorIndice> valores);
 }
+
+public interface IRepositorioEmprestimo
+{
+    IReadOnlyList<Emprestimo> Listar();
+
+    void Salvar(Emprestimo emprestimo);
+
+    void Excluir(EmprestimoId id);
+}

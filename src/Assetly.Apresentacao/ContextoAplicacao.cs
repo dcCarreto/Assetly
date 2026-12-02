@@ -88,6 +88,8 @@ public sealed class ContextoAplicacao
 
     public IRepositorioIndice RepositorioIndice { get; }
 
+    public IRepositorioEmprestimo RepositorioEmprestimo { get; }
+
     /// <summary>Última falha do backup automático nesta sessão (nula se o último deu certo) — mostrada no módulo Backup e no painel.</summary>
     public string? FalhaBackupAutomatico { get; set; }
 
@@ -131,6 +133,7 @@ public sealed class ContextoAplicacao
         RepositorioAtivo = new RepositorioAtivoSqlite(fabricaConexao);
         RepositorioOperacaoInvestimento = new RepositorioOperacaoInvestimentoSqlite(fabricaConexao);
         RepositorioIndice = new RepositorioIndiceSqlite(fabricaConexao);
+        RepositorioEmprestimo = new RepositorioEmprestimoSqlite(fabricaConexao);
         GerenciarCategorias().GarantirPadrao();
         SincronizacaoAutomatica = new SincronizacaoAutomatica(SincronizarDados, RepositorioConfiguracaoSincronizacao);
         RotuloAmbiente = rotuloAmbiente ?? throw new ArgumentNullException(nameof(rotuloAmbiente), "rótulo do ambiente é obrigatório");
@@ -185,6 +188,13 @@ public sealed class ContextoAplicacao
     public PlanejamentoFinanceiro PlanejamentoFinanceiro() => new(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta);
 
     public Investimentos Investimentos() => new(FonteFinanceira(), RepositorioIndice);
+
+    public Emprestimos Emprestimos() => new(FonteFinanceira(), RepositorioEmprestimo);
+
+    /// <summary>Bens + contas + investimentos − dívidas, em reais.</summary>
+    public PatrimonioConsolidado PatrimonioConsolidado(DateOnly hoje) =>
+        Aplicacao.Financeiro.PatrimonioConsolidado.Calcular(CalcularPatrimonio().Executar(hoje), LivroCaixa().Saldos(hoje), Investimentos().Carteira(hoje),
+            Emprestimos().Situacao());
 
     /// <summary>Só consulta a internet quando executado (botão "Obter cotações" ou a opção automática ligada pelo usuário).</summary>
     public ObterCotacoes ObterCotacoes() => new(FonteFinanceira(), RepositorioIndice, _servicoCotacoes.Value);

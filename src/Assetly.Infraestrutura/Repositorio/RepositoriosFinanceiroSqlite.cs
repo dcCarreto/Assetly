@@ -416,3 +416,47 @@ public sealed class RepositorioIndiceSqlite(FabricaConexaoSqlite fabricaConexao)
             """, "Não foi possível salvar os índices",
             valores.Select(v => new (string, object)[] { ("$serie", (int)serie), ("$data", ConversorSqlite.Texto(v.Data)!), ("$valor", ConversorSqlite.Texto(v.Valor)!) }));
 }
+
+public sealed class RepositorioEmprestimoSqlite(FabricaConexaoSqlite fabricaConexao) : IRepositorioEmprestimo
+{
+    private readonly ExecutorSqlite _executor = new(fabricaConexao);
+
+    public IReadOnlyList<Emprestimo> Listar() =>
+        _executor.Consultar("SELECT * FROM emprestimos ORDER BY descricao", leitor => Emprestimo.Restaurar(
+            new EmprestimoId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
+            leitor.GetString(leitor.GetOrdinal("descricao")),
+            ConversorSqlite.EnumDeTexto<TipoEmprestimo>(leitor.GetString(leitor.GetOrdinal("tipo"))),
+            leitor.GetString(leitor.GetOrdinal("credor")),
+            ConversorSqlite.EnumDeTexto<SistemaAmortizacao>(leitor.GetString(leitor.GetOrdinal("sistema"))),
+            ConversorSqlite.DecimalOpcional(leitor, "valor_financiado") ?? 0m,
+            ConversorSqlite.DecimalOpcional(leitor, "taxa_mensal") ?? 0m,
+            (int)leitor.GetInt64(leitor.GetOrdinal("parcelas")),
+            ConversorSqlite.Data(leitor, "primeiro_vencimento")!.Value,
+            new ContaFinanceiraId(System.Guid.Parse(leitor.GetString(leitor.GetOrdinal("conta_id")))),
+            LeituraFinanceira.Bem(leitor, "titular_id"),
+            LeituraFinanceira.Bem(leitor, "bem_id")), "Não foi possível listar os empréstimos");
+
+    public void Salvar(Emprestimo e) =>
+        _executor.Executar("""
+            INSERT INTO emprestimos (id, descricao, tipo, credor, sistema, valor_financiado, taxa_mensal, parcelas, primeiro_vencimento, conta_id, titular_id, bem_id)
+            VALUES ($id, $descricao, $tipo, $credor, $sistema, $valor, $taxa, $parcelas, $vencimento, $conta, $titular, $bem)
+            ON CONFLICT(id) DO UPDATE SET descricao = excluded.descricao, tipo = excluded.tipo, credor = excluded.credor, sistema = excluded.sistema,
+                valor_financiado = excluded.valor_financiado, taxa_mensal = excluded.taxa_mensal, parcelas = excluded.parcelas,
+                primeiro_vencimento = excluded.primeiro_vencimento, conta_id = excluded.conta_id, titular_id = excluded.titular_id, bem_id = excluded.bem_id
+            """, "Não foi possível salvar o empréstimo",
+            ("$id", e.Id.Valor.ToString()),
+            ("$descricao", e.Descricao),
+            ("$tipo", ConversorSqlite.EnumParaTexto(e.Tipo)),
+            ("$credor", e.Credor),
+            ("$sistema", ConversorSqlite.EnumParaTexto(e.Sistema)),
+            ("$valor", ConversorSqlite.Texto(e.ValorFinanciado)!),
+            ("$taxa", ConversorSqlite.Texto(e.TaxaMensal)!),
+            ("$parcelas", e.Parcelas),
+            ("$vencimento", ConversorSqlite.Texto(e.PrimeiroVencimento)!),
+            ("$conta", e.ContaId.Valor.ToString()),
+            ("$titular", LeituraFinanceira.Texto(e.TitularId?.Valor)),
+            ("$bem", LeituraFinanceira.Texto(e.BemId?.Valor)));
+
+    public void Excluir(EmprestimoId id) =>
+        _executor.Executar("DELETE FROM emprestimos WHERE id = $id", "Não foi possível excluir o empréstimo", ("$id", id.Valor.ToString()));
+}

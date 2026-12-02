@@ -1,0 +1,124 @@
+using Assetly.Aplicacao.CasoDeUso;
+using Assetly.Aplicacao.Excecao;
+using Assetly.Aplicacao.Repositorio;
+using Assetly.Dominio.Bem;
+using Assetly.Dominio.Compartilhado;
+using Assetly.Dominio.Financeiro;
+
+namespace Assetly.Aplicacao.Financeiro;
+
+public sealed record EmprestimoComando(string? Descricao, TipoEmprestimo Tipo, string? Credor, SistemaAmortizacao Sistema, decimal ValorFinanciado,
+    decimal TaxaMensal, int Parcelas, DateOnly PrimeiroVencimento, ContaFinanceiraId Conta, BemId? Titular = null, BemId? Bem = null);
+
+public sealed record SituacaoEmprestimo(Emprestimo Emprestimo, IReadOnlyList<ParcelaEmprestimo> Cronograma, int Pagas, decimal SaldoDevedor,
+    ParcelaEmprestimo? Proxima, decimal JurosPagos)
+{
+    public decimal JurosTotais => Cronograma.Sum(p => p.Juros);
+    public bool Quitado => Pagas >= Cronograma.Count;
+}
+
+/// <summary>Empréstimos e financiamentos: cadastro, parcelas como lançamentos a pagar e o saldo devedor.</summary>
+public sealed class Emprestimos(FonteFinanceira fonte, IRepositorioEmprestimo repositorio)
+{
+    private readonly FonteFinanceira _fonte = fonte ?? throw new ArgumentNullException(nameof(fonte));
+    private readonly IRepositorioEmprestimo _repositorio = repositorio ?? throw new ArgumentNullException(nameof(repositorio));
+
+    public Emprestimo Criar(EmprestimoComando comando)
+    {
+        ArgumentNullException.ThrowIfNull(comando);
+        var emprestimo = Emprestimo.Criar(comando.Descricao, comando.Tipo, comando.Credor, comando.Sistema, comando.ValorFinanciado, comando.TaxaMensal,
+            comando.Parcelas, comando.PrimeiroVencimento, Conta(comando.Conta), Titular(comando.Titular), comando.Bem);
+        _repositorio.Salvar(emprestimo);
+        GerarParcelas(emprestimo, new HashSet<int>());
+        return emprestimo;
+    }
+
+    /// <summary>Altera o empréstimo e refaz as parcelas ainda não pagas (as pagas ficam como estão).</summary>
+    public Emprestimo Editar(EmprestimoId id, EmprestimoComando comando)
+    {
+        ArgumentNullException.ThrowIfNull(comando);
+        var emprestimo = Exigir(id);
+        emprestimo.Atualizar(comando.Descricao, comando.Tipo, comando.Credor, comando.Sistema, comando.ValorFinanciado, comando.TaxaMensal,
+            comando.Parcelas, comando.PrimeiroVencimento, Conta(comando.Conta), Titular(comando.Titular), comando.Bem);
+        _repositorio.Salvar(emprestimo);
+        var lancamentos = DoEmprestimo(id);
+        _fonte.Lancamentos.ExcluirTodos(lancamentos.Where(l => l.PagoEm is null).Select(l => l.Id));
+        GerarParcelas(emprestimo, lancamentos.Where(l => l.PagoEm is not null).Select(l => l.Parcela ?? 0).ToHashSet());
+        return emprestimo;
+    }
+
+    /// <summary>Exclui o empréstimo e as parcelas em aberto; as já pagas continuam no histórico.</summary>
+    public void Excluir(EmprestimoId id)
+    {
+        Exigir(id);
+        _fonte.Lancamentos.ExcluirTodos(DoEmprestimo(id).Where(l => l.PagoEm is null).Select(l => l.Id));
+        _repositorio.Excluir(id);
+    }
+
+    public IReadOnlyList<SituacaoEmprestimo> Situacao()
+    {
+        var lancamentos = _fonte.Lancamentos.Listar().Where(l => l.Origem == OrigemLancamento.Emprestimo).ToList();
+        return _repositorio.Listar().Select(e =>
+        {
+            var cronograma = e.Cronograma();
+            var pagas = lancamentos.Where(l => l.OrigemId == e.Id.Valor && l.PagoEm is not null).Select(l => l.Parcela ?? 0).ToHashSet();
+            var saldo = cronograma.Where(p => !pagas.Contains(p.Numero)).Sum(p => p.Amortizacao);
+            return new SituacaoEmprestimo(e, cronograma, pagas.Count, saldo, cronograma.FirstOrDefault(p => !pagas.Contains(p.Numero)),
+                cronograma.Where(p => pagas.Contains(p.Numero)).Sum(p => p.Juros));
+        }).ToList();
+    }
+
+    private void GerarParcelas(Emprestimo emprestimo, ISet<int> pagas)
+    {
+        var conta = _fonte.Contas.BuscarPorId(emprestimo.ContaId)!;
+        var categoria = CategoriasPadrao.Id(CategoriasPadrao.Parcelas);
+        var parcelas = emprestimo.Cronograma().Where(p => !pagas.Contains(p.Numero)).Select(p =>
+        {
+            var lancamento = Lancamento.Criar(TipoLancamento.Despesa, emprestimo.ContaId, null, Dinheiro.De(p.Valor, conta.Moeda), p.Vencimento,
+                $"{emprestimo.Descricao} {p.Numero}/{emprestimo.Parcelas}", categoria, emprestimo.TitularId ?? conta.TitularId, emprestimo.BemId,
+                $"Juros {p.Juros:N2} · amortização {p.Amortizacao:N2} · saldo devedor depois {p.SaldoDevedor:N2}");
+            lancamento.DefinirParcela(p.Numero, emprestimo.Parcelas, emprestimo.Id.Valor);
+            lancamento.DefinirOrigem(OrigemLancamento.Emprestimo, emprestimo.Id.Valor);
+            return lancamento;
+        }).ToList();
+        _fonte.Lancamentos.SalvarTodos(parcelas);
+    }
+
+    private List<Lancamento> DoEmprestimo(EmprestimoId id) =>
+        _fonte.Lancamentos.Listar().Where(l => l.Origem == OrigemLancamento.Emprestimo && l.OrigemId == id.Valor).ToList();
+
+    private Emprestimo Exigir(EmprestimoId id) =>
+        _repositorio.Listar().FirstOrDefault(e => e.Id == id) ?? throw new RecursoNaoEncontradoExcecao("empréstimo não encontrado.");
+
+    private ContaFinanceiraId Conta(ContaFinanceiraId conta)
+    {
+        var encontrada = _fonte.Contas.BuscarPorId(conta) ?? throw new RecursoNaoEncontradoExcecao("conta não encontrada.");
+        return encontrada.Arquivada ? throw new InvalidOperationException($"a conta \"{encontrada.Nome}\" está arquivada.") : conta;
+    }
+
+    private BemId? Titular(BemId? titular) =>
+        titular is null ? null : ApoioCasosUso.ExigirResponsavel(_fonte.Bens, titular, new BemId(Guid.Empty));
+}
+
+/// <summary>Tudo o que se tem menos tudo o que se deve, em reais: bens (valor estimado hoje), saldo das contas e valor dos
+/// investimentos, menos financiamentos de bens, saldo devedor dos empréstimos e o devido nos cartões.</summary>
+public sealed record PatrimonioConsolidado(decimal Bens, decimal Contas, decimal Investimentos, decimal FinanciamentosBens, decimal Emprestimos, decimal Cartoes)
+{
+    public decimal TotalAtivos => Bens + Contas + Investimentos;
+    public decimal TotalDividas => FinanciamentosBens + Emprestimos + Cartoes;
+    public decimal Liquido => TotalAtivos - TotalDividas;
+
+    public static PatrimonioConsolidado Calcular(ResumoPatrimonio bens, IReadOnlyList<SaldoConta> saldos, IReadOnlyList<PosicaoAtivo> carteira,
+        IReadOnlyList<SituacaoEmprestimo> emprestimos)
+    {
+        ArgumentNullException.ThrowIfNull(bens);
+        var emReais = saldos.Where(s => !s.Conta.Arquivada && s.Conta.Moeda == CalcularPatrimonio.MoedaTotais).ToList();
+        return new PatrimonioConsolidado(
+            bens.ValorAtual,
+            emReais.Where(s => !s.Conta.EhCartao).Sum(s => s.Atual),
+            carteira.Where(p => !p.Encerrada && p.Ativo.Moeda == CalcularPatrimonio.MoedaTotais).Sum(p => p.ValorAtual),
+            bens.Dividas,
+            emprestimos.Sum(e => e.SaldoDevedor),
+            emReais.Where(s => s.Conta.EhCartao).Sum(s => Math.Max(0, -s.Atual)));
+    }
+}

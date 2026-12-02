@@ -1,0 +1,199 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using Assetly.Aplicacao.Financeiro;
+using Assetly.Dominio.Bem;
+using Assetly.Dominio.Financeiro;
+using static Assetly.Apresentacao.Visao.AcoesApoio;
+using static Assetly.Apresentacao.Visao.ContextoApoio;
+using static Assetly.Apresentacao.Visao.DialogoApoio;
+using static Assetly.Apresentacao.Visao.FinancasApoio;
+using static Assetly.Apresentacao.Visao.LayoutApoio;
+
+namespace Assetly.Apresentacao.Visao;
+
+internal sealed record EmprestimoLinha(
+    EmprestimoId Id, string Descricao, string Credor, string Sistema, string Parcelas, string Proxima, string Saldo, string Juros, string Status,
+    string StatusClasse, string LinhaClasse, SituacaoEmprestimo Origem)
+{
+    public decimal SaldoOrdenacao => Origem.SaldoDevedor;
+}
+
+/// <summary>Empréstimos e financiamentos (Price ou SAC): as parcelas aparecem em Lançamentos para pagar; aqui, o saldo devedor e os juros.</summary>
+internal sealed class PaginaEmprestimos : IPagina
+{
+    private readonly ContextoAplicacao _contexto;
+    private readonly DataGrid _tabela = new();
+    private readonly FiltroTabela<EmprestimoLinha> _filtro;
+    private readonly TextBlock _resumoEsquerda = new();
+    private readonly TextBlock _resumoDireita = new();
+
+    public string Titulo => "Empréstimos";
+    public UIElement Conteudo { get; }
+
+    internal PaginaEmprestimos(ContextoAplicacao contexto)
+    {
+        _contexto = contexto;
+        ConfigurarTabela();
+        var (direita, busca) = CabecalhoBuscaCriacao("Buscar empréstimo ou credor", "Novo empréstimo", () => AbrirFormulario(null));
+        _filtro = new FiltroTabela<EmprestimoLinha>(_tabela, l => l.Id, l => $"{l.Descricao} {l.Credor}",
+        [
+            new("Em aberto", l => !l.Origem.Quitado),
+            new("Quitados", l => l.Origem.Quitado),
+            new("Todos", _ => true)
+        ]) { TextoSemRegistros = "Nenhum empréstimo. Cadastre financiamentos (carro, imóvel), empréstimos e consignados: as parcelas entram em Lançamentos com juros e saldo devedor." };
+        _filtro.ConectarBusca(busca);
+
+        var contextual = BarraContextual(_tabela,
+        [
+            ("Ver parcelas", () => VerCronograma(Selecionada().Origem)),
+            ("Editar", () => AbrirFormulario(Selecionada().Origem.Emprestimo))
+        ],
+        [
+            ("Excluir", () => Excluir(Selecionada()))
+        ]);
+        Conteudo = TelaComTabela(Titulo, "Financiamentos e empréstimos: saldo devedor, juros e próximas parcelas.", direita,
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+        ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Emprestimo), () => Excluir(Selecionada()));
+    }
+
+    public void Atualizar()
+    {
+        var situacao = _contexto.Emprestimos().Situacao();
+        var moeda = ApoioFichas.MoedaPadrao;
+        var abertos = situacao.Where(s => !s.Quitado).ToList();
+        _resumoEsquerda.Text = $"Saldo devedor: {Formatador.Valor(abertos.Sum(s => s.SaldoDevedor), moeda)} · parcelas por mês: {Formatador.Valor(abertos.Sum(s => s.Proxima?.Valor ?? 0), moeda)}";
+        _resumoDireita.Text = $"Juros ainda a pagar: {Formatador.Valor(abertos.Sum(s => s.JurosTotais - s.JurosPagos), moeda)}";
+        var hoje = Hoje();
+        _filtro.AtualizarDados(situacao.Select(s =>
+        {
+            var e = s.Emprestimo;
+            var atrasada = s.Proxima is { } proxima && proxima.Vencimento < hoje;
+            var (status, classe, linha) = s.Quitado ? ("Quitado", "etiqueta-concluida", "linha-ok")
+                : atrasada ? ("Parcela atrasada", "etiqueta-atrasada", "linha-perigo")
+                : ("Em dia", "etiqueta-em-dia", "linha-informativa");
+            return new EmprestimoLinha(e.Id, e.Descricao, Formatador.TextoOuTraco(e.Credor),
+                $"{(e.Sistema == SistemaAmortizacao.Price ? "Price" : "SAC")} · {e.TaxaMensal.ToString("0.##", CultureInfo.GetCultureInfo("pt-BR"))}% a.m.",
+                $"{s.Pagas}/{e.Parcelas}", s.Proxima is { } p ? $"{Formatador.Data(p.Vencimento)} · {Formatador.Valor(p.Valor, moeda)}" : Formatador.TextoOuTraco(null),
+                Formatador.Valor(s.SaldoDevedor, moeda), $"{Formatador.Valor(s.JurosPagos, moeda)} de {Formatador.Valor(s.JurosTotais, moeda)}",
+                status, classe, linha, s);
+        }).ToList());
+    }
+
+    private EmprestimoLinha Selecionada() => Selecionado<EmprestimoLinha>(_tabela, "Selecione um empréstimo.");
+
+    private void ConfigurarTabela()
+    {
+        TabelaApoio.AplicarEstiloBase(_tabela);
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Empréstimo", nameof(EmprestimoLinha.Descricao), Estrela(1.4), 130, estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(EmprestimoLinha.Status), nameof(EmprestimoLinha.StatusClasse), new DataGridLength(130)));
+        var credor = TabelaApoio.ColunaTexto("Credor", nameof(EmprestimoLinha.Credor), Estrela(1), 90, estiloBase: "CelulaSecundariaStyle");
+        _tabela.Columns.Add(credor);
+        var sistema = TabelaApoio.ColunaTexto("Sistema", nameof(EmprestimoLinha.Sistema), new DataGridLength(130), estiloBase: "CelulaSecundariaStyle");
+        _tabela.Columns.Add(sistema);
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Pagas", nameof(EmprestimoLinha.Parcelas), new DataGridLength(70)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Próxima parcela", nameof(EmprestimoLinha.Proxima), new DataGridLength(190)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Saldo devedor", nameof(EmprestimoLinha.Saldo), new DataGridLength(130), nameof(EmprestimoLinha.SaldoOrdenacao)));
+        var juros = TabelaApoio.ColunaTextoMono("Juros pagos", nameof(EmprestimoLinha.Juros), new DataGridLength(190));
+        _tabela.Columns.Add(juros);
+        TabelaApoio.ColunasOpcionais(_tabela, juros, sistema, credor);
+        TabelaApoio.ConfigurarLinhas<EmprestimoLinha>(_tabela, l => l.LinhaClasse, null, l => VerCronograma(l.Origem));
+    }
+
+    private void AbrirFormulario(Emprestimo? emprestimo)
+    {
+        var descricao = CampoTexto("Ex.: Financiamento do carro", emprestimo?.Descricao);
+        var tipo = Combo(emprestimo?.Tipo ?? TipoEmprestimo.Financiamento);
+        var credor = CampoTexto("Banco ou financeira", emprestimo?.Credor);
+        var sistema = Combo(emprestimo?.Sistema ?? SistemaAmortizacao.Price);
+        var valor = CampoTexto("Valor emprestado ou financiado", TextoValor(emprestimo?.ValorFinanciado));
+        var taxa = CampoTexto("% ao mês (ex.: 1,49)", TextoValor(emprestimo?.TaxaMensal));
+        var parcelas = CampoTexto("Quantidade", TextoInteiro(emprestimo?.Parcelas));
+        var primeiro = DataPicker(emprestimo?.PrimeiroVencimento ?? Hoje().AddMonths(1));
+        var conta = ComboContas(_contexto, emprestimo?.ContaId ?? _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao, filtro: c => !c.EhCartao);
+        var titular = ComboTitulares(_contexto, emprestimo?.TitularId);
+        var bens = _contexto.RepositorioBem.Listar().Where(b => b.Tipo != TipoBem.Pessoa)
+            .OrderBy(b => b.Nome.Valor, StringComparer.CurrentCulture).Select(b => new ItemValor<BemId?>(b.Id, b.Nome.Valor))
+            .Prepend(new ItemValor<BemId?>(null, "(nenhum)")).ToList();
+        var bem = ApoioFichas.ComboItens(bens, id => id == emprestimo?.BemId);
+        var previa = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (System.Windows.Media.Brush)Application.Current.Resources["TextSecondary"] };
+
+        void AtualizarPrevia()
+        {
+            try
+            {
+                var simulado = Emprestimo.Criar("x", TipoEmprestimo.Outro, null, ValorEnum<SistemaAmortizacao>(sistema), DecimalOpcional(valor.Text) ?? 0,
+                    DecimalOpcional(taxa.Text) ?? 0, InteiroOpcional(parcelas.Text, "parcelas") ?? 0, Hoje(), ContaFinanceiraId.Nova(), null, null).Cronograma();
+                previa.Text = $"1ª parcela {Formatador.Valor(simulado[0].Valor, ApoioFichas.MoedaPadrao)}, última {Formatador.Valor(simulado[^1].Valor, ApoioFichas.MoedaPadrao)} · "
+                              + $"juros no total {Formatador.Valor(simulado.Sum(p => p.Juros), ApoioFichas.MoedaPadrao)}";
+            }
+            catch (ArgumentException)
+            {
+                previa.Text = "Preencha valor, taxa e parcelas para ver as prestações.";
+            }
+        }
+
+        foreach (var campo in new[] { valor, taxa, parcelas })
+        {
+            campo.TextChanged += (_, _) => AtualizarPrevia();
+        }
+
+        sistema.SelectionChanged += (_, _) => AtualizarPrevia();
+        AtualizarPrevia();
+
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "Descrição *", descricao);
+        AdicionarCampo(grade, 0, 1, "Tipo *", tipo);
+        AdicionarCampo(grade, 1, 0, "Credor", credor);
+        AdicionarCampo(grade, 1, 1, "Sistema *", sistema);
+        AdicionarCampo(grade, 2, 0, "Valor *", valor);
+        AdicionarCampo(grade, 2, 1, "Juros ao mês (%) *", taxa);
+        AdicionarCampo(grade, 3, 0, "Parcelas *", parcelas);
+        AdicionarCampo(grade, 3, 1, "1º vencimento *", primeiro);
+        AdicionarCampo(grade, 4, 0, "Pagas pela conta *", conta);
+        AdicionarCampo(grade, 4, 1, "Pessoa", titular);
+        AdicionarCampo(grade, 5, 0, "Bem financiado", bem);
+        AdicionarCampo(grade, 6, 0, "Prestações", previa, ocupaLinhaToda: true);
+
+        var salvou = MostrarFormulario(emprestimo is null ? "Novo empréstimo" : $"Editar: {emprestimo.Descricao}", grade, () =>
+        {
+            var comando = new EmprestimoComando(descricao.Text, ValorEnum<TipoEmprestimo>(tipo), credor.Text, ValorEnum<SistemaAmortizacao>(sistema),
+                DecimalOpcional(valor.Text) ?? throw new ArgumentException("informe o valor."), DecimalOpcional(taxa.Text) ?? 0,
+                InteiroOpcional(parcelas.Text, "parcelas") ?? throw new ArgumentException("informe o número de parcelas."), DataObrigatoria(primeiro, "1º vencimento"),
+                ContaObrigatoria(conta, "escolha a conta que paga as parcelas."), TitularEscolhido(titular), (bem.SelectedItem as ItemValor<BemId?>)?.Valor);
+            if (emprestimo is null)
+            {
+                _contexto.Emprestimos().Criar(comando);
+            }
+            else
+            {
+                _contexto.Emprestimos().Editar(emprestimo.Id, comando);
+            }
+        }, 660);
+
+        if (salvou)
+        {
+            _contexto.NotificarAlteracao();
+        }
+    }
+
+    private static void VerCronograma(SituacaoEmprestimo situacao)
+    {
+        var moeda = ApoioFichas.MoedaPadrao;
+        var linhas = situacao.Cronograma.Select(p =>
+            $"{p.Numero,3}  {Formatador.Data(p.Vencimento)}  {Formatador.Valor(p.Valor, moeda),14}  juros {Formatador.Valor(p.Juros, moeda),12}  saldo {Formatador.Valor(p.SaldoDevedor, moeda),14}{(p.Numero <= situacao.Pagas ? "  ✓" : string.Empty)}");
+        var texto = string.Join("\n", linhas.Take(60)) + (situacao.Cronograma.Count > 60 ? $"\n… e mais {situacao.Cronograma.Count - 60} parcelas." : string.Empty);
+        MostrarInformacao($"Parcelas: {situacao.Emprestimo.Descricao}", texto);
+    }
+
+    private void Excluir(EmprestimoLinha linha)
+    {
+        if (!MostrarConfirmacao("Excluir empréstimo", $"\"{linha.Descricao}\" e as parcelas em aberto serão excluídos. As já pagas continuam em Lançamentos. Deseja continuar?", "Excluir"))
+        {
+            return;
+        }
+
+        _contexto.Emprestimos().Excluir(linha.Id);
+        _contexto.NotificarAlteracao();
+    }
+}

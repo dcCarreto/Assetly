@@ -89,9 +89,11 @@ internal sealed class ModuloPatrimonio : IModulo
         var perda = ResumoOperacao("Depreciação acumulada", Dinheiro(resumo.Depreciacao), $"{resumo.PercentualDepreciado:P1} da compra", "StatusAviso");
         Posicionar(_kpis, compra, 0, 0, new Thickness(0, 0, 6, 0));
         Posicionar(_kpis, atual, 0, 1, new Thickness(6, 0, 6, 0));
-        var liquido = ResumoOperacao("Patrimônio líquido", Dinheiro(resumo.PatrimonioLiquido),
-            resumo.ParcelasEmAberto == 0 ? "sem dívidas" : $"−{Compacto(resumo.Dividas)} em dívidas",
-            resumo.PatrimonioLiquido < 0 ? "StatusPerigo" : "StatusOk");
+        // Consolidado: bens + contas + investimentos − financiamentos, empréstimos e cartões (ver Finanças).
+        var consolidado = _contexto.PatrimonioConsolidado(Hoje());
+        var liquido = ResumoOperacao("Patrimônio líquido", Dinheiro(consolidado.Liquido),
+            consolidado.TotalDividas == 0 ? "sem dívidas" : $"−{Compacto(consolidado.TotalDividas)} em dívidas",
+            consolidado.Liquido < 0 ? "StatusPerigo" : "StatusOk");
         Posicionar(_kpis, perda, 0, 2, new Thickness(6, 0, 6, 0));
         Posicionar(_kpis, liquido, 0, 3, new Thickness(6, 0, 0, 0));
 
@@ -111,6 +113,12 @@ internal sealed class ModuloPatrimonio : IModulo
             "Estimativa por depreciação linear: eletrônicos 20% ao ano, veículos 12%, demais 10%, com um valor residual mínimo; imóveis mantêm o valor de compra. " +
             "Bens com valor atual informado (avaliação, tabela FIPE) ou taxa própria usam esses dados. Dívidas = parcelas de financiamento não pagas (Automóveis e Imóveis → Despesas)."
         };
+        if (consolidado.Contas != 0 || consolidado.Investimentos != 0 || consolidado.Emprestimos != 0 || consolidado.Cartoes != 0)
+        {
+            observacoes.Add($"Patrimônio líquido = bens {Dinheiro(consolidado.Bens)} + contas {Dinheiro(consolidado.Contas)} + investimentos {Dinheiro(consolidado.Investimentos)}"
+                + $" − financiamentos {Dinheiro(consolidado.FinanciamentosBens)} − empréstimos {Dinheiro(consolidado.Emprestimos)} − cartões {Dinheiro(consolidado.Cartoes)}.");
+        }
+
         if (resumo.ParcelasEmAberto > 0)
         {
             observacoes.Add($"Dívidas: {Dinheiro(resumo.Dividas)} em {resumo.ParcelasEmAberto} parcela(s) de financiamento ainda não paga(s).");
