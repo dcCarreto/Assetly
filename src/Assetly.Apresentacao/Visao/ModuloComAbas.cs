@@ -47,7 +47,8 @@ internal sealed class ModuloComAbas : IModulo
         _contador = contador;
         _paginas = paginas;
 
-        var barra = new StackPanel { Orientation = Orientation.Horizontal };
+        // Quebra em duas linhas quando as abas não cabem (janela estreita, módulo com muitas abas).
+        var barra = new WrapPanel { Orientation = Orientation.Horizontal };
         for (var i = 0; i < paginas.Length; i++)
         {
             var indice = i;

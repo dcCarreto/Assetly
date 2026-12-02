@@ -52,7 +52,7 @@ internal sealed class PaginaEmprestimos : IPagina
         [
             ("Excluir", () => Excluir(Selecionada()))
         ]);
-        Conteudo = TelaComTabela(Titulo, "Financiamentos e empréstimos: saldo devedor, juros e próximas parcelas.", direita,
+        Conteudo = TelaComTabela(Titulo, "Saldo devedor, juros e próximas parcelas.", direita,
             _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Emprestimo), () => Excluir(Selecionada()));
     }

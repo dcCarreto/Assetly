@@ -443,7 +443,7 @@ internal sealed class PaginaImpostoRenda : IPagina
         ]) { TextoSemRegistros = "Nenhuma venda de ações, ETFs, BDRs, FIIs ou cripto neste ano — nada a apurar mês a mês. Proventos e renda fixa vão para o relatório do IRPF." };
 
         Conteudo = TelaComTabela(Titulo, "Apuração mensal da renda variável e o DARF de cada mês.", direita,
-            _filtro.Barra, _tabela, BarraContextual(_tabela, [], []), BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, new Border(), BarraResumoTabela(_resumoEsquerda, _resumoDireita));
     }
 
     public void Atualizar()

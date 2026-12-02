@@ -79,6 +79,7 @@ internal static class DadosFicticiosAplicacao
         PopularVeiculo(contexto, bens, hoje);
         PopularImoveis(contexto, bens, hoje);
         PopularModoFamiliaENotas(contexto, hoje, titular);
+        DadosFicticiosFinanceiro.PopularSeNecessario(contexto, hoje, titular);
 
         contexto.GerarAlertasAutomaticos().Executar(hoje);
     }
