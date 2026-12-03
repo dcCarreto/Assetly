@@ -52,11 +52,14 @@ internal sealed class PaginaRelatoriosFinanceiros : IPagina
             new(TipoRelatorio.OrcadoRealizado, "Orçado × realizado (ano)")
         });
         _relatorio.Width = 200;
+        System.Windows.Automation.AutomationProperties.SetName(_relatorio, "Relatório");
         _periodo = ApoioFichas.ComboItens(new List<ItemValor<int>> { new(0, "Este mês"), new(1, "Mês passado"), new(2, "Este ano"), new(3, "Ano passado"), new(4, "Últimos 12 meses") });
+        System.Windows.Automation.AutomationProperties.SetName(_periodo, "Período");
         _periodo.Width = 140;
         var pessoas = contexto.RepositorioBem.Listar().Where(b => b.Tipo == TipoBem.Pessoa).OrderBy(b => b.Nome.Valor, StringComparer.CurrentCulture)
             .Select(b => new ItemValor<BemId?>(b.Id, b.Nome.Valor)).Prepend(new ItemValor<BemId?>(null, "(todas as pessoas)")).ToList();
         _pessoa = ApoioFichas.ComboItens(pessoas);
+        System.Windows.Automation.AutomationProperties.SetName(_pessoa, "Pessoa");
         _pessoa.Width = 140;
         foreach (var combo in new[] { _relatorio, _periodo, _pessoa })
         {

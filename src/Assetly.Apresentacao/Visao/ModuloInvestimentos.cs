@@ -431,6 +431,7 @@ internal sealed class PaginaImpostoRenda : IPagina
         ConfigurarTabela();
         var anos = Enumerable.Range(0, 6).Select(i => Hoje().Year - i).Select(a => new ItemValor<int>(a, a.ToString(CultureInfo.InvariantCulture))).ToList();
         _ano = ApoioFichas.ComboItens(anos, a => a == Hoje().Year);
+        System.Windows.Automation.AutomationProperties.SetName(_ano, "Ano");
         _ano.Width = 90;
         _ano.ToolTip = "Ano-calendário";
         _ano.SelectionChanged += (_, _) => Atualizar();

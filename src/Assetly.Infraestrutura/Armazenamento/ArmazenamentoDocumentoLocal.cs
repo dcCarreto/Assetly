@@ -10,11 +10,14 @@ public sealed partial class ArmazenamentoDocumentoLocal : IArmazenamentoDocument
     private const string NomePadrao = "documento";
 
     private readonly string _diretorioDocumentos;
+    private readonly Func<bool> _cifrar;
 
-    public ArmazenamentoDocumentoLocal(string diretorioDocumentos)
+    /// <param name="cifrar">Diz se os arquivos novos devem ser cifrados no disco (ver <see cref="Seguranca.CifraDocumentos"/>).</param>
+    public ArmazenamentoDocumentoLocal(string diretorioDocumentos, Func<bool>? cifrar = null)
     {
         ArgumentNullException.ThrowIfNull(diretorioDocumentos);
         _diretorioDocumentos = Path.GetFullPath(diretorioDocumentos);
+        _cifrar = cifrar ?? (() => false);
     }
 
     public static ArmazenamentoDocumentoLocal Padrao() =>
@@ -39,6 +42,11 @@ public sealed partial class ArmazenamentoDocumentoLocal : IArmazenamentoDocument
             Directory.CreateDirectory(_diretorioDocumentos);
             var destino = Path.Combine(_diretorioDocumentos, NomeDestino(origem));
             File.Copy(origem, destino);
+            if (OperatingSystem.IsWindows() && _cifrar())
+            {
+                Seguranca.CifraDocumentos.Cifrar(destino);
+            }
+
             return Path.GetFullPath(destino);
         }
         catch (IOException excecao)

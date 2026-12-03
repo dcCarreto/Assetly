@@ -267,7 +267,10 @@ public sealed class ServicoBackupLocal : IServicoBackup
                     foreach (var arquivo in Directory.EnumerateFiles(diretorioDocumentos, "*", SearchOption.AllDirectories))
                     {
                         var nome = Path.GetRelativePath(diretorioDocumentos, arquivo).Replace(Path.DirectorySeparatorChar, '/');
-                        zip.CreateEntryFromFile(arquivo, $"{PastaDocumentos}/{nome}", NivelCompressao(arquivo));
+                        // Documento cifrado neste computador vai legível: o backup tem a própria senha e precisa abrir em outro PC.
+                        using var conteudo = LerDocumento(arquivo);
+                        using var entrada = zip.CreateEntry($"{PastaDocumentos}/{nome}", NivelCompressao(arquivo)).Open();
+                        conteudo.CopyTo(entrada);
                     }
                 }
             }
@@ -494,12 +497,18 @@ public sealed class ServicoBackupLocal : IServicoBackup
         return caminho;
     }
 
+    private static Stream LerDocumento(string arquivo) =>
+        OperatingSystem.IsWindows() ? Seguranca.CifraDocumentos.AbrirLeitura(arquivo) : File.OpenRead(arquivo);
+
+    /// <summary>Cópia legível (documentos cifrados neste computador saem decifrados).</summary>
     private static void CopiarDiretorio(string origem, string destino)
     {
         Directory.CreateDirectory(destino);
         foreach (var arquivo in Directory.EnumerateFiles(origem))
         {
-            File.Copy(arquivo, Path.Combine(destino, Path.GetFileName(arquivo)), overwrite: true);
+            using var conteudo = LerDocumento(arquivo);
+            using var saida = File.Create(Path.Combine(destino, Path.GetFileName(arquivo)));
+            conteudo.CopyTo(saida);
         }
 
         foreach (var subdiretorio in Directory.EnumerateDirectories(origem))

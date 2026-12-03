@@ -331,7 +331,9 @@ internal sealed class ModuloDocumentos : IModulo
 
     internal static void AbrirDocumento(Documento documento)
     {
-        var arquivo = ArquivoExistente(documento);
+        // Cifrado neste computador: o programa do Windows recebe uma cópia legível numa pasta temporária.
+        var arquivo = Infraestrutura.Seguranca.CifraDocumentos.CopiaLegivel(ArquivoExistente(documento),
+            Path.Combine(Path.GetTempPath(), "Assetly-documentos-abertos"));
         try
         {
             Process.Start(new ProcessStartInfo(arquivo) { UseShellExecute = true });

@@ -44,6 +44,7 @@ internal sealed class ModuloConfiguracoes : IModulo
         var preferenciasIniciais = _contexto.ObterPreferencias().Executar();
 
         var temaCombo = Combo(preferenciasIniciais.Tema);
+        System.Windows.Automation.AutomationProperties.SetName(temaCombo, "Tema");
         temaCombo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
         {
             _contexto.DefinirTema().Executar(new DefinirTemaComando(ValorEnum<TemaVisual>(temaCombo)));
@@ -51,6 +52,7 @@ internal sealed class ModuloConfiguracoes : IModulo
         });
 
         var corCombo = Combo(preferenciasIniciais.CorDestaque);
+        System.Windows.Automation.AutomationProperties.SetName(corCombo, "Cor de destaque");
         corCombo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
         {
             _contexto.DefinirCorDestaque().Executar(new DefinirCorDestaqueComando(ValorEnum<CorDestaque>(corCombo)));
@@ -58,6 +60,7 @@ internal sealed class ModuloConfiguracoes : IModulo
         });
 
         var densidadeCombo = Combo(preferenciasIniciais.DensidadeTabela);
+        System.Windows.Automation.AutomationProperties.SetName(densidadeCombo, "Densidade das tabelas");
         densidadeCombo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
         {
             _contexto.DefinirDensidadeTabela().Executar(new DefinirDensidadeTabelaComando(ValorEnum<DensidadeTabela>(densidadeCombo)));
@@ -73,6 +76,7 @@ internal sealed class ModuloConfiguracoes : IModulo
         var cardModulos = CardConfiguracao("Módulos", _modulosSlot);
 
         var intervaloCombo = Combo(preferenciasIniciais.IntervaloAtualizacao);
+        System.Windows.Automation.AutomationProperties.SetName(intervaloCombo, "Intervalo de atualização");
         intervaloCombo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
         {
             var atualizado = _contexto.DefinirIntervaloAtualizacao().Executar(new DefinirIntervaloAtualizacaoComando(ValorEnum<IntervaloAtualizacao>(intervaloCombo)));
@@ -400,14 +404,60 @@ internal sealed class ModuloConfiguracoes : IModulo
         });
         Atualizar();
 
-        var nota = UiApoio.Texto("O PIN protege a abertura do programa, não os arquivos: o banco e os documentos continuam legíveis na pasta de dados " +
-            "(para protegê-los, use a senha dos backups e a criptografia de disco do Windows). Esqueceu o PIN? Com o Assetly fechado, apague o arquivo " +
-            $"{Path.GetFileName(_contexto.Bloqueio.Arquivo)} em {Path.GetDirectoryName(_contexto.Bloqueio.Arquivo)}.",
+        var cifrar = CaixaMarcacao("Cifrar os documentos neste computador (proteção de dados do Windows): a pasta de documentos só abre " +
+            "no seu usuário do Windows", _contexto.CifraDocumentos.Ativa);
+        cifrar.ToolTip = "Quem copiar a pasta ou ler o disco de outro jeito não abre os arquivos. Backups e a sincronização continuam levando os " +
+            "documentos legíveis (protegidos pela senha dos backups). Atenção: se a conta do Windows for recriada ou a senha dela for redefinida por " +
+            "um administrador, os documentos cifrados se perdem — mantenha o backup em dia.";
+        cifrar.Click += (_, _) => ExecutarComTratamento(() =>
+        {
+            var ligar = cifrar.IsChecked == true;
+            if (ligar && !MostrarConfirmacao("Cifrar os documentos",
+                    "Os documentos passam a ser gravados cifrados, presos ao seu usuário do Windows neste computador. Se a conta do Windows for perdida " +
+                    "(computador formatado, senha redefinida por um administrador), só o backup os traz de volta. Deseja continuar?", "Cifrar"))
+            {
+                cifrar.IsChecked = false;
+                return;
+            }
+
+            if (ligar)
+            {
+                _contexto.CifraDocumentos.Ativar();
+            }
+
+            var diretorio = _contexto.DiretorioDocumentos;
+            OperacaoEmSegundoPlano.ComEspera(ligar ? "Cifrando os documentos…" : "Decifrando os documentos…",
+                () => ligar ? _contexto.CifraDocumentos.CifrarPendentes(diretorio) : Infraestrutura.Seguranca.CifraDocumentos.DecifrarTodos(diretorio),
+                quantidade =>
+                {
+                    if (!ligar)
+                    {
+                        _contexto.CifraDocumentos.Desativar();
+                    }
+
+                    MostrarInformacao(ligar ? "Documentos cifrados" : "Documentos decifrados", $"{quantidade} arquivo(s) {(ligar ? "cifrado(s)" : "decifrado(s)")}.");
+                });
+        });
+
+        var disco = DiscoCifradoApoio.Ligado(_contexto.ArquivoBanco);
+        var situacaoDisco = UiApoio.Texto(disco switch
+        {
+            true => "Criptografia de disco do Windows (BitLocker): ligada no disco dos dados. Ótimo — o banco também fica protegido se o computador for perdido.",
+            false => "Criptografia de disco do Windows (BitLocker ou criptografia do dispositivo): desligada no disco dos dados. Recomendado ligar em " +
+                     "Configurações do Windows → Privacidade e segurança → Criptografia do dispositivo — protege o banco, que este programa não cifra.",
+            _ => string.Empty
+        }, 12, FontWeights.Normal, (Brush)recursos[disco == false ? "StatusAvisoText" : "TextSecondary"]);
+        situacaoDisco.TextWrapping = TextWrapping.Wrap;
+        situacaoDisco.Visibility = disco is null ? Visibility.Collapsed : Visibility.Visible;
+
+        var nota = UiApoio.Texto("O PIN protege a abertura do programa, não os arquivos: o banco continua legível na pasta de dados, e os documentos " +
+            "também, se não forem cifrados acima (para proteger tudo, use a criptografia de disco do Windows e a senha dos backups). Esqueceu o PIN? " +
+            $"Com o Assetly fechado, apague o arquivo {Path.GetFileName(_contexto.Bloqueio.Arquivo)} em {Path.GetDirectoryName(_contexto.Bloqueio.Arquivo)}.",
             11.5, FontWeights.Normal, (Brush)recursos["TextMuted"]);
         nota.TextWrapping = TextWrapping.Wrap;
         var botoes = UiApoio.Linha(8, definir, remover);
         botoes.HorizontalAlignment = HorizontalAlignment.Left;
-        return CardConfiguracao("Segundo plano e privacidade", UiApoio.Coluna(10, bandeja, estadoPin, botoes, hello, nota));
+        return CardConfiguracao("Segundo plano e privacidade", UiApoio.Coluna(10, bandeja, estadoPin, botoes, hello, cifrar, situacaoDisco, nota));
     }
 
     /// <summary>Onde os dados deste ambiente ficam no disco — para o usuário saber o que proteger,
@@ -581,6 +631,7 @@ internal sealed class ModuloConfiguracoes : IModulo
             Width = 260,
             HorizontalAlignment = HorizontalAlignment.Left
         };
+        System.Windows.Automation.AutomationProperties.SetName(combo, "Módulo que abre ao iniciar");
         combo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
         {
             _contexto.DefinirModuloInicial().Executar(new DefinirModuloInicialComando((string?)combo.SelectedItem));

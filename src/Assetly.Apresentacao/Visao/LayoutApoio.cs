@@ -51,6 +51,7 @@ internal static class LayoutApoio
     {
         var cabecalho = CabecalhoTela(titulo, descricao, direitaCabecalho);
         cabecalho.Margin = new Thickness(0, 0, 0, 14);
+        System.Windows.Automation.AutomationProperties.SetName(tabela, titulo);
         var exportar = AcoesApoio.BotaoSecundario("Exportar CSV", () => ExportacaoCsv.Salvar(tabela, titulo));
         exportar.Height = 27;
         exportar.Padding = new Thickness(10, 0, 10, 0);
@@ -126,6 +127,8 @@ internal static class LayoutApoio
             Tag = DicaCurta(placeholder),
             ToolTip = placeholder + " (Ctrl+F)"
         };
+        System.Windows.Automation.AutomationProperties.SetName(busca, "Buscar");
+        System.Windows.Automation.AutomationProperties.SetHelpText(busca, placeholder);
         var criar = AcoesApoio.BotaoPrimarioCriacao(textoNovo, acaoNovo);
         return (UiApoio.Linha(10, busca, criar), busca);
     }

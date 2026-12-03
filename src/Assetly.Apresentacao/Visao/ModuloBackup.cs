@@ -64,6 +64,7 @@ internal sealed class ModuloBackup : IModulo
         var dicaDestino = Nota("Prefira um pendrive, HD externo ou uma pasta sincronizada com a nuvem: um backup no mesmo disco não protege contra falha do disco.");
         var retencaoCombo = ApoioFichas.ComboItens(OpcoesRetencao);
         retencaoCombo.Width = 200;
+        System.Windows.Automation.AutomationProperties.SetName(retencaoCombo, "Backups mantidos no destino");
         retencaoCombo.HorizontalAlignment = HorizontalAlignment.Left;
         var rotuloRetencao = UiApoio.Texto("Manter no destino:", 12.5, FontWeights.Normal, (Brush)recursos["TextBody"]);
         rotuloRetencao.VerticalAlignment = VerticalAlignment.Center;
@@ -74,6 +75,7 @@ internal sealed class ModuloBackup : IModulo
 
         var frequenciaCombo = Combo(FrequenciaBackup.Diaria);
         frequenciaCombo.Width = 160;
+        System.Windows.Automation.AutomationProperties.SetName(frequenciaCombo, "Frequência do backup automático");
         var toggleAuto = BotaoSecundario("Ativar backup automático", () => AlternarAutoBackup(frequenciaCombo));
         var linhaAuto = UiApoio.Linha(12, toggleAuto, frequenciaCombo);
         var statusAuto = new TextBlock

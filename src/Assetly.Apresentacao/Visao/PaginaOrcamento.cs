@@ -43,6 +43,7 @@ internal sealed class PaginaOrcamento : IPagina
         var meses = Enumerable.Range(-1, 14).Select(i => InicioMes(Hoje()).AddMonths(-i))
             .Select(m => new ItemValor<DateOnly>(m, Maiuscula(m.ToString("MMMM 'de' yyyy", cultura)))).ToList();
         _mes = ApoioFichas.ComboItens(meses, m => m == InicioMes(Hoje()));
+        System.Windows.Automation.AutomationProperties.SetName(_mes, "Mês");
         _mes.Width = 160;
         busca.Width = 150;
         _mes.ToolTip = "Mês acompanhado";

@@ -72,6 +72,24 @@ public sealed class ContextoAplicacao
     /// <summary>Um por programa aberto: guarda qual exclusão está em andamento.</summary>
     public IRegistroExclusoes RegistroExclusoes { get; }
 
+    /// <summary>Documentos cifrados no disco com a proteção do Windows (opcional, por computador).</summary>
+    public Infraestrutura.Seguranca.CifraDocumentos CifraDocumentos { get; }
+
+    /// <summary>Com a cifra ligada, cifra os arquivos que chegaram legíveis (restauração, sincronização, junção, importação).
+    /// Um arquivo que não pôde ser cifrado (em uso) fica para a próxima vez.</summary>
+    public int ProtegerDocumentosRecebidos()
+    {
+        try
+        {
+            return CifraDocumentos.CifrarPendentes(DiretorioDocumentos);
+        }
+        catch (Exception excecao) when (excecao is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            RegistroErros.Registrar("Não foi possível cifrar todos os documentos agora", excecao);
+            return 0;
+        }
+    }
+
     public IRepositorioContaFinanceira RepositorioContaFinanceira { get; }
 
     public IRepositorioCategoria RepositorioCategoria { get; }
@@ -167,7 +185,9 @@ public sealed class ContextoAplicacao
         DiretorioDocumentos = diretorioDocumentos;
         Bloqueio = new Infraestrutura.Seguranca.BloqueioPin(arquivoBloqueio);
         _diretorioSeguranca = diretorioSeguranca;
-        _armazenamentoDocumento = new ArmazenamentoDocumentoLocal(diretorioDocumentos);
+        CifraDocumentos = new Infraestrutura.Seguranca.CifraDocumentos(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(arquivoBloqueio))!, "documentos-cifrados.txt"));
+        _armazenamentoDocumento = new ArmazenamentoDocumentoLocal(diretorioDocumentos, () => CifraDocumentos.Ativa);
+        ProtegerDocumentosRecebidos();
 
         if (semearDadosFicticios)
         {
@@ -248,6 +268,7 @@ public sealed class ContextoAplicacao
     {
         _bancoDados.Inicializar();
         GerenciarCategorias().GarantirPadrao();
+        ProtegerDocumentosRecebidos();
     }
 
     public BuscaGeral BuscaGeral() => new(FonteDados());
@@ -303,6 +324,7 @@ public sealed class ContextoAplicacao
             }
             finally
             {
+                ProtegerDocumentosRecebidos();
                 // O contexto temporário carregou os feriados e as antecedências da cópia (estáticos): voltam os daqui.
                 CarregarFeriados();
                 Dominio.Compartilhado.Antecedencias.Definir(RepositorioAntecedencias.Obter());

@@ -59,6 +59,8 @@ internal static class AcoesApoio
         var conteudo = UiApoio.Linha(7, glifo, rotulo);
 
         var botao = new Button { Content = conteudo, Style = (Style)recursos["BotaoPrimarioStyle"] };
+        // Conteúdo composto (glifo + texto) não vira nome para o leitor de tela sozinho.
+        System.Windows.Automation.AutomationProperties.SetName(botao, texto);
         botao.Click += (_, _) => ExecutarComTratamento(acao);
         return botao;
     }
