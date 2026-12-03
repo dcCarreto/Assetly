@@ -48,7 +48,8 @@ internal sealed class PaginaImoveis : IPagina
         [
             ("Ficha", () => MostrarFicha(Selecionado().Origem)),
             ("Editar", () => AbrirDialogo(Selecionado().Origem)),
-            ("Nova conta", () => _contas.AbrirDialogo(null, Selecionado().Id))
+            ("Nova conta", () => _contas.AbrirDialogo(null, Selecionado().Id)),
+            ("Aluguel no financeiro", () => ProgramarAluguel(Selecionado().Origem))
         ],
         [
             ("Excluir", () => Excluir(Selecionado()))
@@ -57,6 +58,25 @@ internal sealed class PaginaImoveis : IPagina
         Conteudo = TelaComTabela("Imóveis", "Endereço, características, registro, seguro e locação.", direita,
             _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null), () => AbrirDialogo(Selecionado().Origem), () => Excluir(Selecionado()));
+    }
+
+    /// <summary>Imóvel alugado: o aluguel passa a ser uma receita mensal prevista em Finanças (pagar gera a do mês seguinte).</summary>
+    private void ProgramarAluguel(Imovel imovel)
+    {
+        var conta = FinancasApoio.ComboContas(_contexto, _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao, filtro: c => !c.EhCartao);
+        var valor = CampoTexto("Valor mensal", TextoValor(imovel.ValorAluguel?.Valor));
+        var hoje = Hoje();
+        var vencimento = DataPicker(new DateOnly(hoje.Year, hoje.Month, 1).AddMonths(1).AddDays(4));
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "Recebido na conta *", conta, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 1, 0, "Valor mensal *", valor);
+        AdicionarCampo(grade, 1, 1, "Próximo vencimento *", vencimento);
+        if (MostrarFormulario($"Aluguel no financeiro: {NomeBem(_contexto, imovel.BemId)}", grade, () =>
+                _contexto.Lancamentos().ProgramarAluguel(imovel.BemId, FinancasApoio.ContaObrigatoria(conta, "escolha a conta que recebe o aluguel."),
+                    DecimalOpcional(valor.Text) ?? throw new ArgumentException("informe o valor do aluguel."), DataObrigatoria(vencimento, "vencimento"), imovel.Inquilino), 560))
+        {
+            _contexto.NotificarAlteracao();
+        }
     }
 
     public bool Localizar(object chave) => _filtro.Localizar(chave);

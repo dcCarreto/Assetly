@@ -247,6 +247,8 @@ public sealed class ContextoAplicacao
 
     public BuscaGeral BuscaGeral() => new(FonteDados());
 
+    public AgendaVencimentos AgendaVencimentos() => new(FonteDados());
+
     public ImportarDados ImportarDados() => new(FonteDados(), _armazenamentoDocumento);
 
     public ImportarBensCsv ImportarBensCsv() => new(RepositorioBem);

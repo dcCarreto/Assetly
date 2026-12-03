@@ -89,6 +89,7 @@ internal sealed class TelaPrincipal
         PreferenciasTabelas.Arquivo = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_contexto.Bloqueio.Arquivo)!, "interface.json");
 
         _modulos.Add(new ModuloPainel(_contexto, IrParaModulo));
+        _modulos.Add(new ModuloAgenda(_contexto, IrParaModulo));
         _modulos.Add(new ModuloBens(_contexto));
         _modulos.Add(new ModuloPatrimonio(_contexto));
         _modulos.Add(ModuloFinancas.Criar(_contexto));
@@ -419,6 +420,7 @@ internal sealed class TelaPrincipal
     private static string GlifoModulo(string titulo) => titulo switch
     {
         "Painel" => "",
+        "Agenda" => "",
         "Bens" => "",
         "Patrimônio" => "",
         "Finanças" => "",

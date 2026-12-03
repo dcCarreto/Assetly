@@ -342,6 +342,20 @@ public sealed class Lancamentos(FonteFinanceira fonte)
         _fonte.Configuracao.Salvar(_fonte.Configuracao.Obter() with { ContaPadrao = conta });
     }
 
+    /// <summary>Aluguel de um imóvel alugado como receita mensal recorrente (pagar gera a do mês seguinte). Um por imóvel.</summary>
+    public Lancamento ProgramarAluguel(BemId imovel, ContaFinanceiraId conta, decimal valor, DateOnly primeiroVencimento, string? inquilino)
+    {
+        var categoria = CategoriasPadrao.Id(CategoriasPadrao.AluguelRecebido);
+        if (_fonte.Lancamentos.Listar().Any(l => l.BemId == imovel && l.CategoriaId == categoria && l.Recorrente && l.PagoEm is null))
+        {
+            throw new InvalidOperationException("este imóvel já tem o aluguel programado em Finanças › Lançamentos (edite-o lá).");
+        }
+
+        var descricao = string.IsNullOrWhiteSpace(inquilino) ? "Aluguel recebido" : $"Aluguel — {inquilino.Trim()}";
+        return Registrar(new LancamentoComando(TipoLancamento.Receita, conta, null, valor, primeiroVencimento, null, descricao, categoria, Bem: imovel,
+            Recorrente: true)).Single();
+    }
+
     /// <summary>Paga (total ou parcialmente) a fatura do cartão que vence em <paramref name="vencimentoFatura"/>: uma
     /// transferência da conta escolhida para o cartão.</summary>
     public Lancamento PagarFatura(ContaFinanceiraId cartao, DateOnly vencimentoFatura, ContaFinanceiraId contaOrigem, decimal valor, DateOnly pagoEm)
