@@ -704,7 +704,7 @@ Para testar o instalador localmente, sem publicar nada (precisa do [Inno Setup 6
 ```powershell
 dotnet publish src\Assetly.Apresentacao -p:PublishProfile=win-x64 -p:Version=2026.11.23
 publicar\Assetly.exe --autoteste --relatorio=autoteste.txt --telas=telas   # código de saída 0 = tudo certo
-# --telas também desenha a largura mínima (980×670) e o banco vazio, em subpastas
+# --telas também desenha o formulário "Novo…" de cada tela, Configurações e Backup inteiros, a largura mínima (980×670) e o banco vazio
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersao=2026.11.23 instalador\Assetly.iss
 # Saída: publicar\instalador\Assetly-Setup-2026.11.23.exe
 ```

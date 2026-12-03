@@ -76,6 +76,31 @@ internal static class Autoteste
             Etapa("Telas (todos os módulos e abas)", () => DesenharTelas(contexto, pastaTelas));
             Etapa($"Telas na largura mínima ({LarguraMinima}×{AlturaMinima})",
                 () => DesenharTelas(contexto, Subpasta(pastaTelas, "largura-minima"), formularios: false, LarguraMinima, AlturaMinima));
+            Etapa("Páginas longas inteiras (Configurações, Backup)", () =>
+            {
+                // Altura grande: os cards do fim da página (avisos, serviços online, privacidade, dados locais) também são desenhados.
+                var paginas = Subpasta(pastaTelas, "paginas-inteiras");
+                if (paginas is not null)
+                {
+                    Directory.CreateDirectory(paginas);
+                }
+
+                var tela = new TelaPrincipal(contexto, () => { });
+                try
+                {
+                    foreach (var titulo in new[] { "Configurações", "Backup" })
+                    {
+                        tela.IrPara(titulo);
+                        Desenhar(tela.Raiz, paginas, titulo, 1440, 3200);
+                    }
+                }
+                finally
+                {
+                    tela.Encerrar();
+                }
+
+                return "2 páginas";
+            });
             Etapa("Telas com o banco vazio (primeiro uso)", () =>
             {
                 var vazio = ContextoAplicacao.Isolado(Path.Combine(pasta, "vazio"), semearDadosFicticios: false);
@@ -215,7 +240,64 @@ internal static class Autoteste
         bens.AbrirDialogoBem(contexto.ListarBens().Executar().First(b => b.ResponsavelId is not null));
         documentos.AbrirDialogoDocumento(null);
         documentos.AbrirDialogoDocumento(contexto.ListarDocumentos().Executar().First(d => !string.IsNullOrEmpty(d.ChaveAcesso)));
-        return abertos == 4 ? abertos : throw new InvalidOperationException($"esperados 4 formulários, abertos {abertos}");
+        if (abertos != 4)
+        {
+            throw new InvalidOperationException($"esperados 4 formulários, abertos {abertos}");
+        }
+
+        // O formulário de criação de cada tela, pelo próprio botão "Novo…"/"Nova…" (só esses: "Exportar" e "Relatório"
+        // abrem a janela de salvar arquivo do Windows, que não passa pela interceptação e apareceria na tela).
+        var semFormulario = new List<string>();
+        foreach (var modulo in tela.Modulos)
+        {
+            tela.IrPara(modulo.Titulo);
+            var abas = modulo as ModuloComAbas;
+            for (var indice = 0; indice < (abas?.QuantidadeAbas ?? 1); indice++)
+            {
+                abas?.Selecionar(indice);
+                Desenhar(tela.Raiz, null, string.Empty, 1440, 900); // só o layout, para os botões existirem na árvore visual
+                if (BotaoCriar(tela.Raiz) is { } botao)
+                {
+                    var antes = abertos;
+                    botao.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    if (abertos == antes)
+                    {
+                        semFormulario.Add(System.Windows.Automation.AutomationProperties.GetName(botao));
+                    }
+                }
+            }
+
+            abas?.Selecionar(0);
+        }
+
+        return semFormulario.Count == 0 ? abertos : throw new InvalidOperationException("botões que não abriram formulário: " + string.Join(", ", semFormulario));
+    }
+
+    /// <summary>O botão primário de criação visível na tela atual ("Novo bem", "Nova garantia"...), se houver.</summary>
+    private static Button? BotaoCriar(DependencyObject raiz)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(raiz); i++)
+        {
+            var filho = VisualTreeHelper.GetChild(raiz, i);
+            // Visibility, não IsVisible: fora de uma janela IsVisible é sempre falso.
+            if (filho is UIElement { Visibility: not Visibility.Visible })
+            {
+                continue;
+            }
+
+            if (filho is Button botao && System.Windows.Automation.AutomationProperties.GetName(botao) is { } nome
+                && (nome.StartsWith("Novo ", StringComparison.Ordinal) || nome.StartsWith("Nova ", StringComparison.Ordinal)))
+            {
+                return botao;
+            }
+
+            if (BotaoCriar(filho) is { } achado)
+            {
+                return achado;
+            }
+        }
+
+        return null;
     }
 
     private static void DesenharJanela(Window janela, string? pastaTelas, string nome)

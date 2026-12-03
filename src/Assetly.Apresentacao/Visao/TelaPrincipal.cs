@@ -116,23 +116,37 @@ internal sealed class TelaPrincipal
         _modulos.Add(new ModuloConfiguracoes(_contexto, aplicarAparenciaEReconstruir, AtualizarIntervaloAtualizacao, atualizacoes));
 
         ConfigurarRaiz(preferencias, selecaoForcada);
-        _raizComScrim.PreviewKeyDown += (_, e) =>
+        // Também na janela: depois de excluir (a tabela é recarregada) ou de fechar um diálogo, o foco pode ficar na própria
+        // janela, fora desta raiz — e aí Ctrl+K e Ctrl+Z não chegavam aqui até o usuário clicar em algo.
+        _raizComScrim.PreviewKeyDown += AoTeclar;
+        _raizComScrim.Loaded += (_, _) =>
         {
-            if (e.Key == System.Windows.Input.Key.K && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control && _dialogosAbertos == 0 && !_emEspera)
+            if (Window.GetWindow(_raizComScrim) is { } janela && !ReferenceEquals(janela, _janela))
             {
-                e.Handled = true;
-                AcoesApoio.ExecutarComTratamento(AbrirBuscaGeral);
-            }
-            else if (e.Key == System.Windows.Input.Key.Z && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control
-                     && _dialogosAbertos == 0 && !_emEspera && _ultimoLote is not null && e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase)
-            {
-                e.Handled = true; // nas caixas de texto, Ctrl+Z continua desfazendo a digitação
-                AcoesApoio.ExecutarComTratamento(DesfazerUltimaExclusao);
+                _janela = janela;
+                janela.PreviewKeyDown += AoTeclar;
             }
         };
         AtualizarTudo();
         IniciarAtualizacaoTempoReal(preferencias.IntervaloComoTimeSpan());
         _contexto.DadosAlterados += AoAlterarDados;
+    }
+
+    private Window? _janela;
+
+    private void AoTeclar(object remetente, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.K && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control && _dialogosAbertos == 0 && !_emEspera)
+        {
+            e.Handled = true;
+            AcoesApoio.ExecutarComTratamento(AbrirBuscaGeral);
+        }
+        else if (e.Key == System.Windows.Input.Key.Z && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control
+                 && _dialogosAbertos == 0 && !_emEspera && _ultimoLote is not null && e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase)
+        {
+            e.Handled = true; // nas caixas de texto, Ctrl+Z continua desfazendo a digitação
+            AcoesApoio.ExecutarComTratamento(DesfazerUltimaExclusao);
+        }
     }
 
     /// <summary>Reprocessa os alertas automáticos (uma vez, antes de qualquer módulo ler alertas) e
@@ -204,6 +218,10 @@ internal sealed class TelaPrincipal
     {
         _atualizacaoTempoReal?.Stop();
         _contexto.DadosAlterados -= AoAlterarDados;
+        if (_janela is not null)
+        {
+            _janela.PreviewKeyDown -= AoTeclar; // a tela é recriada ao trocar a aparência: sem isto, o atalho rodaria duas vezes
+        }
     }
 
     internal void AtualizarIntervaloAtualizacao(TimeSpan intervalo)
@@ -308,6 +326,7 @@ internal sealed class TelaPrincipal
         _avisoDesfazer.HorizontalAlignment = HorizontalAlignment.Center;
         _avisoDesfazer.VerticalAlignment = VerticalAlignment.Bottom;
         _avisoDesfazer.Margin = new Thickness(0, 0, 0, 24);
+        _avisoDesfazer.Effect = (System.Windows.Media.Effects.Effect)recursos["SombraSuspensa"]; // fica sobre o rodapé da tabela: a sombra o destaca
         _avisoDesfazer.Visibility = Visibility.Collapsed;
         _avisoDesfazer.Child = UiApoio.Linha(14, _textoDesfazer, desfazer);
         _tempoDesfazer.Tick += (_, _) =>

@@ -91,6 +91,8 @@ internal static partial class Formatador
         ClasseAtivo v => RotuloClasseAtivo(v),
         TipoOperacao v => v switch { TipoOperacao.Compra => "Compra", TipoOperacao.Venda => "Venda", TipoOperacao.Dividendo => "Dividendo", TipoOperacao.Jcp => "JCP", TipoOperacao.Rendimento => "Rendimento", _ => "Amortização" },
         Indexador v => v switch { Indexador.Cdi => "% do CDI", Indexador.Selic => "% da Selic", Indexador.Ipca => "IPCA + taxa", _ => "Prefixado" },
+        TipoEmprestimo v => v switch { TipoEmprestimo.Emprestimo => "Empréstimo", TipoEmprestimo.Financiamento => "Financiamento", TipoEmprestimo.Consignado => "Consignado", _ => "Outro" },
+        SistemaAmortizacao v => v == SistemaAmortizacao.Sac ? "SAC (parcelas decrescentes)" : "Price (parcelas iguais)",
         _ => RegexSeparadorMaiuscula().Replace(valor.ToString(), " $1").ToLowerInvariant()
     };
 

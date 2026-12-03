@@ -152,7 +152,7 @@ internal sealed class PaginaContas : IPagina
         AdicionarCampo(grade, 6, 0, "Limite", limite);
         AdicionarCampo(grade, 6, 1, "Paga a fatura pela conta", pagamento);
 
-        var salvou = MostrarFormulario(conta is null ? "Nova conta" : $"Editar: {conta.Nome}", grade, () =>
+        var salvou = MostrarFormulario(conta is not null ? $"Editar: {conta.Nome}" : tipoInicial == TipoConta.CartaoCredito ? "Novo cartão" : "Nova conta", grade, () =>
         {
             var cartao = ValorEnum<TipoConta>(tipo) == TipoConta.CartaoCredito;
             var comando = new ContaComando(nome.Text, ValorEnum<TipoConta>(tipo), instituicao.Text, MoedaEscolhida(moeda),
