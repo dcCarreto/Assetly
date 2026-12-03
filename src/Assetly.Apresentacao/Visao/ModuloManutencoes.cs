@@ -249,13 +249,13 @@ internal sealed class ModuloManutencoes : IModulo
     private void ExcluirManutencao(ManutencaoLinha linha)
     {
         if (!MostrarConfirmacao("Excluir manutenção",
-                $"A manutenção \"{linha.Descricao}\" de \"{linha.Bem}\" será excluída permanentemente. Para manter o histórico, prefira Cancelar. Deseja continuar?",
+                $"A manutenção \"{linha.Descricao}\" de \"{linha.Bem}\" será excluída ({ExclusaoApoio.Aviso}). Para manter o histórico, prefira Cancelar. Deseja continuar?",
                 "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirManutencao().Executar(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Manutenção: {linha.Descricao} ({linha.Bem})", () => _contexto.ExcluirManutencao().Executar(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

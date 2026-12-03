@@ -30,7 +30,8 @@ public sealed class RestaurarBackup(
     string diretorioSeguranca,
     IRepositorioConfiguracaoSincronizacao? repositorioSincronizacao = null,
     IProtecaoSenha? protecaoSenha = null,
-    IRepositorioLixeira? repositorioLixeira = null)
+    IRepositorioLixeira? repositorioLixeira = null,
+    IRegistroExclusoes? exclusoes = null)
 {
     public const int CopiasSegurancaRetidas = 5;
 
@@ -145,5 +146,6 @@ public sealed class RestaurarBackup(
     private void RemoverArquivosSemDocumento() =>
         _armazenamentoDocumento.RemoverNaoReferenciados(_repositorioDocumento.Listar().Select(d => d.CaminhoLocal.Valor)
             .Concat(repositorioLixeira?.Listar().SelectMany(item => item.Arquivos) ?? [])
+            .Concat(exclusoes?.Listar().SelectMany(item => item.Arquivos) ?? [])
             .ToList());
 }

@@ -387,13 +387,13 @@ internal sealed class ModuloDocumentos : IModulo
     private void ExcluirDocumento(DocumentoLinha linha)
     {
         if (!MostrarConfirmacao("Excluir documento",
-                $"\"{linha.Nome}\" será excluído permanentemente, junto com a cópia do arquivo guardada pelo Assetly. Deseja continuar?",
+                $"\"{linha.Nome}\" será excluído, junto com a cópia do arquivo guardada pelo Assetly. {ExclusaoApoio.Aviso} Deseja continuar?",
                 "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirDocumento().Executar(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Documento: {linha.Nome}", () => _contexto.ExcluirDocumento().Executar(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

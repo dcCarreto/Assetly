@@ -22,5 +22,10 @@ public sealed class BancoDadosAssetly
     public static BancoDadosAssetly LocalTeste() =>
         new(new FabricaConexaoSqlite(CaminhosArmazenamentoLocal.ArquivoBancoTeste()), CaminhosArmazenamentoLocal.DiretorioSegurancaTeste());
 
-    public void Inicializar() => _migradorBancoDados.Migrar();
+    public void Inicializar()
+    {
+        Repositorio.RegistroExclusoesSqlite.RemoverGatilhos(FabricaConexao);
+        _migradorBancoDados.Migrar();
+        Repositorio.RegistroExclusoesSqlite.InstalarGatilhos(FabricaConexao);
+    }
 }

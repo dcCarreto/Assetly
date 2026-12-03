@@ -33,4 +33,9 @@ public interface IServicoBackup
     /// <summary>Gera um arquivo único com banco e documentos (criptografado se houver senha) em
     /// <paramref name="arquivoDestino"/>, substituindo-o de forma atômica — usado pela sincronização.</summary>
     void GerarArquivo(string arquivoBanco, string diretorioDocumentos, string arquivoDestino, string? senha);
+
+    /// <summary>Abre o backup numa pasta de trabalho (sem tocar nos dados atuais), entrega a <paramref name="ler"/> o banco e a
+    /// pasta de documentos dele e apaga a pasta de trabalho no fim.</summary>
+    T Ler<T>(string caminhoBackup, string diretorioDocumentos, string? senha, Func<string, string, T> ler) =>
+        throw new NotSupportedException("este serviço de backup não abre backups para leitura.");
 }

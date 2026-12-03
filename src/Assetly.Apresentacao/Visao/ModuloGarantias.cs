@@ -196,13 +196,13 @@ internal sealed class ModuloGarantias : IModulo
     private void ExcluirGarantia(GarantiaLinha linha)
     {
         if (!MostrarConfirmacao("Excluir garantia",
-                $"A garantia de \"{linha.Bem}\" ({linha.Tipo}, até {linha.Fim}) será excluída permanentemente. Deseja continuar?",
+                $"A garantia de \"{linha.Bem}\" ({linha.Tipo}, até {linha.Fim}) será excluída. {ExclusaoApoio.Aviso} Deseja continuar?",
                 "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirGarantia().Executar(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Garantia: {linha.Bem} ({linha.Tipo})", () => _contexto.ExcluirGarantia().Executar(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

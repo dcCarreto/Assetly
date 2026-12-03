@@ -156,12 +156,12 @@ internal sealed class PaginaCategorias : IPagina
 
     private void Excluir(Categoria categoria)
     {
-        if (!MostrarConfirmacao("Excluir categoria", $"A categoria \"{categoria.Nome}\" (e as subcategorias dela) será excluída. Deseja continuar?", "Excluir"))
+        if (!MostrarConfirmacao("Excluir categoria", $"A categoria \"{categoria.Nome}\" (e as subcategorias dela) será excluída. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
         {
             return;
         }
 
-        _contexto.GerenciarCategorias().Excluir(categoria.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Categoria: {categoria.Nome}", () => _contexto.GerenciarCategorias().Excluir(categoria.Id));
         _contexto.NotificarAlteracao();
     }
 }

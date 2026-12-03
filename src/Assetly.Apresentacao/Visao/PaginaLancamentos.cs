@@ -310,7 +310,7 @@ internal sealed class PaginaLancamentos : IPagina
 
         var id = new LancamentoId(movimento.Id);
         var resumo = $"\"{movimento.Descricao}\" ({Formatador.Valor(movimento.Valor, movimento.Moeda)}, {Formatador.Data(movimento.Data)})";
-        int excluidos;
+        var excluidos = 0;
         if (movimento.TotalParcelas is { } total && movimento.Parcela < total)
         {
             var escolha = MostrarEscolha("Excluir parcela", $"{resumo} é a parcela {movimento.Parcela} de {total}.", "Só esta parcela", "Esta e as próximas", "Cancelar");
@@ -319,16 +319,18 @@ internal sealed class PaginaLancamentos : IPagina
                 return;
             }
 
-            excluidos = _contexto.Lancamentos().Excluir(id, tambemProximasParcelas: escolha == 1);
+            ExclusaoApoio.Excluir(_contexto, $"Lançamento: {movimento.Descricao} ({Formatador.Data(movimento.Data)})",
+                () => excluidos = _contexto.Lancamentos().Excluir(id, tambemProximasParcelas: escolha == 1));
         }
         else
         {
-            if (!MostrarConfirmacao("Excluir lançamento", $"O lançamento {resumo} será excluído permanentemente. Deseja continuar?", "Excluir"))
+            if (!MostrarConfirmacao("Excluir lançamento", $"O lançamento {resumo} será excluído. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
             {
                 return;
             }
 
-            excluidos = _contexto.Lancamentos().Excluir(id);
+            ExclusaoApoio.Excluir(_contexto, $"Lançamento: {movimento.Descricao} ({Formatador.Data(movimento.Data)})",
+                () => excluidos = _contexto.Lancamentos().Excluir(id));
         }
 
         if (excluidos > 0)

@@ -190,12 +190,12 @@ internal sealed class PaginaEmprestimos : IPagina
 
     private void Excluir(EmprestimoLinha linha)
     {
-        if (!MostrarConfirmacao("Excluir empréstimo", $"\"{linha.Descricao}\" e as parcelas em aberto serão excluídos. As já pagas continuam em Lançamentos. Deseja continuar?", "Excluir"))
+        if (!MostrarConfirmacao("Excluir empréstimo", $"\"{linha.Descricao}\" e as parcelas em aberto serão excluídos. As já pagas continuam em Lançamentos. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
         {
             return;
         }
 
-        _contexto.Emprestimos().Excluir(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Empréstimo: {linha.Descricao}", () => _contexto.Emprestimos().Excluir(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

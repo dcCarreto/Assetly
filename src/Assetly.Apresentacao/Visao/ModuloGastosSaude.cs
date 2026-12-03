@@ -180,13 +180,13 @@ internal sealed class ModuloGastosSaude : IModulo
     private void ExcluirGasto(GastoSaudeLinha linha)
     {
         if (!MostrarConfirmacao("Excluir gasto",
-                $"O gasto \"{linha.Descricao}\" ({linha.Valor}, {linha.Data}) será excluído permanentemente. Deseja continuar?",
+                $"O gasto \"{linha.Descricao}\" ({linha.Valor}, {linha.Data}) será excluído. {ExclusaoApoio.Aviso} Deseja continuar?",
                 "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirGastoSaude().Executar(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Gasto de saúde: {linha.Descricao} ({linha.Data})", () => _contexto.ExcluirGastoSaude().Executar(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

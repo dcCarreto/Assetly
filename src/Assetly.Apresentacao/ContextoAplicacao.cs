@@ -69,6 +69,9 @@ public sealed class ContextoAplicacao
 
     public IRepositorioLixeira RepositorioLixeira { get; }
 
+    /// <summary>Um por programa aberto: guarda qual exclusão está em andamento.</summary>
+    public IRegistroExclusoes RegistroExclusoes { get; }
+
     public IRepositorioContaFinanceira RepositorioContaFinanceira { get; }
 
     public IRepositorioCategoria RepositorioCategoria { get; }
@@ -136,6 +139,7 @@ public sealed class ContextoAplicacao
         RepositorioConfiguracaoPreferencias = new RepositorioConfiguracaoPreferenciasSqlite(fabricaConexao);
         RepositorioConfiguracaoSincronizacao = new RepositorioConfiguracaoSincronizacaoSqlite(fabricaConexao);
         RepositorioLixeira = new RepositorioLixeiraSqlite(fabricaConexao);
+        RegistroExclusoes = new RegistroExclusoesSqlite(fabricaConexao);
         RepositorioContaFinanceira = new RepositorioContaFinanceiraSqlite(fabricaConexao);
         RepositorioCategoria = new RepositorioCategoriaSqlite(fabricaConexao);
         RepositorioLancamento = new RepositorioLancamentoSqlite(fabricaConexao);
@@ -190,7 +194,8 @@ public sealed class ContextoAplicacao
     public FonteDados FonteDados() =>
         new(RepositorioBem, RepositorioGarantia, RepositorioManutencao, RepositorioDocumento, RepositorioAlerta, RepositorioSaude,
             RepositorioGastoSaude, RepositorioVeiculo, RepositorioAbastecimento, RepositorioImovel, RepositorioDespesa,
-            new DadosFinanceiros(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta, RepositorioEmprestimo, RepositorioRegraCategorizacao));
+            new DadosFinanceiros(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta, RepositorioEmprestimo, RepositorioRegraCategorizacao),
+            RepositorioFipe);
 
     public ExportarDados ExportarDados() => new(FonteDados());
 
@@ -267,7 +272,51 @@ public sealed class ContextoAplicacao
 
     public SincronizarDados SincronizarDados() =>
         new(RepositorioConfiguracaoSincronizacao, RepositorioConfiguracaoBackup, ExportarDados(), new SincronizacaoPastaLocal(_servicoBackup),
-            RestaurarBackup(), _protecaoSenha, ArquivoBanco, DiretorioDocumentos, Environment.MachineName);
+            RestaurarBackup(), _protecaoSenha, ArquivoBanco, DiretorioDocumentos, Environment.MachineName, ImportarDados(), ExportarCopia,
+            () => CriarCopiaSeguranca());
+
+    /// <summary>A cópia da pasta sincronizada (ou um backup) como exportação JSON, para juntar: os arquivos dos documentos
+    /// que faltam aqui são copiados para a pasta de documentos (a importação os acha pelo nome) e o banco da cópia é aberto
+    /// numa pasta temporária, com as migrações (a cópia pode ser de uma versão anterior).</summary>
+    private string ExportarCopia(string caminhoCopia, string? senha) =>
+        _servicoBackup.Ler(caminhoCopia, DiretorioDocumentos, senha, (banco, documentos) =>
+        {
+            if (Directory.Exists(documentos))
+            {
+                Directory.CreateDirectory(DiretorioDocumentos);
+                foreach (var arquivo in Directory.EnumerateFiles(documentos))
+                {
+                    var destino = Path.Combine(DiretorioDocumentos, Path.GetFileName(arquivo));
+                    if (!File.Exists(destino))
+                    {
+                        File.Copy(arquivo, destino);
+                    }
+                }
+            }
+
+            var temporaria = Path.Combine(Path.GetTempPath(), $"assetly-juntar-{Guid.NewGuid():N}");
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(temporaria, "banco"));
+                File.Copy(banco, Path.Combine(temporaria, "banco", "assetly.sqlite3"));
+                return Isolado(temporaria, semearDadosFicticios: false).ExportarDados().Executar();
+            }
+            finally
+            {
+                // O contexto temporário carregou os feriados e as antecedências da cópia (estáticos): voltam os daqui.
+                CarregarFeriados();
+                Dominio.Compartilhado.Antecedencias.Definir(RepositorioAntecedencias.Obter());
+                Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                try
+                {
+                    Directory.Delete(temporaria, recursive: true);
+                }
+                catch (IOException)
+                {
+                    // shortcut: uma pasta temporária presa por antivírus fica para a limpeza do Windows
+                }
+            }
+        });
 
     public void NotificarAlteracao() => DadosAlterados?.Invoke();
 
@@ -321,7 +370,9 @@ public sealed class ContextoAplicacao
 
     public ArquivarDocumento ArquivarDocumento() => new(RepositorioDocumento);
 
-    public ExcluirDocumento ExcluirDocumento() => new(RepositorioDocumento, _armazenamentoDocumento);
+    public ExcluirDocumento ExcluirDocumento() => new(RepositorioDocumento, _armazenamentoDocumento, RegistroExclusoes);
+
+    public ExclusoesRecentes ExclusoesRecentes() => new(RegistroExclusoes, RepositorioDocumento, _armazenamentoDocumento);
 
     public ListarDocumentos ListarDocumentos() => new(RepositorioDocumento);
 
@@ -426,7 +477,7 @@ public sealed class ContextoAplicacao
 
     public RestaurarBackup RestaurarBackup() =>
         new(RepositorioConfiguracaoBackup, RepositorioDocumento, _servicoBackup, _armazenamentoDocumento, InicializarBanco,
-            ArquivoBanco, DiretorioDocumentos, _diretorioSeguranca, RepositorioConfiguracaoSincronizacao, _protecaoSenha, RepositorioLixeira);
+            ArquivoBanco, DiretorioDocumentos, _diretorioSeguranca, RepositorioConfiguracaoSincronizacao, _protecaoSenha, RepositorioLixeira, RegistroExclusoes);
 
     /// <summary>Copia o estado atual para a pasta de segurança (antes de uma importação), com a senha dos backups se ela puder
     /// ser lida, mantendo só as últimas cópias. Devolve onde ficou.</summary>

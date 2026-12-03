@@ -213,12 +213,12 @@ internal sealed class PaginaAbastecimentos : IPagina
 
     private void Excluir(AbastecimentoLinha linha)
     {
-        if (!MostrarConfirmacao("Excluir abastecimento", $"O abastecimento de {linha.Data} ({linha.Veiculo}, {linha.Valor}) será excluído permanentemente. Deseja continuar?", "Excluir"))
+        if (!MostrarConfirmacao("Excluir abastecimento", $"O abastecimento de {linha.Data} ({linha.Veiculo}, {linha.Valor}) será excluído. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirAbastecimento().Executar(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Abastecimento: {linha.Veiculo} ({linha.Data})", () => _contexto.ExcluirAbastecimento().Executar(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

@@ -223,12 +223,12 @@ internal sealed class PaginaCarteira : IPagina
 
     private void Excluir(Ativo ativo)
     {
-        if (!MostrarConfirmacao("Excluir investimento", $"\"{ativo.Nome}\" será excluído permanentemente. Deseja continuar?", "Excluir"))
+        if (!MostrarConfirmacao("Excluir investimento", $"\"{ativo.Nome}\" será excluído. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
         {
             return;
         }
 
-        _contexto.Investimentos().ExcluirAtivo(ativo.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Investimento: {ativo.Nome}", () => _contexto.Investimentos().ExcluirAtivo(ativo.Id));
         _contexto.NotificarAlteracao();
     }
 }
@@ -394,12 +394,12 @@ internal sealed class PaginaOperacoes : IPagina
 
     private void Excluir(OperacaoLinha linha)
     {
-        if (!MostrarConfirmacao("Excluir operação", $"A operação {linha.Tipo} de {linha.Ativo} ({linha.Valor}, {linha.Data}) será excluída. Deseja continuar?", "Excluir"))
+        if (!MostrarConfirmacao("Excluir operação", $"A operação {linha.Tipo} de {linha.Ativo} ({linha.Valor}, {linha.Data}) será excluída. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
         {
             return;
         }
 
-        _contexto.Investimentos().ExcluirOperacao(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Operação: {linha.Tipo} de {linha.Ativo} ({linha.Data})", () => _contexto.Investimentos().ExcluirOperacao(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

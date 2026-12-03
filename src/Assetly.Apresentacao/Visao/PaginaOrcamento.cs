@@ -135,7 +135,7 @@ internal sealed class PaginaOrcamento : IPagina
             return;
         }
 
-        _contexto.PlanejamentoFinanceiro().ExcluirOrcamento(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Orçamento: {linha.Categoria} ({linha.Pessoa})", () => _contexto.PlanejamentoFinanceiro().ExcluirOrcamento(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

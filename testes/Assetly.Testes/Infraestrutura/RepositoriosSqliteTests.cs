@@ -300,6 +300,7 @@ public class RepositoriosSqliteTests
         banco.Inicializar();
         var bem = Bem.Criar(new NomeBem("Sofá"), TipoBem.Movel);
         new RepositorioBemSqlite(banco.FabricaConexao).Salvar(bem);
+        RegistroExclusoesSqlite.RemoverGatilhos(banco.FabricaConexao); // as versões antigas não tinham os gatilhos
 
         using (var conexao = banco.FabricaConexao.Abrir())
         {

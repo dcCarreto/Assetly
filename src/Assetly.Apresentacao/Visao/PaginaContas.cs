@@ -189,12 +189,12 @@ internal sealed class PaginaContas : IPagina
 
     private void Excluir(ContaFinanceira conta)
     {
-        if (!MostrarConfirmacao("Excluir conta", $"A conta \"{conta.Nome}\" será excluída permanentemente. Deseja continuar?", "Excluir"))
+        if (!MostrarConfirmacao("Excluir conta", $"A conta \"{conta.Nome}\" será excluída. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
         {
             return;
         }
 
-        _contexto.GerenciarContas().Excluir(conta.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Conta: {conta.Nome}", () => _contexto.GerenciarContas().Excluir(conta.Id));
         _contexto.NotificarAlteracao();
     }
 }

@@ -173,6 +173,20 @@ public sealed class ExportarDados(FonteDados dados)
             })
         };
 
+        // Veículo ligado à tabela FIPE (só quando há algum: quem não usa continua com a mesma impressão digital). Na comparação
+        // entra só a escolha do usuário — o valor consultado já muda o valor atual do bem.
+        var fipe = _dados.Fipe?.Listar().Where(f => Do(f.Bem)).OrderBy(f => f.Bem.Valor).ToList() ?? [];
+        if (fipe.Count > 0)
+        {
+            conteudo["fipe"] = fipe.Select(f => paraComparacao
+                ? (object)new { bemId = f.Bem.Valor, tipo = f.Tipo.ToString(), codigo = f.CodigoFipe, ano = f.Ano }
+                : new
+                {
+                    bemId = f.Bem.Valor, tipo = f.Tipo.ToString(), codigo = f.CodigoFipe, ano = f.Ano, descricao = f.Descricao, valor = f.Valor,
+                    mesReferencia = f.MesReferencia, consultadoEm = f.ConsultadoEm
+                }).ToList();
+        }
+
         // O financeiro não é ligado a um bem só: fica fora do conteúdo de um bem (lixeira).
         if (soDoBem is null && _dados.Financeiro is { } financeiro)
         {

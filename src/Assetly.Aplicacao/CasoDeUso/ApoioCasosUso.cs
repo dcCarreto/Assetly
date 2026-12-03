@@ -68,8 +68,14 @@ internal static class ApoioCasosUso
         return responsavel;
     }
 
-    internal static void RemoverArquivoSemReferencia(IRepositorioDocumento repositorio, IArmazenamentoDocumento armazenamento, CaminhoDocumentoLocal caminho)
+    internal static void RemoverArquivoSemReferencia(IRepositorioDocumento repositorio, IArmazenamentoDocumento armazenamento, CaminhoDocumentoLocal caminho,
+        IRegistroExclusoes? exclusoes = null)
     {
+        if (exclusoes?.GuardarArquivo(caminho.Valor) == true)
+        {
+            return; // a exclusão pode ser desfeita: o arquivo fica até ela vencer
+        }
+
         var aindaReferenciado = repositorio.Listar().Any(documento =>
             string.Equals(documento.CaminhoLocal.Valor, caminho.Valor, StringComparison.OrdinalIgnoreCase));
         if (!aindaReferenciado)

@@ -19,6 +19,10 @@ internal sealed class TelaPrincipal
     private readonly ContextoAplicacao _contexto;
     private readonly Grid _raizComScrim = new();
     private readonly Border _scrim = new();
+    private readonly Border _avisoDesfazer = new();
+    private readonly TextBlock _textoDesfazer = new();
+    private readonly System.Windows.Threading.DispatcherTimer _tempoDesfazer = new() { Interval = TimeSpan.FromSeconds(12) };
+    private Guid? _ultimoLote;
     private readonly ContentControl _areaConteudo = new();
     private readonly List<IModulo> _modulos = [];
     private readonly List<ToggleButton> _botoesNavegacao = [];
@@ -117,6 +121,12 @@ internal sealed class TelaPrincipal
                 e.Handled = true;
                 AcoesApoio.ExecutarComTratamento(AbrirBuscaGeral);
             }
+            else if (e.Key == System.Windows.Input.Key.Z && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control
+                     && _dialogosAbertos == 0 && !_emEspera && _ultimoLote is not null && e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase)
+            {
+                e.Handled = true; // nas caixas de texto, Ctrl+Z continua desfazendo a digitação
+                AcoesApoio.ExecutarComTratamento(DesfazerUltimaExclusao);
+            }
         };
         AtualizarTudo();
         IniciarAtualizacaoTempoReal(preferencias.IntervaloComoTimeSpan());
@@ -137,6 +147,7 @@ internal sealed class TelaPrincipal
         {
             var hoje = ContextoApoio.Hoje();
             _contexto.LixeiraBens().EsvaziarVencidos(hoje);
+            _contexto.ExclusoesRecentes().EsvaziarVencidas(DateTimeOffset.Now);
             _contexto.LancarMensalidadesConvenios().Executar(hoje);
             _contexto.GerarAlertasAutomaticos().Executar(hoje);
             _diaDosAlertas = hoje;
@@ -262,7 +273,53 @@ internal sealed class TelaPrincipal
 
         _raizComScrim.Children.Add(_estrutura);
         _raizComScrim.Children.Add(_scrim);
+        _raizComScrim.Children.Add(CriarAvisoDesfazer(recursos));
         _raizComScrim.Children.Add(CriarPainelEspera(recursos));
+    }
+
+    /// <summary>Aviso no rodapé logo depois de uma exclusão: "Excluído — ... · Desfazer". Some sozinho; Ctrl+Z e a Lixeira
+    /// continuam desfazendo depois.</summary>
+    private Border CriarAvisoDesfazer(ResourceDictionary recursos)
+    {
+        _textoDesfazer.FontSize = 13;
+        _textoDesfazer.Foreground = (Brush)recursos["TextTitle"];
+        _textoDesfazer.VerticalAlignment = VerticalAlignment.Center;
+        _textoDesfazer.TextTrimming = TextTrimming.CharacterEllipsis;
+        _textoDesfazer.MaxWidth = 520;
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(_textoDesfazer, System.Windows.Automation.AutomationLiveSetting.Polite);
+        var desfazer = AcoesApoio.BotaoSecundario("Desfazer (Ctrl+Z)", DesfazerUltimaExclusao);
+        _avisoDesfazer.Style = (Style)recursos["CardPanelStyle"];
+        _avisoDesfazer.Padding = new Thickness(18, 10, 10, 10);
+        _avisoDesfazer.HorizontalAlignment = HorizontalAlignment.Center;
+        _avisoDesfazer.VerticalAlignment = VerticalAlignment.Bottom;
+        _avisoDesfazer.Margin = new Thickness(0, 0, 0, 24);
+        _avisoDesfazer.Visibility = Visibility.Collapsed;
+        _avisoDesfazer.Child = UiApoio.Linha(14, _textoDesfazer, desfazer);
+        _tempoDesfazer.Tick += (_, _) =>
+        {
+            _tempoDesfazer.Stop();
+            _avisoDesfazer.Visibility = Visibility.Collapsed;
+        };
+        ExclusaoApoio.AoExcluir = (descricao, lote) =>
+        {
+            _ultimoLote = lote;
+            _textoDesfazer.Text = $"Excluído — {descricao}";
+            _avisoDesfazer.Visibility = Visibility.Visible;
+            _tempoDesfazer.Stop();
+            _tempoDesfazer.Start();
+        };
+        return _avisoDesfazer;
+    }
+
+    private void DesfazerUltimaExclusao()
+    {
+        _tempoDesfazer.Stop();
+        _avisoDesfazer.Visibility = Visibility.Collapsed;
+        if (_ultimoLote is { } lote)
+        {
+            _ultimoLote = null;
+            ExclusaoApoio.Desfazer(_contexto, lote);
+        }
     }
 
     /// <summary>Painel por cima de tudo enquanto uma operação pedida pelo usuário roda em segundo plano: a janela

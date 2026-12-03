@@ -418,7 +418,7 @@ internal sealed class ModuloConfiguracoes : IModulo
             LinhaPasta("Banco de dados", Path.GetDirectoryName(_contexto.ArquivoBanco)!, _contexto.ArquivoBanco),
             LinhaPasta("Documentos", _contexto.DiretorioDocumentos, _contexto.DiretorioDocumentos),
             LinhaPasta("Registro de erros", RegistroErros.DiretorioLogs, RegistroErros.DiretorioLogs));
-        var nota = UiApoio.Texto($"Ambiente atual: {_contexto.RotuloAmbiente}. Nada é enviado para a internet — tudo fica neste computador.",
+        var nota = UiApoio.Texto($"Ambiente atual: {_contexto.RotuloAmbiente}. Os dados ficam neste computador; só os serviços online que você usar ou ligar consultam a internet.",
             11.5, FontWeights.Normal, (Brush)Application.Current.Resources["TextMuted"]);
 
         var exportar = BotaoSecundario("Exportar todos os dados (JSON)…", ExportarJson);
@@ -426,7 +426,9 @@ internal sealed class ModuloConfiguracoes : IModulo
         exportar.ToolTip = "Gera um arquivo JSON legível com todos os cadastros (bens, garantias, manutenções, documentos, saúde, veículos, imóveis, contas e alertas) — para planilhas, outros programas ou arquivo pessoal.";
         var importar = BotaoSecundario("Importar dados (JSON)…", () => ImportacaoApoio.ImportarJson(_contexto));
         importar.ToolTip = "Traz de volta um arquivo gerado por \"Exportar todos os dados\": registros novos são criados e os existentes, atualizados. Nada é apagado.";
-        var botoes = UiApoio.Linha(8, exportar, importar);
+        var lixeira = BotaoSecundario("Lixeira…", () => LixeiraDialogo.Mostrar(_contexto));
+        lixeira.ToolTip = "O que foi excluído nos últimos 30 dias, para restaurar.";
+        var botoes = UiApoio.Linha(8, exportar, importar, lixeira);
         botoes.HorizontalAlignment = HorizontalAlignment.Left;
         return CardConfiguracao("Dados locais", UiApoio.Coluna(12, linhas, nota, botoes));
     }

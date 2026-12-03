@@ -214,12 +214,12 @@ internal sealed class ModuloAlertas : IModulo
         var aviso = linha.Origem.Automatico && linha.Origem.EstaAcionavel()
             ? "\n\nEste alerta é automático: se a pendência continuar existindo, ele será criado de novo. Para dispensá-lo, use Resolver."
             : string.Empty;
-        if (!MostrarConfirmacao("Excluir alerta", $"O alerta \"{linha.Mensagem}\" será excluído permanentemente.{aviso}", "Excluir"))
+        if (!MostrarConfirmacao("Excluir alerta", $"O alerta \"{linha.Mensagem}\" será excluído. {ExclusaoApoio.Aviso}{aviso}", "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirAlerta().Executar(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Alerta: {linha.Mensagem}", () => _contexto.ExcluirAlerta().Executar(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

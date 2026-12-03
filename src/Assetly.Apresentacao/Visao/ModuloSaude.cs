@@ -248,13 +248,13 @@ internal sealed class ModuloSaude : IModulo
     private void ExcluirSaude(SaudeLinha linha)
     {
         if (!MostrarConfirmacao("Excluir convênio",
-                $"O convênio \"{Formatador.TextoOuTraco(linha.Fornecedor)}\" de \"{linha.Bem}\" será excluído permanentemente. Deseja continuar?",
+                $"O convênio \"{Formatador.TextoOuTraco(linha.Fornecedor)}\" de \"{linha.Bem}\" será excluído. {ExclusaoApoio.Aviso} Deseja continuar?",
                 "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirSaude().Executar(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Convênio: {Formatador.TextoOuTraco(linha.Fornecedor)} ({linha.Bem})", () => _contexto.ExcluirSaude().Executar(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

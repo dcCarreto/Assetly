@@ -121,6 +121,30 @@ public sealed class ServicoBackupLocal : IServicoBackup
         }
     }
 
+    public T Ler<T>(string caminhoBackup, string diretorioDocumentos, string? senha, Func<string, string, T> ler)
+    {
+        ArgumentNullException.ThrowIfNull(caminhoBackup);
+        ArgumentNullException.ThrowIfNull(ler);
+        var preparacao = CriarPastaPreparacao(diretorioDocumentos);
+        try
+        {
+            var pastaBackup = File.Exists(caminhoBackup) ? ExtrairArquivo(caminhoBackup, preparacao, senha) : caminhoBackup;
+            var banco = LocalizarBancoDoBackup(pastaBackup)
+                ?? throw new InvalidOperationException("não é um backup do Assetly (esperado: uma pasta \"banco\" com o arquivo .sqlite3).");
+            ValidarBancoAssetly(banco);
+            return ler(banco, Path.Combine(pastaBackup, PastaDocumentos));
+        }
+        catch (Exception excecao) when (excecao is IOException or SqliteException)
+        {
+            throw new InvalidOperationException($"não foi possível ler o backup: {excecao.Message}", excecao);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            ApagarPastaSilenciosamente(preparacao);
+        }
+    }
+
     public ResultadoTesteBackup TestarBackup(string caminhoBackup, string diretorioDocumentos, string? senha)
     {
         ArgumentNullException.ThrowIfNull(caminhoBackup);

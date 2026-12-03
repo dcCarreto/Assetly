@@ -121,7 +121,7 @@ internal sealed class PaginaMetas : IPagina
             return;
         }
 
-        _contexto.PlanejamentoFinanceiro().ExcluirMeta(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"Meta: {linha.Nome}", () => _contexto.PlanejamentoFinanceiro().ExcluirMeta(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

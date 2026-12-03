@@ -83,6 +83,7 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
         public List<Saude> Convenios { get; } = [];
         public List<GastoSaude> GastosSaude { get; } = [];
         public List<Veiculo> Veiculos { get; } = [];
+        public List<VinculoFipe> Fipe { get; } = [];
         public List<Abastecimento> Abastecimentos { get; } = [];
         public List<Imovel> Imoveis { get; } = [];
         public List<Despesa> Despesas { get; } = [];
@@ -140,6 +141,9 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
             new GastoSaudeId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoGastoSaude>(e, "tipo"), S(e, "descricao"),
             ExigirValor(D(e, "data"), "data"), Exigir(M(e, "valor"), "valor"), S(e, "prestador"), S(e, "documentoPrestador"),
             D(e, "reembolsoPedidoEm"), Dec(e, "valorReembolsado"))));
+        Cada(conteudo, "fipe", e => lote.Fipe.Add(new VinculoFipe(new BemId(G(e, "bemId")), E<Servico.TipoVeiculoFipe>(e, "tipo"),
+            S(e, "codigo") ?? string.Empty, S(e, "ano") ?? string.Empty, S(e, "descricao") ?? string.Empty, Dec(e, "valor"),
+            S(e, "mesReferencia") ?? string.Empty, D(e, "consultadoEm"))));
         Cada(conteudo, "veiculos", e => lote.Veiculos.Add(Veiculo.Restaurar(new BemId(G(e, "bemId")),
             e.GetProperty("ficha").Deserialize<DadosVeiculo>(Opcoes) ?? throw new ArgumentException("ficha do veículo vazia"))));
         Cada(conteudo, "abastecimentos", e => lote.Abastecimentos.Add(Abastecimento.Restaurar(
@@ -208,6 +212,10 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
         }
 
         GravarLigados(lote.Veiculos, v => v.BemId, _dados.Veiculos.Salvar);
+        if (_dados.Fipe is { } repositorioFipe)
+        {
+            GravarLigados(lote.Fipe, f => f.Bem, repositorioFipe.Salvar);
+        }
         GravarLigados(lote.Imoveis, i => i.BemId, _dados.Imoveis.Salvar);
         GravarLigados(lote.Garantias, g => g.BemId, _dados.Garantias.Salvar);
         GravarLigados(lote.Manutencoes, m => m.BemId, _dados.Manutencoes.Salvar);

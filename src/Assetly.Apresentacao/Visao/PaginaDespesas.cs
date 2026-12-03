@@ -272,12 +272,12 @@ internal sealed class PaginaDespesas : IPagina
 
     private void Excluir(DespesaLinha linha)
     {
-        if (!MostrarConfirmacao($"Excluir {_termo}", $"A {_termo} \"{linha.Descricao}\" ({linha.Valor}, vencimento {linha.Vencimento}) será excluída permanentemente. Deseja continuar?", "Excluir"))
+        if (!MostrarConfirmacao($"Excluir {_termo}", $"A {_termo} \"{linha.Descricao}\" ({linha.Valor}, vencimento {linha.Vencimento}) será excluída. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirDespesa().Executar(linha.Id);
+        ExclusaoApoio.Excluir(_contexto, $"{_termo}: {linha.Descricao} ({linha.Vencimento})", () => _contexto.ExcluirDespesa().Executar(linha.Id));
         _contexto.NotificarAlteracao();
     }
 }

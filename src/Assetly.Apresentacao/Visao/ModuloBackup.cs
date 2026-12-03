@@ -391,12 +391,15 @@ internal sealed class ModuloBackup : IModulo
     {
         var escolha = MostrarEscolha("Sincronização — os dois lados mudaram",
             $"Os dados mudaram neste computador e também em \"{remoto.Dispositivo}\" (enviado em {Formatador.DataHora(remoto.GravadoEm.LocalDateTime)}) desde a última sincronização.\n\n" +
-            "Escolha qual versão manter. A outra não é perdida: \"Manter deste computador\" substitui a cópia da pasta; \"Usar a da pasta\" guarda o estado atual na pasta de segurança antes de substituir.",
-            "Manter deste computador", "Usar a da pasta", "Decidir depois");
+            "\"Juntar os dois\" traz para cá o que só existe na pasta e envia o resultado: nada é apagado, e um registro alterado nos dois lados fica " +
+            "com a versão da pasta (uma exclusão feita só no outro computador volta). \"Manter deste computador\" substitui a cópia da pasta; " +
+            "\"Usar a da pasta\" substitui os dados daqui. Antes de mudar os dados daqui, o estado atual vai para a pasta de segurança.",
+            "Juntar os dois", "Manter deste computador", "Usar a da pasta", "Decidir depois");
         return escolha switch
         {
-            0 => EscolhaConflito.ManterDesteComputador,
-            1 => EscolhaConflito.UsarDaPasta,
+            0 => EscolhaConflito.Juntar,
+            1 => EscolhaConflito.ManterDesteComputador,
+            2 => EscolhaConflito.UsarDaPasta,
             _ => EscolhaConflito.Cancelar
         };
     }

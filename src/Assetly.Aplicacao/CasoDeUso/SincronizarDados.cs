@@ -12,6 +12,10 @@ public enum EscolhaConflito
 {
     ManterDesteComputador,
     UsarDaPasta,
+
+    /// <summary>Traz para cá o que a pasta tem (novos são criados; os existentes nos dois lados ficam com a versão da pasta;
+    /// nada é apagado) e envia o resultado.</summary>
+    Juntar,
     Cancelar
 }
 
@@ -29,8 +33,14 @@ public sealed class SincronizarDados(
     IProtecaoSenha? protecaoSenha,
     string arquivoBanco,
     string diretorioDocumentos,
-    string nomeDispositivo)
+    string nomeDispositivo,
+    ImportarDados? importarDados = null,
+    Func<string, string?, string>? exportarCopia = null,
+    Func<string>? criarCopiaSeguranca = null)
 {
+    /// <summary>Juntar exige ler a cópia da pasta como exportação e importá-la aqui.</summary>
+    public bool PodeJuntar => importarDados is not null && exportarCopia is not null;
+
     private readonly IRepositorioConfiguracaoSincronizacao _repositorioSincronizacao = repositorioSincronizacao ?? throw new ArgumentNullException(nameof(repositorioSincronizacao));
     private readonly IRepositorioConfiguracaoBackup _repositorioBackup = repositorioBackup ?? throw new ArgumentNullException(nameof(repositorioBackup));
     private readonly ExportarDados _exportarDados = exportarDados ?? throw new ArgumentNullException(nameof(exportarDados));
@@ -73,7 +83,14 @@ public sealed class SincronizarDados(
 
         if (acao == AcaoSincronizacao.Conflito)
         {
-            acao = resolverConflito(remoto!) switch
+            var escolha = resolverConflito(remoto!);
+            if (escolha == EscolhaConflito.Juntar)
+            {
+                Juntar(configuracao, remoto!, senha);
+                return new ResultadoSincronizacao(AcaoSincronizacao.Enviar, true, remoto);
+            }
+
+            acao = escolha switch
             {
                 EscolhaConflito.ManterDesteComputador => AcaoSincronizacao.Enviar,
                 EscolhaConflito.UsarDaPasta => AcaoSincronizacao.Receber,
@@ -112,5 +129,28 @@ public sealed class SincronizarDados(
 
         _repositorioSincronizacao.Salvar(configuracao);
         return new ResultadoSincronizacao(acao, acao != AcaoSincronizacao.NadaAFazer, remoto);
+    }
+
+    private void Juntar(ConfiguracaoSincronizacao configuracao, MetadadosSincronizacao remoto, string? senha)
+    {
+        if (!PodeJuntar)
+        {
+            throw new InvalidOperationException("juntar não está disponível aqui.");
+        }
+
+        if (remoto.Criptografado && senha is null)
+        {
+            throw new InvalidOperationException(
+                "a cópia na pasta sincronizada é protegida por senha. Ative a proteção por senha dos backups (módulo Backup) com a mesma senha usada no outro computador.");
+        }
+
+        criarCopiaSeguranca?.Invoke();
+        var json = exportarCopia!(_pasta.CaminhoCopia(configuracao.Pasta!), remoto.Criptografado ? senha : null);
+        importarDados!.Executar(json);
+        var impressao = _exportarDados.ImpressaoDigital();
+        _pasta.Enviar(configuracao.Pasta!, arquivoBanco, diretorioDocumentos, senha,
+            new MetadadosSincronizacao(impressao, nomeDispositivo, DateTimeOffset.Now, senha is not null));
+        configuracao.RegistrarSincronizacao(impressao, DateTimeOffset.Now);
+        _repositorioSincronizacao.Salvar(configuracao);
     }
 }
