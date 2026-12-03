@@ -197,6 +197,13 @@
     <Color x:Key="StatusNeutroRowTintColor">#0E1A23</Color>
     <SolidColorBrush x:Key="StatusNeutroRowTint" Color="{StaticResource StatusNeutroRowTintColor}"/>
 
+    <!-- ================= Séries de gráfico (composição do patrimônio) ================= -->
+    <!-- Família da logo, separadas pela luminosidade: teal claro, teal profundo e ardósia. -->
+    <SolidColorBrush x:Key="Serie1" Color="#5CE0C6"/>
+    <SolidColorBrush x:Key="Serie2" Color="#1E9C8C"/>
+    <SolidColorBrush x:Key="Serie3" Color="#8EA4B0"/>
+    <SolidColorBrush x:Key="TrilhoBarra" Color="#152836"/>
+
     <!-- ================= Menu lateral ================= -->
     <Color x:Key="SidebarIconNormalColor">#6F8794</Color>
     <SolidColorBrush x:Key="SidebarIconNormal" Color="{StaticResource SidebarIconNormalColor}"/>

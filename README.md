@@ -67,7 +67,7 @@ O foco do projeto é simples:
 - **Empréstimos e financiamentos** (Price ou SAC) com as parcelas a pagar, saldo devedor e juros.
 - **Importação de extratos** OFX e CSV do banco ou do cartão, com prévia, sem duplicar e com categorias sugeridas pelas suas regras ou pelo histórico.
 - Alertas automáticos que **se resolvem sozinhos** quando a pendência é corrigida (garantia renovada, manutenção concluída, nota fiscal anexada...).
-- Painel com indicadores, alertas pendentes, prioridades clicáveis e **lembrete de backup** (nunca feito, antigo ou falhando).
+- Painel com patrimônio líquido, resultado do mês, composição do patrimônio (endividamento e liquidez), situação de cada área cadastrada, prioridades clicáveis e **lembrete de backup** (nunca feito, antigo ou falhando).
 - **Notificações do Windows** com o Assetly na bandeja, aberto junto com o Windows (opcional).
 - **PIN de abertura** opcional, com **Windows Hello** (rosto, digital ou PIN do Windows) se quiser.
 - **Agenda**: todos os vencimentos e compromissos por data (garantias, documentos, manutenções, contas, faturas, licenciamento, seguros, DARF...), com **exportação para o calendário** do celular (.ics, lembrete na véspera).
@@ -263,9 +263,10 @@ Ao abrir o aplicativo, a primeira tela é o painel. Ele mostra:
 
 - uma faixa de aviso quando não há backup recente (ou o automático está falhando);
 - na primeira vez, os **Primeiros passos** (pasta de backup, pessoas da família e primeiro bem), que somem depois do primeiro bem;
-- quantos itens pedem ação, quantos já venceram e quantos bens estão em uso (sem contar as pessoas da família);
-- garantias vencidas e a vencer, manutenções atrasadas, convênios a vencer, contas vencidas e bens sem nota fiscal;
-- a lista **O que fazer agora**, com tudo o que pede ação agrupado por prazo: vencido, próximos 7 dias, próximos 30 dias, mais adiante e sem prazo.
+- quatro indicadores: **patrimônio líquido** (ativos e dívidas), **resultado do mês** (o que entrou e saiu), **o que fazer agora** (vencidos e próximos 7 dias) e **bens em uso** (quanto valem hoje em relação ao que custaram); clique em um deles para abrir o módulo;
+- a lista **O que fazer agora**, com tudo o que pede ação agrupado por prazo: vencido, próximos 7 dias, próximos 30 dias, mais adiante e sem prazo;
+- a **composição do patrimônio** (bens, investimentos e contas), com o **endividamento** (dívidas ÷ ativos) e a **liquidez** (quanto está em contas e aplicações);
+- a **situação dos cadastros**: quanto de cada área está em dia — bens com nota fiscal, garantias em vigor, manutenções no prazo, convênios vigentes e contas dos bens pagas em dia.
 
 Os números consideram apenas bens em uso (ativos ou em manutenção): uma garantia vencida de um item descartado não é pendência. Na barra lateral, o número ao lado de cada módulo é o que pede ação nele (vermelho se algo é crítico); o total de registros aparece ao passar o mouse.
 

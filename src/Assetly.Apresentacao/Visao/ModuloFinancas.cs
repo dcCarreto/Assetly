@@ -79,7 +79,7 @@ internal sealed class PaginaVisaoFinanceira : IPagina
         var livro = _contexto.LivroCaixa();
         var movimentos = livro.Movimentos();
         var saldos = livro.Saldos(hoje).Where(s => !s.Conta.Arquivada).ToList();
-        var doMes = movimentos.Where(m => m.Data >= InicioMes(hoje) && m.Data <= FimMes(hoje) && m.Moeda == ApoioFichas.MoedaPadrao).ToList();
+        var doMes = MovimentosDoMes(movimentos, hoje);
         var receitas = doMes.Where(m => m.Tipo == TipoLancamento.Receita).Sum(m => m.Valor);
         var despesas = doMes.Where(m => m.Tipo == TipoLancamento.Despesa).Sum(m => m.Valor);
         var contas = saldos.Where(s => !s.Conta.EhCartao).ToList();

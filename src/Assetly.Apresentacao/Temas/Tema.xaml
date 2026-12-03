@@ -383,13 +383,6 @@
         </Style.Triggers>
     </Style>
 
-    <!-- Célula da faixa de indicadores — borda esquerda separa as células (exceto a primeira, em código). -->
-    <Style x:Key="KpiStripCellStyle" TargetType="Border">
-        <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}"/>
-        <Setter Property="BorderThickness" Value="1,0,0,0"/>
-        <Setter Property="Padding" Value="18,0"/>
-    </Style>
-
     <!-- ============================================================
          Menu lateral
          ============================================================ -->

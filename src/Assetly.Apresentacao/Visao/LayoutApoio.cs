@@ -6,7 +6,7 @@ namespace Assetly.Apresentacao.Visao;
 
 /// <summary>Estrutura de tela compartilhada por todos os módulos: primeira linha (título + ação),
 /// contêiner de tabela, cards de configuração/resumo. Extraído da antiga TelaPrincipal.Abas.cs /
-/// TelaPrincipal.cs na modularização — inclui os dois construtores (ResumoOperacao, FaixaIndicadores)
+/// TelaPrincipal.cs na modularização — inclui o construtor ResumoOperacao
 /// também usados pela galeria do tema (GaleriaTema), por isso ficam aqui e não em um módulo.</summary>
 internal static class LayoutApoio
 {
@@ -245,61 +245,5 @@ internal static class LayoutApoio
         };
         var conteudo = UiApoio.Coluna(0, UiApoio.Linha(8, ponto, tituloLabel), valorLabel, detalheLabel);
         return new Border { Style = (Style)recursos["CardKpiStyle"], MinHeight = 100, Child = conteudo };
-    }
-
-    /// <summary>Faixa única com os 6 indicadores menores (§4.2): substitui a antiga fileira de 6 cards
-    /// separados. Também usado pela galeria do tema.</summary>
-    internal static FrameworkElement FaixaIndicadores(params (string Rotulo, int Valor, bool Critico, string? PrefixoStatus)[] itens)
-    {
-        var recursos = Application.Current.Resources;
-        var grade = new Grid();
-        foreach (var _ in itens)
-        {
-            grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        }
-
-        for (var i = 0; i < itens.Length; i++)
-        {
-            var (rotulo, valor, critico, prefixoStatus) = itens[i];
-            var tituloLabel = new TextBlock { Text = rotulo, Style = (Style)recursos["RotuloKpiStyle"] };
-            var valorLabel = new TextBlock
-            {
-                Text = valor.ToString(),
-                FontFamily = (FontFamily)recursos["FontDisplay"],
-                FontSize = 22,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)recursos[valor == 0 ? "TextMuted" : "TextTitle"],
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            UIElement linhaValor = valorLabel;
-            if (critico && prefixoStatus is not null)
-            {
-                var ponto = new Border
-                {
-                    Width = 6,
-                    Height = 6,
-                    CornerRadius = new CornerRadius(3),
-                    Background = (Brush)recursos[prefixoStatus + "Border"],
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(6, 0, 0, 0)
-                };
-                linhaValor = UiApoio.Linha(6, valorLabel, ponto);
-            }
-
-            tituloLabel.TextTrimming = TextTrimming.CharacterEllipsis;
-            var conteudo = UiApoio.Coluna(4, tituloLabel, linhaValor);
-            conteudo.VerticalAlignment = VerticalAlignment.Center;
-            var celula = new Border { Style = (Style)recursos["KpiStripCellStyle"], Child = conteudo };
-            if (i == 0)
-            {
-                celula.BorderThickness = new Thickness(0);
-            }
-
-            Grid.SetColumn(celula, i);
-            grade.Children.Add(celula);
-        }
-
-        return new Border { Style = (Style)recursos["CardPanelStyle"], Height = 80, Child = grade };
     }
 }

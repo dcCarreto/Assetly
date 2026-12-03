@@ -94,7 +94,7 @@ internal sealed class ModuloPatrimonio : IModulo
         // Consolidado: bens + contas + investimentos − financiamentos, empréstimos e cartões (ver Finanças).
         var consolidado = _contexto.PatrimonioConsolidado(Hoje());
         var liquido = ResumoOperacao("Patrimônio líquido", Dinheiro(consolidado.Liquido),
-            consolidado.TotalDividas == 0 ? "sem dívidas" : $"−{Compacto(consolidado.TotalDividas)} em dívidas",
+            consolidado.TotalDividas == 0 ? "sem dívidas" : $"−{Formatador.Compacto(consolidado.TotalDividas)} em dívidas",
             consolidado.Liquido < 0 ? "StatusPerigo" : "StatusOk");
         Posicionar(_kpis, perda, 0, 2, new Thickness(6, 0, 6, 0));
         Posicionar(_kpis, liquido, 0, 3, new Thickness(6, 0, 0, 0));
@@ -177,13 +177,6 @@ internal sealed class ModuloPatrimonio : IModulo
     }
 
     private static string Dinheiro(decimal valor) => valor.ToString("C0", Cultura);
-
-    private static string Compacto(decimal valor) => valor switch
-    {
-        >= 1_000_000 => (valor / 1_000_000m).ToString("0.#", Cultura) + " mi",
-        >= 1_000 => (valor / 1_000m).ToString("0.#", Cultura) + " mil",
-        _ => valor.ToString("0", Cultura)
-    };
 
     private static void Posicionar(Grid grade, UIElement elemento, int linha, int coluna, Thickness margem)
     {
@@ -301,7 +294,7 @@ internal sealed class ModuloPatrimonio : IModulo
             grade.Children.Add(coluna);
 
             {
-                var valor = UiApoio.Texto(Compacto(ponto.Valor), 11, FontWeights.SemiBold, (Brush)recursos["TextSecondary"]);
+                var valor = UiApoio.Texto(Formatador.Compacto(ponto.Valor), 11, FontWeights.SemiBold, (Brush)recursos["TextSecondary"]);
                 valor.HorizontalAlignment = HorizontalAlignment.Center;
                 valor.VerticalAlignment = VerticalAlignment.Bottom;
                 valor.Margin = new Thickness(0, 0, 0, altura + 4);

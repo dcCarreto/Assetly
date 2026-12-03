@@ -339,6 +339,14 @@ internal static partial class Formatador
 
     internal static string Inteiro(int? valor) => valor?.ToString(CulturaMonetaria) ?? ValorAusente;
 
+    /// <summary>Valor abreviado para leitura rápida em gráficos e resumos: "15,9 mil", "1,2 mi" (sem moeda).</summary>
+    internal static string Compacto(decimal valor) => Math.Abs(valor) switch
+    {
+        >= 1_000_000 => (valor / 1_000_000m).ToString("0.#", CulturaMonetaria) + " mi",
+        >= 1_000 => (valor / 1_000m).ToString("0.#", CulturaMonetaria) + " mil",
+        _ => valor.ToString("0", CulturaMonetaria)
+    };
+
     /// <summary>Valor com sinal (saldo negativo, saída de dinheiro): "-R$ 70,00" ou "USD -70,00".</summary>
     internal static string Valor(decimal valor, string moeda) =>
         moeda == "BRL" ? valor.ToString("C2", CulturaMonetaria) : $"{moeda} {valor.ToString("N2", CulturaMonetaria)}";

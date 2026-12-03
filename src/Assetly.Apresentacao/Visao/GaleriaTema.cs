@@ -10,7 +10,7 @@ namespace Assetly.Apresentacao.Visao;
 /// Janela de QA visual do tema — não faz parte do fluxo normal do app, só existe para
 /// conferir tokens, tipografia e componentes lado a lado. Aberta via "dotnet run -- --tema" (só em
 /// compilações Debug: fica fora do executável publicado).
-/// Reaproveita os mesmos construtores usados pela tela principal (ResumoOperacao, FaixaIndicadores)
+/// Reaproveita os mesmos construtores usados pela tela principal (ResumoOperacao)
 /// sempre que possível, para que a galeria reflita o componente real, não uma cópia divergente.
 /// </summary>
 internal static class GaleriaTema
@@ -21,7 +21,7 @@ internal static class GaleriaTema
 
         raiz.Children.Add(Secao("Selo de ambiente (barra de título)", FaixaSelos()));
         raiz.Children.Add(Secao("Menu lateral — bloco de marca + itens", MenuLateralDemo()));
-        raiz.Children.Add(Secao("Cards de resumo + faixa de indicadores", CardsEIndicadoresDemo()));
+        raiz.Children.Add(Secao("Cards de resumo", CardsEIndicadoresDemo()));
         raiz.Children.Add(Secao("Tabela — tingimento por status (OK sem tingimento)", TabelaDemo()));
         raiz.Children.Add(Secao("Barra contextual de ações (destrutiva à direita)", BarraContextualDemo()));
         raiz.Children.Add(Secao("Inputs, botões e chips de filtro", FaixaControlesDemo()));
@@ -161,16 +161,7 @@ internal static class GaleriaTema
         grade.Children.Add(LayoutApoio.ResumoOperacao("Alertas críticos", "0", "sem pendências críticas", "StatusOk"));
         grade.Children.Add(LayoutApoio.ResumoOperacao("Base local", "42", "registros sob controle", "StatusInfo"));
 
-        var faixa = LayoutApoio.FaixaIndicadores(
-            ("Bens monitorados", 42, false, null),
-            ("Garantias vencidas", 1, true, "StatusPerigo"),
-            ("Garantias próximas", 2, true, "StatusAviso"),
-            ("Manutenções atrasadas", 0, false, "StatusPerigo"),
-            ("Documentos ausentes", 0, false, null),
-            ("Alertas abertos", 8, true, "StatusInfo"));
-        faixa.Margin = new Thickness(0, 12, 0, 0);
-
-        return UiApoio.Coluna(0, grade, faixa);
+        return grade;
     }
 
     private sealed record LinhaGaleria(string Nome, string Status, string StatusClasse, string LinhaClasse);

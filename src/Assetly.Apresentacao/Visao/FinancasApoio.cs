@@ -138,5 +138,9 @@ internal static class FinancasApoio
 
     internal static DateOnly InicioMes(DateOnly dia) => new(dia.Year, dia.Month, 1);
 
+    /// <summary>Lançamentos do mês na moeda padrão — base da Visão geral de Finanças e do resultado do mês no Painel.</summary>
+    internal static List<MovimentoFinanceiro> MovimentosDoMes(IEnumerable<MovimentoFinanceiro> movimentos, DateOnly hoje) =>
+        movimentos.Where(m => m.Data >= InicioMes(hoje) && m.Data <= FimMes(hoje) && m.Moeda == ApoioFichas.MoedaPadrao).ToList();
+
     internal static DateOnly FimMes(DateOnly dia) => InicioMes(dia).AddMonths(1).AddDays(-1);
 }
