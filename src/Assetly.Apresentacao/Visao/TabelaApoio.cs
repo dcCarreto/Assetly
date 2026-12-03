@@ -435,6 +435,8 @@ internal static class TabelaApoio
 
         if (menuContexto is not null)
         {
+            // Com ContextMenu nulo, o menu atribuído no ContextMenuOpening não aparecia no primeiro clique direito.
+            grade.ContextMenu = new ContextMenu();
             grade.ContextMenuOpening += (_, e) =>
             {
                 if (EncontrarAncestral<DataGridRow>(e.OriginalSource as DependencyObject) is { Item: T item } linha)

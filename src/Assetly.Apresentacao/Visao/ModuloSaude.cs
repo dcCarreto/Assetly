@@ -98,7 +98,8 @@ internal sealed class ModuloSaude : IModulo
             new Indicador("Vigentes", vigentes.ToString(), $"de {registros.Count} cadastrado(s)"),
             new Indicador("Vencem em 30 dias", proximos.ToString(), proximos == 0 ? "nenhum" : "renove para não ficar sem cobertura", proximos > 0 ? "StatusAviso" : null),
             new Indicador("Vencidos", vencidos.ToString(), vencidos == 0 ? "nenhum" : "sem cobertura", vencidos > 0 ? "StatusPerigo" : null),
-            new Indicador("Mensalidades", Formatador.Total(mensalidades), "por mês, dos vigentes", Dica: "Mensalidade de plano de saúde é dedutível no IRPF (declaração completa)."));
+            new Indicador("Mensalidades", mensalidades.Any(m => m is not null) ? Formatador.Total(mensalidades) : "—",
+                mensalidades.Any(m => m is not null) ? "por mês, dos vigentes" : "nenhuma cadastrada nos planos", Dica: "Mensalidade de plano de saúde é dedutível no IRPF (declaração completa)."));
 
         return registros.Select(s =>
         {

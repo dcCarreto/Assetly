@@ -29,6 +29,7 @@ internal sealed class TelaPrincipal
     private readonly Dictionary<string, ToggleButton> _botoesPorTitulo = [];
     private readonly Dictionary<string, TextBlock> _contadoresNavegacao = [];
     private readonly TextBlock _rodapeBackup = new();
+    private readonly Border _pontoBackup = new() { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _painelEspera = new();
     private readonly TextBlock _textoEspera = new();
     private readonly DockPanel _estrutura = new();
@@ -484,18 +485,18 @@ internal sealed class TelaPrincipal
         _botoesPorTitulo[moduloSelecionado.Titulo].IsChecked = true;
         SelecionarConteudo(moduloSelecionado.Conteudo);
 
-        var estadoDados = UiApoio.LinhaComCrescimento(8,
-            new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = (Brush)recursos["StatusOkBorder"], VerticalAlignment = VerticalAlignment.Center },
-            UiApoio.Coluna(1,
-                UiApoio.Texto("Dados neste computador", 11.5, FontWeights.Normal, (Brush)recursos["TextSecondary"]),
-                _rodapeBackup));
+        // Uma linha só (ponto na cor da situação + texto): a lateral precisa caber inteira numa tela de ~770 px.
+        _rodapeBackup.VerticalAlignment = VerticalAlignment.Center;
+        var estadoDados = UiApoio.LinhaComCrescimento(8, _pontoBackup, _rodapeBackup);
+        estadoDados.ToolTip = "Seus dados ficam só neste computador; o backup é a cópia de segurança.";
+        estadoDados.Background = Brushes.Transparent;
         var conteudoRodape = UiApoio.Coluna(0, sistema, estadoDados);
-        estadoDados.Margin = new Thickness(18, 10, 8, 2); // depois de Coluna, que zera a margem dos filhos
+        estadoDados.Margin = new Thickness(16, 8, 8, 0); // depois de Coluna, que zera a margem dos filhos
         var rodape = new Border
         {
             BorderBrush = (Brush)recursos["CardBorder"],
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(0, 8, 0, 12),
+            Padding = new Thickness(0, 6, 0, 10),
             Child = conteudoRodape
         };
         DockPanel.SetDock(rodape, Dock.Bottom);
@@ -744,8 +745,10 @@ internal sealed class TelaPrincipal
         var ultimo = _contexto.ObterConfiguracaoBackup().Executar().UltimoBackupEm;
         var dias = ultimo is null ? -1 : (int)(DateTimeOffset.Now - ultimo.Value).TotalDays;
         _rodapeBackup.Text = ultimo is null ? "nenhum backup ainda" : dias == 0 ? "último backup hoje" : dias == 1 ? "último backup ontem" : $"último backup há {dias} dias";
-        _rodapeBackup.FontSize = 11;
-        _rodapeBackup.Foreground = (Brush)recursos[ultimo is null || dias > Aplicacao.CasoDeUso.LembreteBackup.DiasSemBackup ? "StatusAvisoText" : "TextMuted"];
+        _rodapeBackup.FontSize = 11.5;
+        var atrasado = ultimo is null || dias > Aplicacao.CasoDeUso.LembreteBackup.DiasSemBackup;
+        _rodapeBackup.Foreground = (Brush)recursos[atrasado ? "StatusAvisoText" : "TextMuted"];
+        _pontoBackup.Background = (Brush)recursos[atrasado ? "StatusAvisoBorder" : "StatusOkBorder"];
     }
 
     /// <summary>Troca o conteúdo e leva o foco do teclado para ele — sem isso o foco ficava no botão

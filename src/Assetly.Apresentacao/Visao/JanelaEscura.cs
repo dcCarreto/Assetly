@@ -162,7 +162,9 @@ internal static class JanelaEscura
 
         dialogo.PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape)
+            // Com um calendário ou lista suspensa aberta, o Esc é dela (o foco está no popup, fora da janela):
+            // antes fechava o diálogo inteiro e perdia o que já tinha sido digitado.
+            if (e.Key == Key.Escape && (e.OriginalSource as DependencyObject is not { } origem || PresentationSource.FromDependencyObject(origem)?.RootVisual is Window))
             {
                 dialogo.Close();
                 e.Handled = true;

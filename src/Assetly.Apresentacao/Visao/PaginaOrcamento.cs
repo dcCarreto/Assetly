@@ -85,12 +85,13 @@ internal sealed class PaginaOrcamento : IPagina
         var usado = limite > 0 ? gasto / limite : 0;
         _indicadores.Mostrar(
             new Indicador("Orçado (família)", Formatador.Valor(limite, moeda), "limite somado das categorias"),
-            new Indicador("Gasto", Formatador.Valor(gasto, moeda), limite > 0 ? $"{usado:P0} do orçado" : "sem orçamento", usado > 1 ? "StatusPerigo" : usado > 0.9m ? "StatusAviso" : null),
-            new Indicador(mesAtual ? "No ritmo atual" : "Saldo do orçamento", mesAtual ? Formatador.Valor(projecao, moeda) : Formatador.Valor(limite - gasto, moeda),
+            new Indicador("Gasto (família)", Formatador.Valor(gasto, moeda), limite > 0 ? $"{usado:P0} do orçado" : "sem orçamento", usado > 1 ? "StatusPerigo" : usado > 0.9m ? "StatusAviso" : null),
+            new Indicador(mesAtual ? "Ritmo (família)" : "Saldo (família)", mesAtual ? Formatador.Valor(projecao, moeda) : Formatador.Valor(limite - gasto, moeda),
                 mesAtual ? (projecao > limite && limite > 0 ? "fecha o mês acima do orçado" : "fecha o mês dentro do orçado") : (limite - gasto < 0 ? "acima do orçado" : "sobrou"),
                 mesAtual && projecao > limite && limite > 0 ? "StatusAviso" : null,
                 Dica: "Projeção: o gasto até hoje dividido pelos dias corridos, vezes os dias do mês."),
-            new Indicador("Estourados", estourados.ToString(), estourados == 0 ? "nenhuma categoria" : "categorias acima do limite", estourados > 0 ? "StatusPerigo" : null));
+            new Indicador("Estourados", estourados.ToString(), estourados == 0 ? "nenhuma categoria" : "da família ou por pessoa", estourados > 0 ? "StatusPerigo" : null,
+                "Conta os orçamentos da família e os de cada pessoa. Os três primeiros números são só os da família, como no rodapé."));
 
         _filtro.AtualizarDados(acompanhamento.Select(a =>
         {

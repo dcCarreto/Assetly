@@ -112,6 +112,21 @@
         <Setter Property="TextTrimming" Value="None"/>
     </Style>
 
+    <!-- Anel de foco: o WPF só mostra o FocusVisualStyle quando o foco chega pelo teclado (Tab, setas), nunca após um clique. -->
+    <Style x:Key="FocoTecladoStyle">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Margin="-3" CornerRadius="10" BorderThickness="2" BorderBrush="{DynamicResource AccentPrimary}" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- O anel padrão do Windows é pontilhado preto (invisível no fundo escuro): filtros, tabelas e demais controles
+         sem estilo próprio passam a usar o mesmo anel teal. -->
+    <Style x:Key="{x:Static SystemParameters.FocusVisualStyleKey}" BasedOn="{StaticResource FocoTecladoStyle}"/>
+
     <!-- ============================================================
          Barra de título (janela e diálogos)
          ============================================================ -->
@@ -169,7 +184,7 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Height" Value="32"/>
         <Setter Property="Padding" Value="14,0"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -180,10 +195,6 @@
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="fundo" Property="BorderBrush" Value="{DynamicResource InputFocusBorder}"/>
-                            <Setter TargetName="fundo" Property="Effect" Value="{DynamicResource FocusHalo}"/>
-                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.55"/>
                         </Trigger>
@@ -250,7 +261,7 @@
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Padding" Value="2,9"/>
         <Setter Property="Margin" Value="0,0,24,0"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
@@ -261,9 +272,6 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource TextTitle}"/>
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="sublinhado" Property="Background" Value="{DynamicResource StatusNeutroBorder}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource TextTitle}"/>
@@ -287,6 +295,7 @@
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
@@ -320,6 +329,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource InputBorder}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         <Setter Property="ToolTip" Value="Limpar seleção (Esc)"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
@@ -400,10 +410,10 @@
     <Style x:Key="SidebarItemStyle" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Padding" Value="12,0,10,0"/>
-        <Setter Property="Height" Value="34"/>
+        <Setter Property="Height" Value="30"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
@@ -417,9 +427,6 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="fundo" Property="Background" Value="{DynamicResource BgSurface1}"/>
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="fundo" Property="Background" Value="{DynamicResource BgSurface2}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="fundo" Property="Background" Value="{DynamicResource AccentSoft}"/>
@@ -444,7 +451,7 @@
         <Setter Property="FontSize" Value="11.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-        <Setter Property="Margin" Value="12,14,0,6"/>
+        <Setter Property="Margin" Value="12,10,0,3"/>
     </Style>
 
     <!-- ============================================================
@@ -548,7 +555,7 @@
         <Setter Property="FontSize" Value="12.5"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
@@ -568,10 +575,6 @@
                             <Setter TargetName="marca" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="caixa" Property="BorderBrush" Value="{DynamicResource InputFocusBorder}"/>
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="caixa" Property="Effect" Value="{DynamicResource FocusHalo}"/>
                             <Setter TargetName="caixa" Property="BorderBrush" Value="{DynamicResource InputFocusBorder}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -620,7 +623,7 @@
         <Setter Property="Padding" Value="10,6"/>
         <Setter Property="MinHeight" Value="32"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
@@ -676,9 +679,6 @@
                         </Popup>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="ToggleButton" Property="Effect" Value="{DynamicResource FocusHalo}"/>
-                        </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.55"/>
                         </Trigger>
@@ -1089,7 +1089,7 @@
         <Setter Property="FontFamily" Value="{DynamicResource FontUi}"/>
         <Setter Property="FontSize" Value="12.5"/>
         <Setter Property="Padding" Value="12,9"/>
-        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
