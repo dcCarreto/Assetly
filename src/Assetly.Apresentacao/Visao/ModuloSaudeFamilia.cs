@@ -15,11 +15,11 @@ internal sealed record CompromissoLinha(Guid Id, string Pessoa, string Tipo, str
     public DateOnly DataOrdenacao => Origem.Data;
 }
 
-/// <summary>Consultas e exames marcados, vacinas e receitas com validade de cada pessoa da famÃ­lia â€” tudo aparece na Agenda e no
-/// calendÃ¡rio exportado.</summary>
+/// <summary>Consultas e exames marcados, vacinas e receitas com validade de cada pessoa da família — tudo aparece na Agenda e no
+/// calendário exportado.</summary>
 internal sealed class ModuloSaudeFamilia : IModulo
 {
-    internal const string TituloModulo = "SaÃºde da famÃ­lia";
+    internal const string TituloModulo = "Saúde da família";
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<CompromissoLinha> _filtro;
@@ -38,23 +38,23 @@ internal sealed class ModuloSaudeFamilia : IModulo
         _contexto = contexto;
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Pessoa", nameof(CompromissoLinha.Pessoa), Estrela(1.1), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("SituaÃ§Ã£o", nameof(CompromissoLinha.Situacao), nameof(CompromissoLinha.SituacaoClasse), new DataGridLength(120)));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(CompromissoLinha.Situacao), nameof(CompromissoLinha.SituacaoClasse), new DataGridLength(120)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(CompromissoLinha.Tipo), new DataGridLength(100)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("DescriÃ§Ã£o", nameof(CompromissoLinha.Descricao), Estrela(2)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(CompromissoLinha.Descricao), Estrela(2)));
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(CompromissoLinha.Data), new DataGridLength(104), nameof(CompromissoLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("VÃ¡lido atÃ©", nameof(CompromissoLinha.Validade), new DataGridLength(104)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Válido até", nameof(CompromissoLinha.Validade), new DataGridLength(104)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Local ou profissional", nameof(CompromissoLinha.Local), Estrela(1.2), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<CompromissoLinha>(_tabela, l => l.LinhaClasse, l => Menu(l.Origem), l => AbrirFormulario(l.Origem));
 
-        var (direita, busca) = CabecalhoBuscaCriacao("Buscar por pessoa, descriÃ§Ã£o ou local", "Novo compromisso", () => AbrirFormulario(null));
+        var (direita, busca) = CabecalhoBuscaCriacao("Buscar por pessoa, descrição ou local", "Novo compromisso", () => AbrirFormulario(null));
         _filtro = new FiltroTabela<CompromissoLinha>(_tabela, l => l.Id, l => $"{l.Pessoa} {l.Tipo} {l.Descricao} {l.Local}",
         [
-            new("PrÃ³ximos", l => !l.Origem.Concluido),
+            new("Próximos", l => !l.Origem.Concluido),
             new("Vacinas", l => l.Origem.Tipo == TipoCompromissoSaude.Vacina),
             new("Receitas", l => l.Origem.Tipo == TipoCompromissoSaude.Receita),
             new("Feitos", l => l.Origem.Concluido),
             new("Todos", _ => true)
-        ]) { TextoSemRegistros = "Nada marcado. Registre consultas e exames marcados, vacinas (com a data do reforÃ§o) e receitas com validade â€” tudo entra na Agenda." };
+        ]) { TextoSemRegistros = "Nada marcado. Registre consultas e exames marcados, vacinas (com a data do reforço) e receitas com validade — tudo entra na Agenda." };
         _filtro.ConectarBusca(busca);
         var contextual = BarraContextual(_tabela,
         [
@@ -64,7 +64,7 @@ internal sealed class ModuloSaudeFamilia : IModulo
         [
             ("Excluir", () => Excluir(Selecionado().Origem))
         ]);
-        Conteudo = TelaComTabela(TituloModulo, "Consultas, exames, vacinas e receitas da famÃ­lia.", direita, _filtro.Barra, _tabela, contextual,
+        Conteudo = TelaComTabela(TituloModulo, "Consultas, exames, vacinas e receitas da família.", direita, _filtro.Barra, _tabela, contextual,
             BarraResumoTabela(_resumoEsquerda, _resumoDireita));
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionado().Origem), () => Excluir(Selecionado().Origem));
     }
@@ -78,7 +78,7 @@ internal sealed class ModuloSaudeFamilia : IModulo
         var compromissos = _contexto.Familia().Compromissos();
         var pendentes = compromissos.Where(c => !c.Concluido).ToList();
         _contador = pendentes.Count(c => c.Data <= hoje.AddDays(7));
-        _resumoEsquerda.Text = $"{pendentes.Count} pendente(s) Â· {_contador} nos prÃ³ximos 7 dias ou atrasado(s)";
+        _resumoEsquerda.Text = $"{pendentes.Count} pendente(s) · {_contador} nos próximos 7 dias ou atrasado(s)";
         _resumoDireita.Text = $"{compromissos.Count} no total";
         _filtro.AtualizarDados(compromissos.OrderBy(c => c.Data).Select(c =>
         {
@@ -110,7 +110,7 @@ internal sealed class ModuloSaudeFamilia : IModulo
         menu.Items.Add(ItemMenu("Editar", () => AbrirFormulario(c)));
         menu.Items.Add(ItemMenu("Marcar como feito", () => MarcarFeito(c), !c.Concluido));
         menu.Items.Add(new Separator());
-        menu.Items.Add(ItemMenu("Excluirâ€¦", () => Excluir(c)));
+        menu.Items.Add(ItemMenu("Excluir…", () => Excluir(c)));
         return menu;
     }
 
@@ -127,25 +127,25 @@ internal sealed class ModuloSaudeFamilia : IModulo
             .Select(b => new ItemValor<BemId>(b.Id, b.Nome.Valor)).ToList();
         if (pessoas.Count == 0)
         {
-            throw new InvalidOperationException("cadastre as pessoas da famÃ­lia primeiro (Bens â€º Novo bem, tipo Pessoa).");
+            throw new InvalidOperationException("cadastre as pessoas da família primeiro (Bens › Novo bem, tipo Pessoa).");
         }
 
         var pessoa = ApoioFichas.ComboItens(pessoas, id => atual is not null && id == atual.Pessoa);
         var tipo = ApoioFichas.ComboItens(Enum.GetValues<TipoCompromissoSaude>().Select(t => new ItemValor<TipoCompromissoSaude>(t, Rotulo(t))).ToList(),
             t => t == (atual?.Tipo ?? TipoCompromissoSaude.Consulta));
-        var descricao = CampoTexto("Ex.: dermatologista; reforÃ§o da antitetÃ¢nica; receita do remÃ©dio X", atual?.Descricao);
+        var descricao = CampoTexto("Ex.: dermatologista; reforço da antitetânica; receita do remédio X", atual?.Descricao);
         var data = DataPicker(atual?.Data ?? Hoje());
         var validade = DataPicker(atual?.ValidoAte);
-        validade.ToolTip = "Receitas: a de remÃ©dio controlado vale 30 dias; a comum, em geral, 6 meses. Vacinas: a data do prÃ³ximo reforÃ§o.";
-        var local = CampoTexto("ClÃ­nica, mÃ©dico, posto de saÃºde", atual?.Local);
+        validade.ToolTip = "Receitas: a de remédio controlado vale 30 dias; a comum, em geral, 6 meses. Vacinas: a data do próximo reforço.";
+        var local = CampoTexto("Clínica, médico, posto de saúde", atual?.Local);
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Pessoa *", pessoa);
         AdicionarCampo(grade, 0, 1, "Tipo *", tipo);
-        AdicionarCampo(grade, 1, 0, "DescriÃ§Ã£o *", descricao, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 1, 0, "Descrição *", descricao, ocupaLinhaToda: true);
         AdicionarCampo(grade, 2, 0, "Data *", data);
-        AdicionarCampo(grade, 2, 1, "VÃ¡lido atÃ© / prÃ³ximo reforÃ§o", validade);
+        AdicionarCampo(grade, 2, 1, "Válido até / próximo reforço", validade);
         AdicionarCampo(grade, 3, 0, "Local ou profissional", local, ocupaLinhaToda: true);
-        if (MostrarFormulario(atual is null ? "Novo compromisso de saÃºde" : "Editar compromisso", grade, () =>
+        if (MostrarFormulario(atual is null ? "Novo compromisso de saúde" : "Editar compromisso", grade, () =>
                 _contexto.Familia().SalvarCompromisso(new CompromissoSaude(atual?.Id ?? Guid.Empty, ApoioFichas.ValorItem<BemId>(pessoa, "escolha a pessoa"),
                     ApoioFichas.ValorItem<TipoCompromissoSaude>(tipo, "escolha o tipo"), descricao.Text, DataObrigatoria(data, "data"), ValorData(validade), local.Text,
                     atual?.Concluido ?? false)), 600))
@@ -162,9 +162,9 @@ internal sealed class ModuloSaudeFamilia : IModulo
 
     private void Excluir(CompromissoSaude c)
     {
-        if (MostrarConfirmacao("Excluir compromisso", $"\"{c.Descricao}\" serÃ¡ excluÃ­do. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
+        if (MostrarConfirmacao("Excluir compromisso", $"\"{c.Descricao}\" será excluído. {ExclusaoApoio.Aviso} Deseja continuar?", "Excluir"))
         {
-            ExclusaoApoio.Excluir(_contexto, $"SaÃºde: {c.Descricao}", () => _contexto.Familia().ExcluirCompromisso(c.Id));
+            ExclusaoApoio.Excluir(_contexto, $"Saúde: {c.Descricao}", () => _contexto.Familia().ExcluirCompromisso(c.Id));
             _contexto.NotificarAlteracao();
         }
     }

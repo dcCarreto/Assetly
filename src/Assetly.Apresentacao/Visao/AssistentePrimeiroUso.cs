@@ -27,7 +27,7 @@ internal static class AssistentePrimeiroUso
         File.WriteAllText(Marcador(contexto), DateTimeOffset.Now.ToString("O"));
         if (!MostrarConfirmacao("Bem-vindo ao Assetly",
                 "Em quatro passos rápidos (cada um pode ser pulado):\n\n1. quem mora com você;\n2. a conta principal;\n3. os bens mais importantes;\n4. o backup automático.\n\n" +
-                "Dá para refazer depois em Configurações › Dados locais.", "Começar"))
+                "Dá para refazer depois em Configurações › Dados locais.", "Começar", destrutiva: false))
         {
             return;
         }
@@ -97,7 +97,7 @@ internal static class AssistentePrimeiroUso
     {
         if (!MostrarConfirmacao("Passo 4 de 4 — backup automático",
                 "Escolha uma pasta fora deste disco (pendrive, HD externo ou pasta do OneDrive/Google Drive): o Assetly copia tudo para lá toda semana. " +
-                "Sem backup, um disco com defeito leva os seus cadastros e documentos.", "Escolher a pasta"))
+                "Sem backup, um disco com defeito leva os seus cadastros e documentos.", "Escolher a pasta", destrutiva: false))
         {
             return;
         }

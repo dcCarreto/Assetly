@@ -84,7 +84,7 @@ internal sealed partial class ModuloConfiguracoes
             var ligar = cifrar.IsChecked == true;
             if (ligar && !MostrarConfirmacao("Cifrar os documentos",
                     "Os documentos passam a ser gravados cifrados, presos ao seu usuário do Windows neste computador. Se a conta do Windows for perdida " +
-                    "(computador formatado, senha redefinida por um administrador), só o backup os traz de volta. Deseja continuar?", "Cifrar"))
+                    "(computador formatado, senha redefinida por um administrador), só o backup os traz de volta. Deseja continuar?", "Cifrar", destrutiva: false))
             {
                 cifrar.IsChecked = false;
                 return;

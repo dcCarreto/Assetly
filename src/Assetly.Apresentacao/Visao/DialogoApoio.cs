@@ -447,7 +447,8 @@ internal static class DialogoApoio
     }
 
     /// <summary>Diálogo de confirmação Sim/Não usado antes de ações destrutivas (descartar, arquivar, cancelar).</summary>
-    internal static bool MostrarConfirmacao(string titulo, string mensagem, string textoConfirmar)
+    /// <param name="destrutiva">Falso para confirmar algo que não apaga nem substitui nada (botão na cor principal, não em vermelho).</param>
+    internal static bool MostrarConfirmacao(string titulo, string mensagem, string textoConfirmar, bool destrutiva = true)
     {
         var confirmou = false;
         var texto = new TextBlock
@@ -469,7 +470,13 @@ internal static class DialogoApoio
             MaxWidth = 480
         };
 
-        var confirmar = new Button { Content = textoConfirmar, Style = (Style)Application.Current.Resources["BotaoPerigoStyle"], MinWidth = 96, Margin = new Thickness(8, 0, 0, 0) };
+        var confirmar = new Button
+        {
+            Content = textoConfirmar,
+            Style = (Style)Application.Current.Resources[destrutiva ? "BotaoPerigoStyle" : "BotaoPrimarioStyle"],
+            MinWidth = 96,
+            Margin = new Thickness(8, 0, 0, 0)
+        };
         var cancelar = new Button { Content = "Cancelar", Style = (Style)Application.Current.Resources["BotaoSecundarioStyle"], MinWidth = 96 };
         confirmar.Click += (_, _) => { confirmou = true; janela.Close(); };
         cancelar.Click += (_, _) => janela.Close();

@@ -107,7 +107,7 @@ internal sealed class PaginaImoveis : IPagina
             && MostrarConfirmacao("Aplicar o reajuste",
                 $"Pelo índice acumulado de {reajuste.Percentual.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}%, o aluguel passa de " +
                 $"{Formatador.Valor(reajuste.ValorAtual, "BRL")} para {Formatador.Valor(reajuste.NovoValor, "BRL")} a partir de {Formatador.Data(reajuste.Aniversario)}. " +
-                "A ficha e o aluguel programado em Finanças são atualizados. Aplicar?", "Aplicar"))
+                "A ficha e o aluguel programado em Finanças são atualizados. Aplicar?", "Aplicar", destrutiva: false))
         {
             aluguel.AplicarReajuste(imovel.BemId, reajuste.NovoValor, reajuste.Aniversario);
             _contexto.NotificarAlteracao();
