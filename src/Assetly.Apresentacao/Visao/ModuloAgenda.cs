@@ -52,7 +52,7 @@ internal sealed class ModuloAgenda : IModulo
         TabelaApoio.ColunasOpcionais(_tabela, detalhe);
         TabelaApoio.ConfigurarLinhas<AgendaLinha>(_tabela, l => l.LinhaClasse, null, l => _irParaModulo(l.Modulo));
 
-        var (direita, busca) = CabecalhoBuscaCriacao("Buscar na agenda", "Exportar para o calendário", ExportarIcs);
+        var (direita, busca) = CabecalhoBuscaCriacao("Buscar na agenda", "Exportar para o calendário", ExportarIcs, comSinalMais: false);
         var sempre = BotaoSecundario("Manter sempre atualizado…", ConfigurarExportacaoAutomatica);
         sempre.ToolTip = "Regrava o .ics numa pasta sua a cada mudança — numa pasta da nuvem, o calendário do celular fica em dia.";
         InserirNoCabecalho(direita, 1, sempre);

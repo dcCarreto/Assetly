@@ -526,7 +526,7 @@ internal sealed class PaginaImpostoRenda : IPagina
         _ano.Width = 90;
         _ano.ToolTip = "Ano-calendário";
         _ano.SelectionChanged += (_, _) => Atualizar();
-        var relatorio = BotaoPrimarioCriacao("Relatório para o IRPF", () => RelatorioIrpfApoio.Gerar(_contexto));
+        var relatorio = BotaoPrimarioCriacao("Relatório para o IRPF", () => RelatorioIrpfApoio.Gerar(_contexto), comSinalMais: false);
         var direita = UiApoio.Linha(10, _ano, relatorio);
 
         _filtro = new FiltroTabela<ApuracaoLinha>(_tabela, l => l.Id, l => l.Mes,

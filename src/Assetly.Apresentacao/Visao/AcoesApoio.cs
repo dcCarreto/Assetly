@@ -39,7 +39,8 @@ internal static class AcoesApoio
     }
 
     /// <summary>Botão primário de criação — mesmo estilo do botão primário, com um glifo "+" desenhado à esquerda do rótulo.</summary>
-    internal static Button BotaoPrimarioCriacao(string texto, Action acao)
+    /// <param name="comSinalMais">Falso para ações que não criam um registro (exportar, gerar relatório).</param>
+    internal static Button BotaoPrimarioCriacao(string texto, Action acao, bool comSinalMais = true)
     {
         var recursos = Application.Current.Resources;
         System.Windows.Shapes.Rectangle Traco(double largura, double altura) => new()
@@ -57,7 +58,7 @@ internal static class AcoesApoio
 
         // Cor explícita: o estilo implícito de TextBlock pintaria o rótulo com a cor de texto do corpo, ilegível no teal.
         var rotulo = new TextBlock { Text = texto, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)recursos["ButtonPrimaryText"] };
-        var conteudo = UiApoio.Linha(7, glifo, rotulo);
+        UIElement conteudo = comSinalMais ? UiApoio.Linha(7, glifo, rotulo) : rotulo;
 
         var botao = new Button { Content = conteudo, Style = (Style)recursos["BotaoPrimarioStyle"] };
         // Conteúdo composto (glifo + texto) não vira nome para o leitor de tela sozinho.

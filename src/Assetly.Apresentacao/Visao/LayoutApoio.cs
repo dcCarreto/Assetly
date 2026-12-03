@@ -140,7 +140,7 @@ internal static class LayoutApoio
         return (corte > 0 ? dica[..corte] : dica[..(maximo - 1)]).TrimEnd(' ', ',') + "…";
     }
 
-    internal static (FrameworkElement Direita, TextBox Busca) CabecalhoBuscaCriacao(string placeholder, string textoNovo, Action acaoNovo)
+    internal static (FrameworkElement Direita, TextBox Busca) CabecalhoBuscaCriacao(string placeholder, string textoNovo, Action acaoNovo, bool comSinalMais = true)
     {
         var busca = new TextBox
         {
@@ -151,7 +151,7 @@ internal static class LayoutApoio
         };
         System.Windows.Automation.AutomationProperties.SetName(busca, "Buscar");
         System.Windows.Automation.AutomationProperties.SetHelpText(busca, placeholder);
-        var criar = AcoesApoio.BotaoPrimarioCriacao(textoNovo, acaoNovo);
+        var criar = AcoesApoio.BotaoPrimarioCriacao(textoNovo, acaoNovo, comSinalMais);
         return (UiApoio.Linha(10, busca, criar), busca);
     }
 
