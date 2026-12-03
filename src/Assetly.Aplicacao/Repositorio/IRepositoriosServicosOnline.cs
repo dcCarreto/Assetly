@@ -5,7 +5,12 @@ namespace Assetly.Aplicacao.Repositorio;
 
 /// <summary>Escolha do usuário para um serviço online neste computador. Desligado por padrão.</summary>
 /// <param name="AvisoAceito">Já viu e aceitou o aviso do que é enviado e a quem.</param>
-public sealed record ConfiguracaoServicoOnline(ServicoOnline Servico, bool Automatico = false, bool AvisoAceito = false, DateTimeOffset? AtualizadoEm = null);
+public sealed record ConfiguracaoServicoOnline(ServicoOnline Servico, bool Automatico = false, bool AvisoAceito = false, DateTimeOffset? AtualizadoEm = null,
+    DateTimeOffset? FalhouEm = null, string? UltimaFalha = null)
+{
+    /// <summary>A última tentativa falhou (e não houve sucesso depois).</summary>
+    public bool ComFalha => FalhouEm is { } falha && (AtualizadoEm is null || falha > AtualizadoEm);
+}
 
 public interface IRepositorioServicosOnline
 {

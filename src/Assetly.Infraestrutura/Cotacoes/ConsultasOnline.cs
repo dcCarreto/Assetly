@@ -29,7 +29,7 @@ public sealed class ConsultasOnline : IConsultasOnline
     {
         ServicoOnline.Cep => "Busca o endereço pelo CEP no ViaCEP (viacep.com.br). Só o CEP digitado é enviado.",
         ServicoOnline.Cnpj => "Busca o nome da empresa pelo CNPJ na BrasilAPI (brasilapi.com.br), que usa os dados públicos da Receita Federal. Só o CNPJ é enviado.",
-        ServicoOnline.Fipe => "Busca o valor do veículo na tabela FIPE pela Parallelum (fipe.parallelum.com.br). São enviados só a marca, o modelo, o código FIPE e o ano — nenhuma placa, chassi ou dado seu.",
+        ServicoOnline.Fipe => "Busca o valor do veículo na tabela FIPE pela Parallelum (fipe.parallelum.com.br) ou, quando ela não responde, pela BrasilAPI (brasilapi.com.br). São enviados só a marca, o modelo, o código FIPE e o ano — nenhuma placa, chassi ou dado seu.",
         ServicoOnline.Cambio => "Busca o câmbio oficial (PTAX) no Banco Central do Brasil (olinda.bcb.gov.br) para converter em reais bens, contas e investimentos em outra moeda. Só os códigos das moedas (USD, EUR...) são enviados.",
         _ => "Busca os feriados nacionais na BrasilAPI (brasilapi.com.br) para contar os dias úteis da renda fixa e o vencimento do DARF. Só o ano é enviado."
     };
@@ -52,8 +52,54 @@ public sealed class ConsultasOnline : IConsultasOnline
     public async Task<IReadOnlyList<OpcaoFipe>> AnosPorCodigoFipeAsync(TipoVeiculoFipe tipo, string codigoFipe, CancellationToken cancelamento) =>
         await Obter($"{Fipe(tipo)}/{Uri.EscapeDataString(codigoFipe)}/years", LerOpcoesFipe, cancelamento).ConfigureAwait(false) ?? [];
 
-    public async Task<PrecoFipe?> PrecoFipeAsync(TipoVeiculoFipe tipo, string codigoFipe, string ano, CancellationToken cancelamento) =>
-        await Obter($"{Fipe(tipo)}/{Uri.EscapeDataString(codigoFipe)}/years/{Uri.EscapeDataString(ano)}", LerPrecoFipe, cancelamento).ConfigureAwait(false);
+    public async Task<PrecoFipe?> PrecoFipeAsync(TipoVeiculoFipe tipo, string codigoFipe, string ano, CancellationToken cancelamento)
+    {
+        try
+        {
+            return await Obter($"{Fipe(tipo)}/{Uri.EscapeDataString(codigoFipe)}/years/{Uri.EscapeDataString(ano)}", LerPrecoFipe, cancelamento).ConfigureAwait(false);
+        }
+        catch (Exception excecao) when (excecao is HttpRequestException or TaskCanceledException && !cancelamento.IsCancellationRequested)
+        {
+            // A Parallelum é um serviço comunitário: fora do ar, a BrasilAPI tem a mesma tabela pelo código.
+            return await Obter($"https://brasilapi.com.br/api/fipe/preco/v1/{Uri.EscapeDataString(codigoFipe)}", json => LerPrecoFipeBrasilApi(json, ano),
+                cancelamento).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>A BrasilAPI devolve todos os anos do código: vale o do ano escolhido (no formato da Parallelum, "2015-1": ano e
+    /// combustível — 1 gasolina, 2 álcool, 3 diesel; 32000 é zero km).</summary>
+    public static PrecoFipe? LerPrecoFipeBrasilApi(string json, string ano)
+    {
+        using var documento = JsonDocument.Parse(json);
+        if (documento.RootElement.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var partes = ano.Split('-');
+        if (!int.TryParse(partes[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var anoModelo))
+        {
+            return null;
+        }
+
+        var sigla = partes.Length > 1 ? partes[1] switch { "1" => "G", "2" => "A", "3" => "D", _ => string.Empty } : string.Empty;
+        var candidatos = documento.RootElement.EnumerateArray()
+            .Where(e => e.TryGetProperty("anoModelo", out var a) && a.ValueKind == JsonValueKind.Number && a.GetInt32() == anoModelo).ToList();
+        var escolhido = candidatos.FirstOrDefault(e => sigla.Length > 0 && Texto(e, "siglaCombustivel") == sigla);
+        if (escolhido.ValueKind == JsonValueKind.Undefined)
+        {
+            escolhido = candidatos.FirstOrDefault();
+        }
+
+        if (escolhido.ValueKind == JsonValueKind.Undefined
+            || !decimal.TryParse(Texto(escolhido, "valor").Replace("R$", string.Empty, StringComparison.Ordinal).Trim(), NumberStyles.Number, Cultura, out var valor))
+        {
+            return null;
+        }
+
+        return new PrecoFipe(Texto(escolhido, "codigoFipe"), Texto(escolhido, "marca"), Texto(escolhido, "modelo"), anoModelo, Texto(escolhido, "combustivel"),
+            valor, Texto(escolhido, "mesReferencia"));
+    }
 
     public async Task<PrecoFipe?> PrecoFipeModeloAsync(TipoVeiculoFipe tipo, string marca, string modelo, string ano, CancellationToken cancelamento) =>
         await Obter($"{Fipe(tipo)}/brands/{Uri.EscapeDataString(marca)}/models/{Uri.EscapeDataString(modelo)}/years/{Uri.EscapeDataString(ano)}", LerPrecoFipe,

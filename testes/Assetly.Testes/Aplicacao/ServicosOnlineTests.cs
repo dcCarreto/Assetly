@@ -110,9 +110,48 @@ public class ServicosOnlineTests
         }
     }
 
+    [Fact]
+    public async Task FalhaFicaRegistradaEABuscaAutomaticaEsperaUmaHora()
+    {
+        var f = Novo();
+        f.Bens.Salvar(Bem.Criar(new NomeBem("Notebook importado"), TipoBem.Eletronico, new DateOnly(2025, 1, 1), Dinheiro.De(1000m, "USD")));
+        var servicos = f.Servicos();
+        servicos.DefinirAutomatico(ServicoOnline.Cambio, true);
+        servicos.AceitarAviso(ServicoOnline.Cambio);
+        f.Consultas.SemInternet = true;
+
+        await Should.ThrowAsync<HttpRequestException>(() => servicos.AtualizarCambioAsync(Agora, CancellationToken.None));
+
+        var configuracao = servicos.Configuracao(ServicoOnline.Cambio);
+        configuracao.ComFalha.ShouldBeTrue();
+        configuracao.UltimaFalha.ShouldBe("sem conexão com o serviço");
+        servicos.Devidos(Agora.AddMinutes(30)).ShouldBeEmpty(); // não insiste a cada ciclo
+        servicos.Devidos(Agora.AddHours(1)).ShouldBe([ServicoOnline.Cambio]);
+
+        f.Consultas.SemInternet = false;
+        await servicos.AtualizarCambioAsync(Agora.AddHours(1), CancellationToken.None);
+        servicos.Configuracao(ServicoOnline.Cambio).ComFalha.ShouldBeFalse();
+    }
+
+    [Fact]
+    public void FipeDaBrasilApiEscolheOAnoEOCombustivel()
+    {
+        const string json = """
+            [{"valor":"R$ 40.100,00","marca":"VW","modelo":"Gol 1.0","anoModelo":2015,"combustivel":"Álcool","codigoFipe":"005340-6","mesReferencia":"março de 2026","siglaCombustivel":"A"},
+             {"valor":"R$ 41.200,00","marca":"VW","modelo":"Gol 1.0","anoModelo":2015,"combustivel":"Gasolina","codigoFipe":"005340-6","mesReferencia":"março de 2026","siglaCombustivel":"G"},
+             {"valor":"R$ 45.000,00","marca":"VW","modelo":"Gol 1.0","anoModelo":2016,"combustivel":"Gasolina","codigoFipe":"005340-6","mesReferencia":"março de 2026","siglaCombustivel":"G"}]
+            """;
+
+        ConsultasOnline.LerPrecoFipeBrasilApi(json, "2015-1")!.Valor.ShouldBe(41200m);
+        ConsultasOnline.LerPrecoFipeBrasilApi(json, "2015-2")!.Valor.ShouldBe(40100m);
+        ConsultasOnline.LerPrecoFipeBrasilApi(json, "2014-1").ShouldBeNull();
+    }
+
     private sealed class ConsultasFalsas : IConsultasOnline
     {
         public List<string> MoedasPedidas { get; } = [];
+
+        public bool SemInternet { get; set; }
 
         public string Declaracao(ServicoOnline servico) => "teste";
 
@@ -139,6 +178,11 @@ public class ServicosOnlineTests
 
         public Task<IReadOnlyList<CotacaoCambio>> CambioAsync(IReadOnlyCollection<string> moedas, DateOnly ate, CancellationToken cancelamento)
         {
+            if (SemInternet)
+            {
+                throw new HttpRequestException("sem rede");
+            }
+
             MoedasPedidas.AddRange(moedas);
             return Task.FromResult<IReadOnlyList<CotacaoCambio>>(moedas.Select(m => new CotacaoCambio(m, 5m, ate)).ToList());
         }

@@ -36,8 +36,11 @@ public sealed class SincronizarDados(
     string nomeDispositivo,
     ImportarDados? importarDados = null,
     Func<string, string?, string>? exportarCopia = null,
-    Func<string>? criarCopiaSeguranca = null)
+    Func<string>? criarCopiaSeguranca = null,
+    TimeProvider? relogio = null)
 {
+    private DateTimeOffset Agora => (relogio ?? TimeProvider.System).GetLocalNow();
+
     /// <summary>Juntar exige ler a cópia da pasta como exportação e importá-la aqui.</summary>
     public bool PodeJuntar => importarDados is not null && exportarCopia is not null;
 
@@ -106,8 +109,8 @@ public sealed class SincronizarDados(
         {
             case AcaoSincronizacao.Enviar:
                 _pasta.Enviar(configuracao.Pasta, arquivoBanco, diretorioDocumentos, senha,
-                    new MetadadosSincronizacao(impressaoLocal, nomeDispositivo, DateTimeOffset.Now, senha is not null));
-                configuracao.RegistrarSincronizacao(impressaoLocal, DateTimeOffset.Now);
+                    new MetadadosSincronizacao(impressaoLocal, nomeDispositivo, Agora, senha is not null));
+                configuracao.RegistrarSincronizacao(impressaoLocal, Agora);
                 break;
 
             case AcaoSincronizacao.Receber:
@@ -119,11 +122,11 @@ public sealed class SincronizarDados(
 
                 _restaurarBackup.Executar(_pasta.CaminhoCopia(configuracao.Pasta), remoto.Criptografado ? senha : null);
                 configuracao = _repositorioSincronizacao.Obter();
-                configuracao.RegistrarSincronizacao(_exportarDados.ImpressaoDigital(), DateTimeOffset.Now);
+                configuracao.RegistrarSincronizacao(_exportarDados.ImpressaoDigital(), Agora);
                 break;
 
             default:
-                configuracao.RegistrarSincronizacao(impressaoLocal, DateTimeOffset.Now);
+                configuracao.RegistrarSincronizacao(impressaoLocal, Agora);
                 break;
         }
 
@@ -149,8 +152,8 @@ public sealed class SincronizarDados(
         importarDados!.Executar(json);
         var impressao = _exportarDados.ImpressaoDigital();
         _pasta.Enviar(configuracao.Pasta!, arquivoBanco, diretorioDocumentos, senha,
-            new MetadadosSincronizacao(impressao, nomeDispositivo, DateTimeOffset.Now, senha is not null));
-        configuracao.RegistrarSincronizacao(impressao, DateTimeOffset.Now);
+            new MetadadosSincronizacao(impressao, nomeDispositivo, Agora, senha is not null));
+        configuracao.RegistrarSincronizacao(impressao, Agora);
         _repositorioSincronizacao.Salvar(configuracao);
     }
 }

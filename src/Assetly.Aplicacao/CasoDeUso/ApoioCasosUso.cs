@@ -86,10 +86,10 @@ internal static class ApoioCasosUso
 
     /// <summary>Inventário, valor atual informado (na moeda do formulário; sem data = hoje) e taxa própria.</summary>
     internal static void AplicarDetalhes(Bem bem, InventarioBem? inventario, decimal? valorAtual, DateOnly? valorAtualEm, string? codigoMoeda,
-        decimal? taxaDepreciacao)
+        decimal? taxaDepreciacao, DateOnly hoje)
     {
         bem.AtualizarInventario(inventario ?? InventarioBem.Vazio);
-        bem.InformarValorAtual(DinheiroOpcional(valorAtual, codigoMoeda), valorAtualEm ?? DateOnly.FromDateTime(DateTime.Now));
+        bem.InformarValorAtual(DinheiroOpcional(valorAtual, codigoMoeda), valorAtualEm ?? hoje);
         bem.DefinirTaxaDepreciacao(taxaDepreciacao);
     }
 

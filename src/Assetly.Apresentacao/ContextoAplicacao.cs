@@ -211,13 +211,16 @@ public sealed class ContextoAplicacao
             Path.Combine(pasta, "documentos"), Path.Combine(pasta, "seguranca"), "Autoteste", ambienteTeste: true, semearDadosFicticios,
             Path.Combine(pasta, "bloqueio.json"));
 
+    /// <summary>A hora do programa (os testes usam uma fixa).</summary>
+    public TimeProvider Relogio { get; set; } = TimeProvider.System;
+
     public FonteDados FonteDados() =>
         new(RepositorioBem, RepositorioGarantia, RepositorioManutencao, RepositorioDocumento, RepositorioAlerta, RepositorioSaude,
             RepositorioGastoSaude, RepositorioVeiculo, RepositorioAbastecimento, RepositorioImovel, RepositorioDespesa,
             new DadosFinanceiros(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta, RepositorioEmprestimo, RepositorioRegraCategorizacao),
             RepositorioFipe);
 
-    public ExportarDados ExportarDados() => new(FonteDados());
+    public ExportarDados ExportarDados() => new(FonteDados(), Relogio);
 
     public FonteFinanceira FonteFinanceira() =>
         new(RepositorioContaFinanceira, RepositorioCategoria, RepositorioLancamento, RepositorioVinculoFinanceiro, RepositorioConfiguracaoFinanceira,
@@ -247,7 +250,7 @@ public sealed class ContextoAplicacao
 
     /// <summary>CEP, CNPJ, FIPE, câmbio e feriados: só consulta a internet pelo botão ou com o automático ligado pelo usuário.</summary>
     public ServicosOnline ServicosOnline() =>
-        new(RepositorioServicosOnline, _consultasOnline.Value, RepositorioCambio, RepositorioFeriados, RepositorioFipe, RepositorioBem, MoedasEmUso);
+        new(RepositorioServicosOnline, _consultasOnline.Value, RepositorioCambio, RepositorioFeriados, RepositorioFipe, RepositorioBem, MoedasEmUso, Relogio);
 
     /// <summary>Feriados obtidos passam a valer nos dias úteis (renda fixa, vencimento do DARF).</summary>
     public void CarregarFeriados() => Dominio.Compartilhado.DiasUteis.DefinirFeriados(RepositorioFeriados.Listar().Select(f => f.Data));
@@ -277,13 +280,13 @@ public sealed class ContextoAplicacao
 
     public ImportarDados ImportarDados() => new(FonteDados(), _armazenamentoDocumento);
 
-    public ImportarBensCsv ImportarBensCsv() => new(RepositorioBem);
+    public ImportarBensCsv ImportarBensCsv() => new(RepositorioBem, Relogio);
 
     public LixeiraBens LixeiraBens() => new(RepositorioLixeira, ExportarDados(), ImportarDados(), RepositorioDocumento, _armazenamentoDocumento);
 
     public CalcularPatrimonio CalcularPatrimonio() => new(RepositorioBem, RepositorioDespesa, RepositorioCambio);
 
-    public GerarRelatorioIrpf GerarRelatorioIrpf() => new(RepositorioBem, RepositorioGastoSaude);
+    public GerarRelatorioIrpf GerarRelatorioIrpf() => new(RepositorioBem, RepositorioGastoSaude, Relogio);
 
     public AtivarCriptografiaBackup AtivarCriptografiaBackup() => new(RepositorioConfiguracaoBackup, _protecaoSenha);
 
@@ -294,7 +297,7 @@ public sealed class ContextoAplicacao
     public SincronizarDados SincronizarDados() =>
         new(RepositorioConfiguracaoSincronizacao, RepositorioConfiguracaoBackup, ExportarDados(), new SincronizacaoPastaLocal(_servicoBackup),
             RestaurarBackup(), _protecaoSenha, ArquivoBanco, DiretorioDocumentos, Environment.MachineName, ImportarDados(), ExportarCopia,
-            () => CriarCopiaSeguranca());
+            () => CriarCopiaSeguranca(), Relogio);
 
     /// <summary>A cópia da pasta sincronizada (ou um backup) como exportação JSON, para juntar: os arquivos dos documentos
     /// que faltam aqui são copiados para a pasta de documentos (a importação os acha pelo nome) e o banco da cópia é aberto
@@ -342,9 +345,9 @@ public sealed class ContextoAplicacao
 
     public void NotificarAlteracao() => DadosAlterados?.Invoke();
 
-    public CadastrarBem CadastrarBem() => new(RepositorioBem);
+    public CadastrarBem CadastrarBem() => new(RepositorioBem, Relogio);
 
-    public EditarBem EditarBem() => new(RepositorioBem);
+    public EditarBem EditarBem() => new(RepositorioBem, Relogio);
 
     public BuscarBem BuscarBem() => new(RepositorioBem);
 
@@ -352,7 +355,7 @@ public sealed class ContextoAplicacao
 
     public AlterarStatusBem AlterarStatusBem() => new(RepositorioBem);
 
-    public ExcluirBem ExcluirBem() => new(RepositorioBem, RepositorioDocumento, _armazenamentoDocumento, LixeiraBens());
+    public ExcluirBem ExcluirBem() => new(RepositorioBem, RepositorioDocumento, _armazenamentoDocumento, LixeiraBens(), Relogio);
 
     public RegistrarGarantia RegistrarGarantia() => new(RepositorioBem, RepositorioGarantia);
 
@@ -490,7 +493,7 @@ public sealed class ContextoAplicacao
 
     public DefinirRetencaoBackup DefinirRetencaoBackup() => new(RepositorioConfiguracaoBackup);
 
-    public ExecutarBackupAgora ExecutarBackupAgora() => new(RepositorioConfiguracaoBackup, _servicoBackup, ArquivoBanco, DiretorioDocumentos, _protecaoSenha);
+    public ExecutarBackupAgora ExecutarBackupAgora() => new(RepositorioConfiguracaoBackup, _servicoBackup, ArquivoBanco, DiretorioDocumentos, _protecaoSenha, Relogio);
 
     public VerificarEExecutarBackupAutomatico VerificarEExecutarBackupAutomatico() =>
         new(RepositorioConfiguracaoBackup, _servicoBackup, ArquivoBanco, DiretorioDocumentos, _protecaoSenha);

@@ -14,7 +14,7 @@ public sealed record PagamentoSaudeIrpf(string Paciente, string Prestador, strin
 public sealed record BemIrpf(string Discriminacao, TipoBem Tipo, DateOnly? CompradoEm, decimal? SituacaoAnoAnterior, decimal SituacaoAno, bool Obrigatorio);
 
 public sealed record RelatorioIrpf(int Ano, IReadOnlyList<PagamentoSaudeIrpf> Pagamentos, int GastosSemDocumento, decimal NaoDedutiveis,
-    IReadOnlyList<BemIrpf> Bens, int ReembolsosAguardando = 0)
+    IReadOnlyList<BemIrpf> Bens, int ReembolsosAguardando = 0, DateTimeOffset? GeradoEm = null)
 {
     public decimal TotalDedutivel => Pagamentos.Sum(p => p.Total);
 
@@ -25,7 +25,7 @@ public sealed record RelatorioIrpf(int Ano, IReadOnlyList<PagamentoSaudeIrpf> Pa
         string R(decimal valor) => valor.ToString("C", cultura);
         var texto = new StringBuilder();
         texto.AppendLine($"ASSETLY — APOIO À DECLARAÇÃO DO IMPOSTO DE RENDA (ano-calendário {Ano})");
-        texto.AppendLine($"Gerado em {DateTime.Now.ToString("dd/MM/yyyy HH:mm", cultura)}. Confira cada valor com os recibos antes de declarar.");
+        texto.AppendLine($"Gerado em {(GeradoEm ?? DateTimeOffset.Now).ToString("dd/MM/yyyy HH:mm", cultura)}. Confira cada valor com os recibos antes de declarar.");
         texto.AppendLine();
         texto.AppendLine("PAGAMENTOS EFETUADOS — SAÚDE (dedutíveis: consultas, exames, procedimentos e plano de saúde)");
         texto.AppendLine(new string('-', 78));
@@ -81,7 +81,7 @@ public sealed record RelatorioIrpf(int Ano, IReadOnlyList<PagamentoSaudeIrpf> Pa
 
 /// <summary>Monta, para um ano, os gastos de saúde dedutíveis por prestador e paciente e a lista de bens com valor de
 /// aquisição — o que a declaração do IRPF pede e o Assetly já tem.</summary>
-public sealed class GerarRelatorioIrpf(IRepositorioBem repositorioBem, IRepositorioGastoSaude repositorioGastoSaude)
+public sealed class GerarRelatorioIrpf(IRepositorioBem repositorioBem, IRepositorioGastoSaude repositorioGastoSaude, TimeProvider? relogio = null)
 {
     /// <summary>Bens móveis abaixo deste valor de aquisição não precisam ser declarados (veículos e imóveis sempre).</summary>
     public const decimal LimiteBemMovel = 5_000m;
@@ -121,7 +121,7 @@ public sealed class GerarRelatorioIrpf(IRepositorioBem repositorioBem, IReposito
 
         return new RelatorioIrpf(ano, pagamentos, dedutiveis.Count(g => g.DocumentoPrestador.Length == 0),
             gastosDoAno.Where(g => !g.DedutivelNoIrpf).Sum(g => g.Valor.Valor), bensIrpf,
-            dedutiveis.Count(g => g.Reembolso == Dominio.Saude.SituacaoReembolso.Aguardando));
+            dedutiveis.Count(g => g.Reembolso == Dominio.Saude.SituacaoReembolso.Aguardando), (relogio ?? TimeProvider.System).GetLocalNow());
     }
 
     private static string Discriminacao(Bem bem)

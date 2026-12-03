@@ -15,7 +15,7 @@ public sealed record ResultadoImportacaoCsv(int Criados, int JaCadastrados);
 /// linhas são validadas antes de gravar: com qualquer erro, nada é importado. Uma linha igual a um bem já cadastrado
 /// (mesmo nome, data e preço de compra) é pulada, para importar a mesma planilha de novo não duplicar.
 /// </summary>
-public sealed class ImportarBensCsv(IRepositorioBem repositorioBem)
+public sealed class ImportarBensCsv(IRepositorioBem repositorioBem, TimeProvider? relogio = null)
 {
     private const int MaximoErrosMostrados = 8;
     private readonly IRepositorioBem _repositorioBem = repositorioBem ?? throw new ArgumentNullException(nameof(repositorioBem));
@@ -79,7 +79,7 @@ public sealed class ImportarBensCsv(IRepositorioBem repositorioBem)
                 bem.AtualizarObservacoes(Valor("obs"));
                 if (ValorMonetario.InterpretarOpcional(Valor("valoratual")) is { } atual)
                 {
-                    bem.InformarValorAtual(Dominio.Compartilhado.Dinheiro.De(atual, moeda), DateOnly.FromDateTime(DateTime.Now));
+                    bem.InformarValorAtual(Dominio.Compartilhado.Dinheiro.De(atual, moeda), DateOnly.FromDateTime((relogio ?? TimeProvider.System).GetLocalNow().DateTime));
                 }
 
                 if (Valor("responsavel") is { } responsavel && pessoas.TryGetValue(Normalizar(responsavel), out var pessoa))

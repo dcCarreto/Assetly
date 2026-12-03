@@ -24,9 +24,14 @@ internal static class CotacoesApoio
     }
 
     /// <summary>Chamado no ciclo de atualização da tela principal: só faz algo se o usuário ligou as cotações automáticas.</summary>
+    /// <summary>Última falha da busca automática nesta sessão (sem internet, serviço fora do ar): mostrada em Configurações; a
+    /// próxima tentativa automática espera uma hora.</summary>
+    internal static (DateTimeOffset Em, string Motivo)? UltimaFalha { get; private set; }
+
     internal static void ObterSeDevida(ContextoAplicacao contexto)
     {
-        if (!contexto.ObterCotacoes().Devida(DateTimeOffset.Now))
+        if (!contexto.ObterCotacoes().Devida(DateTimeOffset.Now)
+            || UltimaFalha is { } falha && DateTimeOffset.Now - falha.Em < Aplicacao.CasoDeUso.ServicosOnline.EsperaAposFalha)
         {
             return;
         }
@@ -35,11 +40,14 @@ internal static class CotacoesApoio
         {
             try
             {
-                return contexto.ObterCotacoes().ExecutarAsync(DateTimeOffset.Now, CancellationToken.None).GetAwaiter().GetResult();
+                var resultado = contexto.ObterCotacoes().ExecutarAsync(DateTimeOffset.Now, CancellationToken.None).GetAwaiter().GetResult();
+                UltimaFalha = null;
+                return resultado;
             }
-            catch (Exception excecao) when (excecao is System.Net.Http.HttpRequestException or TaskCanceledException)
+            catch (Exception excecao) when (excecao is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
             {
-                // Sem internet agora: tenta de novo no próximo ciclo.
+                // Sem internet ou serviço fora do ar: as cotações anteriores continuam valendo (com a data delas); tenta de novo em 1 hora.
+                UltimaFalha = (DateTimeOffset.Now, excecao is TaskCanceledException ? "o serviço demorou demais para responder" : "sem resposta do serviço");
                 return null;
             }
         }, resultado =>

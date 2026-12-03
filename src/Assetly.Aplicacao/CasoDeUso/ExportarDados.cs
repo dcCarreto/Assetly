@@ -13,7 +13,7 @@ namespace Assetly.Aplicacao.CasoDeUso;
 /// canônica que ignora o que é derivado ou específico do computador (alertas automáticos, que cada
 /// computador regenera; caminho completo dos arquivos, que muda de um perfil de usuário para outro).
 /// </summary>
-public sealed class ExportarDados(FonteDados dados)
+public sealed class ExportarDados(FonteDados dados, TimeProvider? relogio = null)
 {
     private static readonly JsonSerializerOptions Opcoes = new()
     {
@@ -199,7 +199,7 @@ public sealed class ExportarDados(FonteDados dados)
             {
                 ["aplicativo"] = "Assetly",
                 ["formato"] = 1,
-                ["exportadoEm"] = DateTimeOffset.Now,
+                ["exportadoEm"] = (relogio ?? TimeProvider.System).GetLocalNow(),
                 ["dados"] = conteudo
             };
         }

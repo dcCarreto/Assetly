@@ -17,12 +17,18 @@ public sealed class ServicosOnline(
     IRepositorioFeriados feriados,
     IRepositorioFipe fipe,
     IRepositorioBem bens,
-    Func<IEnumerable<string>> moedasEmUso)
+    Func<IEnumerable<string>> moedasEmUso,
+    TimeProvider? relogio = null)
 {
+    private readonly TimeProvider _relogio = relogio ?? TimeProvider.System;
+
     /// <summary>Câmbio uma vez por dia; tabela FIPE uma vez por mês (ela muda no começo do mês).</summary>
     public static readonly TimeSpan IntervaloCambio = TimeSpan.FromHours(12);
 
     public static readonly TimeSpan IntervaloFipe = TimeSpan.FromDays(30);
+
+    /// <summary>Depois de uma falha (sem internet, serviço fora do ar), a busca automática espera isto antes de tentar de novo.</summary>
+    public static readonly TimeSpan EsperaAposFalha = TimeSpan.FromHours(1);
 
     private readonly IRepositorioServicosOnline _configuracoes = configuracoes ?? throw new ArgumentNullException(nameof(configuracoes));
     private readonly IConsultasOnline _consultas = consultas ?? throw new ArgumentNullException(nameof(consultas));
@@ -45,7 +51,8 @@ public sealed class ServicosOnline(
     public IReadOnlyList<ServicoOnline> Devidos(DateTimeOffset agora)
     {
         var hoje = DateOnly.FromDateTime(agora.LocalDateTime);
-        bool Ligado(ServicoOnline s, out ConfiguracaoServicoOnline c) => (c = _configuracoes.Obter(s)) is { Automatico: true, AvisoAceito: true };
+        bool Ligado(ServicoOnline s, out ConfiguracaoServicoOnline c) => (c = _configuracoes.Obter(s)) is { Automatico: true, AvisoAceito: true }
+            && !(c.ComFalha && agora - c.FalhouEm!.Value < EsperaAposFalha);
         var devidos = new List<ServicoOnline>();
         if (Ligado(ServicoOnline.Cambio, out var cambio) && MoedasEstrangeiras().Count > 0
             && (cambio.AtualizadoEm is not { } c || agora - c >= IntervaloCambio))
@@ -74,7 +81,7 @@ public sealed class ServicosOnline(
             throw new ArgumentException("o CEP tem 8 números.");
         }
 
-        var endereco = await _consultas.CepAsync(digitos, cancelamento).ConfigureAwait(false);
+        var endereco = await Registrando(ServicoOnline.Cep, () => _consultas.CepAsync(digitos, cancelamento)).ConfigureAwait(false);
         Registrar(ServicoOnline.Cep);
         return endereco;
     }
@@ -87,7 +94,7 @@ public sealed class ServicosOnline(
             throw new ArgumentException("informe um CNPJ (14 números) — CPF não é consultado.");
         }
 
-        var empresa = await _consultas.CnpjAsync(digitos, cancelamento).ConfigureAwait(false);
+        var empresa = await Registrando(ServicoOnline.Cnpj, () => _consultas.CnpjAsync(digitos, cancelamento)).ConfigureAwait(false);
         Registrar(ServicoOnline.Cnpj);
         return empresa;
     }
@@ -96,7 +103,8 @@ public sealed class ServicosOnline(
     public async Task<int> AtualizarCambioAsync(DateTimeOffset agora, CancellationToken cancelamento)
     {
         var moedas = MoedasEstrangeiras();
-        var cotacoes = moedas.Count == 0 ? [] : await _consultas.CambioAsync(moedas, DateOnly.FromDateTime(agora.LocalDateTime), cancelamento).ConfigureAwait(false);
+        var cotacoes = moedas.Count == 0 ? []
+            : await Registrando(ServicoOnline.Cambio, () => _consultas.CambioAsync(moedas, DateOnly.FromDateTime(agora.LocalDateTime), cancelamento), agora).ConfigureAwait(false);
         _cambio.Salvar(cotacoes);
         Registrar(ServicoOnline.Cambio, agora);
         return cotacoes.Count;
@@ -109,7 +117,7 @@ public sealed class ServicosOnline(
         var total = 0;
         foreach (var cada in new[] { ano, ano + 1 })
         {
-            var lista = await _consultas.FeriadosAsync(cada, cancelamento).ConfigureAwait(false);
+            var lista = await Registrando(ServicoOnline.Feriados, () => _consultas.FeriadosAsync(cada, cancelamento), agora).ConfigureAwait(false);
             if (lista.Count > 0)
             {
                 _feriados.Salvar(cada, lista);
@@ -125,7 +133,7 @@ public sealed class ServicosOnline(
     public async Task<PrecoFipe> VincularFipeAsync(BemId bem, TipoVeiculoFipe tipo, string codigoFipe, string ano, DateTimeOffset agora, CancellationToken cancelamento)
     {
         _ = _bens.BuscarPorId(bem) ?? throw new RecursoNaoEncontradoExcecao("bem não encontrado.");
-        var preco = await _consultas.PrecoFipeAsync(tipo, codigoFipe, ano, cancelamento).ConfigureAwait(false)
+        var preco = await Registrando(ServicoOnline.Fipe, () => _consultas.PrecoFipeAsync(tipo, codigoFipe, ano, cancelamento), agora).ConfigureAwait(false)
                     ?? throw new InvalidOperationException("a tabela FIPE não tem esse veículo nesse ano. Confira o código e o ano.");
         Aplicar(new VinculoFipe(bem, tipo, preco.CodigoFipe, ano, $"{preco.Marca} {preco.Modelo} {preco.AnoModelo} {preco.Combustivel}".Trim(), null, string.Empty, null),
             preco, agora);
@@ -156,7 +164,8 @@ public sealed class ServicosOnline(
         var atualizados = 0;
         foreach (var vinculo in _fipe.Listar())
         {
-            if (await _consultas.PrecoFipeAsync(vinculo.Tipo, vinculo.CodigoFipe, vinculo.Ano, cancelamento).ConfigureAwait(false) is { } preco
+            if (await Registrando(ServicoOnline.Fipe, () => _consultas.PrecoFipeAsync(vinculo.Tipo, vinculo.CodigoFipe, vinculo.Ano, cancelamento), agora)
+                    .ConfigureAwait(false) is { } preco
                 && _bens.BuscarPorId(vinculo.Bem) is not null)
             {
                 Aplicar(vinculo, preco, agora);
@@ -180,8 +189,29 @@ public sealed class ServicosOnline(
     private List<string> MoedasEstrangeiras() =>
         _moedasEmUso().Where(m => !string.IsNullOrWhiteSpace(m) && m != "BRL").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
+    /// <summary>Guarda a falha (para mostrar em Configurações e esperar antes da próxima busca automática) e a repassa.</summary>
+    private async Task<T> Registrando<T>(ServicoOnline servico, Func<Task<T>> consulta, DateTimeOffset? agora = null)
+    {
+        try
+        {
+            return await consulta().ConfigureAwait(false);
+        }
+        catch (Exception excecao) when (excecao is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            var mensagem = excecao switch
+            {
+                TaskCanceledException => "o serviço demorou demais para responder",
+                System.Text.Json.JsonException => "o serviço respondeu num formato inesperado (pode ter mudado)",
+                HttpRequestException { StatusCode: { } codigo } => $"o serviço respondeu com erro {(int)codigo}",
+                _ => "sem conexão com o serviço"
+            };
+            _configuracoes.Salvar(_configuracoes.Obter(servico) with { FalhouEm = agora ?? _relogio.GetLocalNow(), UltimaFalha = mensagem });
+            throw;
+        }
+    }
+
     private void Registrar(ServicoOnline servico, DateTimeOffset? agora = null) =>
-        _configuracoes.Salvar(_configuracoes.Obter(servico) with { AtualizadoEm = agora ?? DateTimeOffset.Now });
+        _configuracoes.Salvar(_configuracoes.Obter(servico) with { AtualizadoEm = agora ?? _relogio.GetLocalNow() });
 
     private static string Digitos(string? texto) => new((texto ?? string.Empty).Where(char.IsDigit).ToArray());
 }

@@ -8,7 +8,8 @@ public sealed class ExecutarBackupAgora(
     IServicoBackup servicoBackup,
     string arquivoBanco,
     string diretorioDocumentos,
-    IProtecaoSenha? protecaoSenha = null)
+    IProtecaoSenha? protecaoSenha = null,
+    TimeProvider? relogio = null)
 {
     private readonly IProtecaoSenha? _protecaoSenha = protecaoSenha;
     private readonly IRepositorioConfiguracaoBackup _repositorioConfiguracaoBackup = repositorioConfiguracaoBackup ?? throw new ArgumentNullException(nameof(repositorioConfiguracaoBackup), "repositório de configuração de backup é obrigatório");
@@ -25,7 +26,7 @@ public sealed class ExecutarBackupAgora(
         }
 
         var caminhoGerado = _servicoBackup.ExecutarBackup(_arquivoBanco, _diretorioDocumentos, configuracao.CaminhoDestino, SenhaBackup.Obter(configuracao, _protecaoSenha));
-        configuracao.RegistrarBackupConcluido(DateTimeOffset.Now);
+        configuracao.RegistrarBackupConcluido((relogio ?? TimeProvider.System).GetLocalNow());
         _repositorioConfiguracaoBackup.Salvar(configuracao);
         AplicarRetencao(_servicoBackup, configuracao);
         return caminhoGerado;
