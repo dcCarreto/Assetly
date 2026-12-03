@@ -132,10 +132,14 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
         });
         Cada(conteudo, "convenios", e => lote.Convenios.Add(Saude.Restaurar(
             new SaudeId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoSaude>(e, "tipo"), S(e, "fornecedor"),
-            ExigirValor(D(e, "iniciaEm"), "iniciaEm"), ExigirValor(D(e, "terminaEm"), "terminaEm"), S(e, "contato"), D(e, "canceladoEm"))));
+            ExigirValor(D(e, "iniciaEm"), "iniciaEm"), ExigirValor(D(e, "terminaEm"), "terminaEm"), S(e, "contato"), D(e, "canceladoEm"),
+            new PlanoConvenio(M(e, "mensalidade"), I(e, "diaVencimento") ?? 10, D(e, "mensalidadesDesde"), S(e, "beneficiarios"), S(e, "carencias"),
+                S(e, "cnpjOperadora")),
+            D(e, "mensalidadesLancadasAte"))));
         Cada(conteudo, "gastosSaude", e => lote.GastosSaude.Add(GastoSaude.Restaurar(
             new GastoSaudeId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoGastoSaude>(e, "tipo"), S(e, "descricao"),
-            ExigirValor(D(e, "data"), "data"), Exigir(M(e, "valor"), "valor"), S(e, "prestador"), S(e, "documentoPrestador"))));
+            ExigirValor(D(e, "data"), "data"), Exigir(M(e, "valor"), "valor"), S(e, "prestador"), S(e, "documentoPrestador"),
+            D(e, "reembolsoPedidoEm"), Dec(e, "valorReembolsado"))));
         Cada(conteudo, "veiculos", e => lote.Veiculos.Add(Veiculo.Restaurar(new BemId(G(e, "bemId")),
             e.GetProperty("ficha").Deserialize<DadosVeiculo>(Opcoes) ?? throw new ArgumentException("ficha do veículo vazia"))));
         Cada(conteudo, "abastecimentos", e => lote.Abastecimentos.Add(Abastecimento.Restaurar(

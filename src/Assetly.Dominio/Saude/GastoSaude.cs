@@ -20,8 +20,25 @@ public sealed class GastoSaude
     /// <summary>CPF ou CNPJ do prestador, só os dígitos (vazio = não informado). A Receita exige para deduzir.</summary>
     public string DocumentoPrestador { get; private set; } = string.Empty;
 
-    /// <summary>Consultas, exames e procedimentos são dedutíveis no IRPF; farmácia (remédios) e "outro" não.</summary>
-    public bool DedutivelNoIrpf => Tipo is TipoGastoSaude.Consulta or TipoGastoSaude.Exame or TipoGastoSaude.Procedimento;
+    /// <summary>Consultas, exames, procedimentos e a mensalidade do plano de saúde são dedutíveis no IRPF; farmácia
+    /// (remédios) e "outro" não.</summary>
+    public bool DedutivelNoIrpf => Tipo is TipoGastoSaude.Consulta or TipoGastoSaude.Exame or TipoGastoSaude.Procedimento or TipoGastoSaude.PlanoDeSaude;
+
+    /// <summary>Quando o reembolso foi pedido ao plano (nulo = não foi pedido).</summary>
+    public DateOnly? ReembolsoPedidoEm { get; private set; }
+
+    /// <summary>Quanto o plano devolveu (nulo = ainda não respondeu; zero = negado).</summary>
+    public decimal? ValorReembolsado { get; private set; }
+
+    public SituacaoReembolso Reembolso => ValorReembolsado switch
+    {
+        > 0 => SituacaoReembolso.Recebido,
+        0 => SituacaoReembolso.Negado,
+        _ => ReembolsoPedidoEm is null ? SituacaoReembolso.NaoPedido : SituacaoReembolso.Aguardando
+    };
+
+    /// <summary>O que entra na declaração: o valor pago menos o reembolsado (a Receita só aceita a parte que ficou com você).</summary>
+    public decimal ValorDedutivel => DedutivelNoIrpf ? Math.Max(0, Valor.Valor - (ValorReembolsado ?? 0)) : 0;
 
     private GastoSaude(
         GastoSaudeId id,
@@ -50,11 +67,26 @@ public sealed class GastoSaude
         DateOnly data,
         Dinheiro valor,
         string? prestador = null,
-        string? documentoPrestador = null)
+        string? documentoPrestador = null,
+        DateOnly? reembolsoPedidoEm = null,
+        decimal? valorReembolsado = null)
     {
         var gasto = new GastoSaude(id, bemId, tipo, descricao, data, valor);
         gasto.DefinirPrestador(prestador, documentoPrestador);
+        gasto.DefinirReembolso(reembolsoPedidoEm, valorReembolsado);
         return gasto;
+    }
+
+    /// <summary>Pedido de reembolso ao plano e quanto voltou (zero = negado). Não pode passar do valor pago.</summary>
+    public void DefinirReembolso(DateOnly? pedidoEm, decimal? valorReembolsado)
+    {
+        if (valorReembolsado is < 0 || valorReembolsado > Valor.Valor)
+        {
+            throw new ArgumentException("o reembolso deve ficar entre zero e o valor pago.");
+        }
+
+        ReembolsoPedidoEm = pedidoEm;
+        ValorReembolsado = valorReembolsado;
     }
 
     public void DefinirPrestador(string? nome, string? cpfCnpj)

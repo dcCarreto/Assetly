@@ -235,6 +235,7 @@ internal static partial class Formatador
         TipoGastoSaude.Consulta => "Consulta",
         TipoGastoSaude.Exame => "Exame",
         TipoGastoSaude.Procedimento => "Procedimento",
+        TipoGastoSaude.PlanoDeSaude => "Plano de saúde",
         _ => "Outro"
     };
 

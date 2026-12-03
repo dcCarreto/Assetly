@@ -15,5 +15,7 @@ internal static class MapeadorGastoSaude
             ConversorSqlite.Data(leitor, "data")!.Value,
             ConversorSqlite.LerDinheiro(leitor, "valor", "moeda")!,
             ConversorSqlite.TextoColuna(leitor, "prestador"),
-            ConversorSqlite.TextoColuna(leitor, "documento_prestador"));
+            ConversorSqlite.TextoColuna(leitor, "documento_prestador"),
+            ConversorSqlite.Data(leitor, "reembolso_pedido_em"),
+            ConversorSqlite.DecimalOpcional(leitor, "valor_reembolsado"));
 }

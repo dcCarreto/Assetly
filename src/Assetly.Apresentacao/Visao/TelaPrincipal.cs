@@ -137,6 +137,7 @@ internal sealed class TelaPrincipal
         {
             var hoje = ContextoApoio.Hoje();
             _contexto.LixeiraBens().EsvaziarVencidos(hoje);
+            _contexto.LancarMensalidadesConvenios().Executar(hoje);
             _contexto.GerarAlertasAutomaticos().Executar(hoje);
             _diaDosAlertas = hoje;
             foreach (var modulo in _modulos)

@@ -359,6 +359,12 @@ public sealed class ContextoAplicacao
 
     public RegistrarGastoSaude RegistrarGastoSaude() => new(RepositorioBem, RepositorioGastoSaude);
 
+    public DefinirReembolsoGastoSaude DefinirReembolsoGastoSaude() => new(RepositorioGastoSaude);
+
+    public DefinirPlanoConvenio DefinirPlanoConvenio() => new(RepositorioSaude);
+
+    public LancarMensalidadesConvenios LancarMensalidadesConvenios() => new(RepositorioSaude, RepositorioGastoSaude);
+
     public EditarGastoSaude EditarGastoSaude() => new(RepositorioGastoSaude);
 
     public ExcluirGastoSaude ExcluirGastoSaude() => new(RepositorioGastoSaude);

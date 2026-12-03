@@ -39,7 +39,9 @@ internal sealed class ModuloGastosSaude : IModulo
             new("Farmácia", l => l.Origem.Tipo == TipoGastoSaude.Farmacia),
             new("Consultas", l => l.Origem.Tipo == TipoGastoSaude.Consulta),
             new("Exames", l => l.Origem.Tipo == TipoGastoSaude.Exame),
-            new("Procedimentos", l => l.Origem.Tipo == TipoGastoSaude.Procedimento)
+            new("Procedimentos", l => l.Origem.Tipo == TipoGastoSaude.Procedimento),
+            new("Plano de saúde", l => l.Origem.Tipo == TipoGastoSaude.PlanoDeSaude),
+            new("Reembolso aguardando", l => l.Origem.Reembolso == SituacaoReembolso.Aguardando)
         ]) { TextoSemRegistros = "Nenhum gasto de saúde. Registre consultas e exames com o CPF/CNPJ do prestador — eles entram no relatório para o Imposto de Renda." };
         _filtro.ConectarBusca(busca);
 
@@ -77,6 +79,7 @@ internal sealed class ModuloGastosSaude : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(GastoSaudeLinha.Descricao), Estrela(2.2), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(GastoSaudeLinha.Data), new DataGridLength(104), nameof(GastoSaudeLinha.DataOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(GastoSaudeLinha.Valor), new DataGridLength(132), nameof(GastoSaudeLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Reembolso", nameof(GastoSaudeLinha.Reembolso), new DataGridLength(120), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<GastoSaudeLinha>(_tabela, _ => "linha-neutra", MenuContexto, gasto => AbrirDialogoGastoSaude(gasto.Origem));
     }
 
@@ -124,6 +127,9 @@ internal sealed class ModuloGastosSaude : IModulo
         var prestador = CampoTexto("Médico, clínica, laboratório...", gasto?.Prestador ?? string.Empty);
         var documentoPrestador = CampoTexto("CPF ou CNPJ de quem recebeu (está no recibo ou na nota)",
             gasto is null || gasto.DocumentoPrestador.Length == 0 ? string.Empty : Dominio.Compartilhado.CpfCnpj.Formatar(gasto.DocumentoPrestador));
+        var reembolsoPedido = DataPicker(gasto?.ReembolsoPedidoEm);
+        reembolsoPedido.ToolTip = "Quando o reembolso foi pedido ao plano (vazio = não foi pedido).";
+        var reembolsado = CampoTexto("Vazio = sem resposta · 0 = negado", TextoValor(gasto?.ValorReembolsado));
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Titular *", bem);
         AdicionarCampo(grade, 0, 1, "Tipo *", tipo);
@@ -131,26 +137,37 @@ internal sealed class ModuloGastosSaude : IModulo
         AdicionarCampo(grade, 2, 0, "Data *", data);
         AdicionarCampo(grade, 2, 1, "Valor *", valor);
         AdicionarCampo(grade, 3, 0, "Moeda *", moeda);
-        AdicionarSecao(grade, 4, "Para o Imposto de Renda (consultas, exames e procedimentos)");
+        AdicionarSecao(grade, 4, "Para o Imposto de Renda (consultas, exames, procedimentos e plano de saúde)");
         AdicionarCampo(grade, 5, 0, "Prestador", prestador);
         AdicionarCampo(grade, 5, 1, "CPF/CNPJ do prestador", ServicosOnlineApoio.CampoCnpj(_contexto, documentoPrestador, prestador));
+        AdicionarSecao(grade, 6, "Reembolso do plano (o que voltar não pode ser deduzido)");
+        AdicionarCampo(grade, 7, 0, "Pedido em", reembolsoPedido);
+        AdicionarCampo(grade, 7, 1, "Valor reembolsado", reembolsado);
 
         var salvou = MostrarFormulario(gasto is null ? "Novo gasto" : "Editar gasto", grade, () =>
         {
             var dataValor = DataObrigatoria(data, "do gasto");
             var valorDecimal = DecimalOpcional(valor.Text) ?? throw new ArgumentException("valor do gasto é obrigatório");
             var codigoMoeda = MoedaEscolhida(moeda);
+            var valorReembolsado = DecimalOpcional(reembolsado.Text);
+            GastoSaude salvo;
             if (gasto is null)
             {
-                _contexto.RegistrarGastoSaude().Executar(new RegistrarGastoSaudeComando(
+                salvo = _contexto.RegistrarGastoSaude().Executar(new RegistrarGastoSaudeComando(
                     ExigirBemSelecionado(bem).Id, ValorEnum<TipoGastoSaude>(tipo), descricao.Text, dataValor, valorDecimal, codigoMoeda,
                     prestador.Text, documentoPrestador.Text));
             }
             else
             {
-                _contexto.EditarGastoSaude().Executar(new EditarGastoSaudeComando(
+                salvo = _contexto.EditarGastoSaude().Executar(new EditarGastoSaudeComando(
                     gasto.Id, ValorEnum<TipoGastoSaude>(tipo), descricao.Text, dataValor, valorDecimal, codigoMoeda,
                     prestador.Text, documentoPrestador.Text));
+            }
+
+            var pedido = ValorData(reembolsoPedido);
+            if (pedido != salvo.ReembolsoPedidoEm || valorReembolsado != salvo.ValorReembolsado)
+            {
+                _contexto.DefinirReembolsoGastoSaude().Executar(salvo.Id, pedido, valorReembolsado);
             }
         });
 

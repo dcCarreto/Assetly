@@ -24,8 +24,8 @@ public sealed class RepositorioGastoSaudeSqlite(FabricaConexaoSqlite fabricaCone
     public void Salvar(GastoSaude gastoSaude)
     {
         const string sql = """
-            INSERT INTO gastos_saude (id, bem_id, tipo, descricao, data, valor, moeda, prestador, documento_prestador)
-            VALUES ($id, $bemId, $tipo, $descricao, $data, $valor, $moeda, $prestador, $documentoPrestador)
+            INSERT INTO gastos_saude (id, bem_id, tipo, descricao, data, valor, moeda, prestador, documento_prestador, reembolso_pedido_em, valor_reembolsado)
+            VALUES ($id, $bemId, $tipo, $descricao, $data, $valor, $moeda, $prestador, $documentoPrestador, $reembolsoPedidoEm, $valorReembolsado)
             ON CONFLICT(id) DO UPDATE SET
                 bem_id = excluded.bem_id,
                 tipo = excluded.tipo,
@@ -34,7 +34,9 @@ public sealed class RepositorioGastoSaudeSqlite(FabricaConexaoSqlite fabricaCone
                 valor = excluded.valor,
                 moeda = excluded.moeda,
                 prestador = excluded.prestador,
-                documento_prestador = excluded.documento_prestador
+                documento_prestador = excluded.documento_prestador,
+                reembolso_pedido_em = excluded.reembolso_pedido_em,
+                valor_reembolsado = excluded.valor_reembolsado
             """;
         _executor.Executar(sql, "Não foi possível salvar gasto de saúde",
             ("$id", gastoSaude.Id.Valor.ToString()),
@@ -45,7 +47,9 @@ public sealed class RepositorioGastoSaudeSqlite(FabricaConexaoSqlite fabricaCone
             ("$valor", ConversorSqlite.Valor(gastoSaude.Valor)!),
             ("$moeda", ConversorSqlite.Moeda(gastoSaude.Valor)!),
             ("$prestador", gastoSaude.Prestador),
-            ("$documentoPrestador", gastoSaude.DocumentoPrestador));
+            ("$documentoPrestador", gastoSaude.DocumentoPrestador),
+            ("$reembolsoPedidoEm", ConversorSqlite.Nulo(ConversorSqlite.Texto(gastoSaude.ReembolsoPedidoEm))),
+            ("$valorReembolsado", ConversorSqlite.Nulo(ConversorSqlite.Texto(gastoSaude.ValorReembolsado))));
     }
 
     public void Excluir(GastoSaudeId id) =>

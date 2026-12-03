@@ -64,6 +64,8 @@ internal sealed record SaudeLinha(
     SaudeId Id, string Bem, string Tipo, string Fornecedor, string Inicio, string Fim,
     string Status, string StatusClasse, string LinhaClasse, string Contato, Saude Origem)
 {
+    public string Mensalidade => Origem.Plano.Mensalidade is { } valor ? Formatador.Dinheiro(valor) : "—";
+
     public DateOnly InicioOrdenacao => Origem.Periodo.IniciaEm;
     public DateOnly FimOrdenacao => Origem.Periodo.TerminaEm;
 }
@@ -71,6 +73,14 @@ internal sealed record SaudeLinha(
 internal sealed record GastoSaudeLinha(
     GastoSaudeId Id, string Bem, string Tipo, string Descricao, string Data, string Valor, GastoSaude Origem)
 {
+    public string Reembolso => Origem.Reembolso switch
+    {
+        SituacaoReembolso.Aguardando => "Aguardando",
+        SituacaoReembolso.Recebido => Formatador.Dinheiro(Dominio.Compartilhado.Dinheiro.De(Origem.ValorReembolsado!.Value, Origem.Valor.CodigoMoeda)),
+        SituacaoReembolso.Negado => "Negado",
+        _ => "—"
+    };
+
     public DateOnly DataOrdenacao => Origem.Data;
     public decimal ValorOrdenacao => Origem.Valor.Valor;
 }

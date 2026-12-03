@@ -119,10 +119,21 @@ public sealed class ExportarDados(FonteDados dados)
                 id = a.Id.Valor, bemId = a.BemId.Valor, tipo = a.Tipo.ToString(), severidade = a.Severidade.ToString(),
                 mensagem = a.Mensagem, criadoEm = a.CriadoEm, prazoEm = a.PrazoEm, status = a.Status.ToString(), automatico = a.Automatico
             }),
-            ["convenios"] = _dados.Convenios.Listar().Where(x => Do(x.BemId)).OrderBy(s => s.Id.Valor).Select(s => new
+            ["convenios"] = _dados.Convenios.Listar().Where(x => Do(x.BemId)).OrderBy(s => s.Id.Valor).Select(s =>
             {
-                id = s.Id.Valor, bemId = s.BemId.Valor, tipo = s.Tipo.ToString(), fornecedor = s.Fornecedor, contato = s.Contato,
-                iniciaEm = s.Periodo.IniciaEm, terminaEm = s.Periodo.TerminaEm, canceladoEm = s.DataCancelamento
+                var convenio = new Dictionary<string, object?>
+                {
+                    ["id"] = s.Id.Valor, ["bemId"] = s.BemId.Valor, ["tipo"] = s.Tipo.ToString(), ["fornecedor"] = s.Fornecedor, ["contato"] = s.Contato,
+                    ["iniciaEm"] = s.Periodo.IniciaEm, ["terminaEm"] = s.Periodo.TerminaEm, ["canceladoEm"] = s.DataCancelamento
+                };
+                Opcional(convenio, "mensalidade", D(s.Plano.Mensalidade));
+                Opcional(convenio, "diaVencimento", s.Plano.Mensalidade is null ? null : s.Plano.DiaVencimento);
+                Opcional(convenio, "mensalidadesDesde", s.Plano.Desde);
+                Opcional(convenio, "mensalidadesLancadasAte", s.MensalidadesLancadasAte);
+                Opcional(convenio, "beneficiarios", s.Plano.Beneficiarios);
+                Opcional(convenio, "carencias", s.Plano.Carencias);
+                Opcional(convenio, "cnpjOperadora", s.Plano.CnpjOperadora);
+                return convenio;
             }),
             ["gastosSaude"] = _dados.GastosSaude.Listar().Where(x => Do(x.BemId)).OrderBy(g => g.Id.Valor).Select(g =>
             {
@@ -132,6 +143,8 @@ public sealed class ExportarDados(FonteDados dados)
                 };
                 Opcional(gasto, "prestador", g.Prestador);
                 Opcional(gasto, "documentoPrestador", g.DocumentoPrestador);
+                Opcional(gasto, "reembolsoPedidoEm", g.ReembolsoPedidoEm);
+                Opcional(gasto, "valorReembolsado", g.ValorReembolsado);
                 return gasto;
             }),
             ["veiculos"] = _dados.Veiculos.Listar().Where(x => Do(x.BemId)).OrderBy(v => v.BemId.Valor).Select(v => new { bemId = v.BemId.Valor, ficha = v.Dados() }),

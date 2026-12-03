@@ -6,5 +6,6 @@ public enum TipoGastoSaude
     Consulta,
     Exame,
     Procedimento,
-    Outro
+    Outro,
+    PlanoDeSaude
 }

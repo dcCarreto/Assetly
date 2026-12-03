@@ -78,6 +78,7 @@ internal sealed class ModuloSaude : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Fornecedor", nameof(SaudeLinha.Fornecedor), Estrela(1.4)));
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Início", nameof(SaudeLinha.Inicio), new DataGridLength(104), nameof(SaudeLinha.InicioOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Fim", nameof(SaudeLinha.Fim), new DataGridLength(104), nameof(SaudeLinha.FimOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Mensalidade", nameof(SaudeLinha.Mensalidade), new DataGridLength(120)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Contato", nameof(SaudeLinha.Contato), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<SaudeLinha>(_tabela, l => l.LinhaClasse, MenuContexto, AoDarDuploClique);
     }
@@ -181,6 +182,15 @@ internal sealed class ModuloSaude : IModulo
         var contato = CampoTexto("Telefones de atendimento e emergência", saude?.Contato ?? string.Empty);
         var iniciaEm = DataPicker(saude?.Periodo.IniciaEm ?? Hoje());
         var terminaEm = DataPicker(saude?.Periodo.TerminaEm ?? Hoje().AddYears(1));
+        var plano = saude?.Plano ?? Dominio.Saude.PlanoConvenio.Vazio;
+        var mensalidade = CampoTexto("Vazio = não lançar mensalidades", TextoValor(plano.Mensalidade?.Valor));
+        mensalidade.ToolTip = "Cada mensalidade vencida vira um gasto de saúde do tipo plano de saúde (dedutível no IR) e entra nas Finanças.";
+        var dia = CampoTexto("1 a 31", TextoInteiro(plano.Mensalidade is null ? null : plano.DiaVencimento));
+        var desde = DataPicker(plano.Desde ?? new DateOnly(Hoje().Year, Hoje().Month, 1));
+        desde.ToolTip = "Primeiro mês a lançar (pode ser no passado, para o IR do ano). Depois do primeiro lançamento, mudar aqui não refaz os meses.";
+        var cnpj = CampoTexto("CNPJ da operadora (a Receita pede)", plano.CnpjOperadora.Length == 0 ? string.Empty : Dominio.Compartilhado.CpfCnpj.Formatar(plano.CnpjOperadora));
+        var beneficiarios = CampoTexto("Quem está coberto (titular e dependentes)", plano.Beneficiarios);
+        var carencias = CampoTexto("Ex.: parto até 03/2027; cirurgias até 09/2026", plano.Carencias);
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Titular *", bem);
         AdicionarCampo(grade, 0, 1, "Tipo *", tipo);
@@ -188,19 +198,28 @@ internal sealed class ModuloSaude : IModulo
         AdicionarCampo(grade, 1, 1, "Contato", contato);
         AdicionarCampo(grade, 2, 0, "Início da vigência *", iniciaEm);
         AdicionarCampo(grade, 2, 1, "Fim da vigência *", terminaEm);
+        AdicionarSecao(grade, 3, "Mensalidade e cobertura");
+        AdicionarCampo(grade, 4, 0, "Mensalidade (R$)", mensalidade);
+        AdicionarCampo(grade, 4, 1, "Dia do vencimento", dia);
+        AdicionarCampo(grade, 5, 0, "Lançar a partir de", desde);
+        AdicionarCampo(grade, 5, 1, "CNPJ da operadora", ServicosOnlineApoio.CampoCnpj(_contexto, cnpj, fornecedor));
+        AdicionarCampo(grade, 6, 0, "Beneficiários", beneficiarios, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 7, 0, "Carências", carencias, ocupaLinhaToda: true);
 
         var salvou = MostrarFormulario(saude is null ? "Novo convênio" : "Editar convênio", grade, () =>
         {
             var inicio = DataObrigatoria(iniciaEm, "início");
             var fim = DataObrigatoria(terminaEm, "fim");
-            if (saude is null)
+            var valorMensal = DecimalOpcional(mensalidade.Text);
+            var novoPlano = new Dominio.Saude.PlanoConvenio(valorMensal is null ? null : Dominio.Compartilhado.Dinheiro.De(valorMensal.Value, "BRL"),
+                InteiroOpcional(dia.Text, "dia do vencimento") ?? 10, ValorData(desde), beneficiarios.Text, carencias.Text, cnpj.Text);
+            var salvo = saude is null
+                ? _contexto.RegistrarSaude().Executar(new RegistrarSaudeComando(
+                    ExigirBemSelecionado(bem).Id, ValorEnum<TipoSaude>(tipo), fornecedor.Text, inicio, fim, contato.Text))
+                : _contexto.EditarSaude().Executar(new EditarSaudeComando(saude.Id, ValorEnum<TipoSaude>(tipo), fornecedor.Text, inicio, fim, contato.Text));
+            if (novoPlano != salvo.Plano)
             {
-                _contexto.RegistrarSaude().Executar(new RegistrarSaudeComando(
-                    ExigirBemSelecionado(bem).Id, ValorEnum<TipoSaude>(tipo), fornecedor.Text, inicio, fim, contato.Text));
-            }
-            else
-            {
-                _contexto.EditarSaude().Executar(new EditarSaudeComando(saude.Id, ValorEnum<TipoSaude>(tipo), fornecedor.Text, inicio, fim, contato.Text));
+                _contexto.DefinirPlanoConvenio().Executar(salvo.Id, novoPlano);
             }
         });
 

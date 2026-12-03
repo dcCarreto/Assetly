@@ -24,8 +24,10 @@ public sealed class RepositorioSaudeSqlite(FabricaConexaoSqlite fabricaConexao) 
     public void Salvar(Saude saude)
     {
         const string sql = """
-            INSERT INTO saude (id, bem_id, tipo, fornecedor, inicia_em, termina_em, contato, data_cancelamento)
-            VALUES ($id, $bemId, $tipo, $fornecedor, $iniciaEm, $terminaEm, $contato, $dataCancelamento)
+            INSERT INTO saude (id, bem_id, tipo, fornecedor, inicia_em, termina_em, contato, data_cancelamento, mensalidade_valor, mensalidade_moeda,
+                dia_vencimento, mensalidades_desde, mensalidades_lancadas_ate, beneficiarios, carencias, cnpj_operadora)
+            VALUES ($id, $bemId, $tipo, $fornecedor, $iniciaEm, $terminaEm, $contato, $dataCancelamento, $mensalidadeValor, $mensalidadeMoeda,
+                $diaVencimento, $mensalidadesDesde, $mensalidadesLancadasAte, $beneficiarios, $carencias, $cnpjOperadora)
             ON CONFLICT(id) DO UPDATE SET
                 bem_id = excluded.bem_id,
                 tipo = excluded.tipo,
@@ -33,7 +35,15 @@ public sealed class RepositorioSaudeSqlite(FabricaConexaoSqlite fabricaConexao) 
                 inicia_em = excluded.inicia_em,
                 termina_em = excluded.termina_em,
                 contato = excluded.contato,
-                data_cancelamento = excluded.data_cancelamento
+                data_cancelamento = excluded.data_cancelamento,
+                mensalidade_valor = excluded.mensalidade_valor,
+                mensalidade_moeda = excluded.mensalidade_moeda,
+                dia_vencimento = excluded.dia_vencimento,
+                mensalidades_desde = excluded.mensalidades_desde,
+                mensalidades_lancadas_ate = excluded.mensalidades_lancadas_ate,
+                beneficiarios = excluded.beneficiarios,
+                carencias = excluded.carencias,
+                cnpj_operadora = excluded.cnpj_operadora
             """;
         _executor.Executar(sql, "Não foi possível salvar registro de saúde",
             ("$id", saude.Id.Valor.ToString()),
@@ -43,7 +53,15 @@ public sealed class RepositorioSaudeSqlite(FabricaConexaoSqlite fabricaConexao) 
             ("$iniciaEm", ConversorSqlite.Texto(saude.Periodo.IniciaEm)!),
             ("$terminaEm", ConversorSqlite.Texto(saude.Periodo.TerminaEm)!),
             ("$contato", saude.Contato),
-            ("$dataCancelamento", ConversorSqlite.Nulo(ConversorSqlite.Texto(saude.DataCancelamento))));
+            ("$dataCancelamento", ConversorSqlite.Nulo(ConversorSqlite.Texto(saude.DataCancelamento))),
+            ("$mensalidadeValor", ConversorSqlite.Nulo(ConversorSqlite.Valor(saude.Plano.Mensalidade))),
+            ("$mensalidadeMoeda", ConversorSqlite.Nulo(ConversorSqlite.Moeda(saude.Plano.Mensalidade))),
+            ("$diaVencimento", saude.Plano.DiaVencimento),
+            ("$mensalidadesDesde", ConversorSqlite.Nulo(ConversorSqlite.Texto(saude.Plano.Desde))),
+            ("$mensalidadesLancadasAte", ConversorSqlite.Nulo(ConversorSqlite.Texto(saude.MensalidadesLancadasAte))),
+            ("$beneficiarios", saude.Plano.Beneficiarios),
+            ("$carencias", saude.Plano.Carencias),
+            ("$cnpjOperadora", saude.Plano.CnpjOperadora));
     }
 
     public void Excluir(SaudeId id) =>
