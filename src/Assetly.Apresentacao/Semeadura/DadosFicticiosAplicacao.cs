@@ -79,9 +79,35 @@ internal static class DadosFicticiosAplicacao
         PopularVeiculo(contexto, bens, hoje);
         PopularImoveis(contexto, bens, hoje);
         PopularModoFamiliaENotas(contexto, hoje, titular);
+        PopularFamilia(contexto, hoje, titular);
         DadosFicticiosFinanceiro.PopularSeNecessario(contexto, hoje, titular);
 
         contexto.GerarAlertasAutomaticos().Executar(hoje);
+    }
+
+    /// <summary>Dados das pessoas (CPF fictício válido, dependente no IR) e a agenda de saúde da família.</summary>
+    private static void PopularFamilia(ContextoAplicacao contexto, DateOnly hoje, Bem titular)
+    {
+        var familia = contexto.Familia();
+        if (familia.Compromissos().Count > 0)
+        {
+            return;
+        }
+
+        familia.SalvarDados(new Aplicacao.Repositorio.DadosPessoa(titular.Id, "52998224725", hoje.AddYears(-41), "titular", false), hoje);
+        if (BensPorNome(contexto.RepositorioBem).TryGetValue("Dependente demo", out var dependente))
+        {
+            familia.SalvarDados(new Aplicacao.Repositorio.DadosPessoa(dependente.Id, "11144477735", hoje.AddYears(-12), "filho(a)", true), hoje);
+            familia.SalvarCompromisso(new Aplicacao.Repositorio.CompromissoSaude(Guid.Empty, dependente.Id, Aplicacao.Repositorio.TipoCompromissoSaude.Vacina,
+                "Reforço da vacina dT", hoje.AddDays(12), hoje.AddYears(10), "Posto de saúde demo", false));
+        }
+
+        familia.SalvarCompromisso(new Aplicacao.Repositorio.CompromissoSaude(Guid.Empty, titular.Id, Aplicacao.Repositorio.TipoCompromissoSaude.Consulta,
+            "Dermatologista (retorno anual)", hoje.AddDays(4), null, "Clínica demo", false));
+        familia.SalvarCompromisso(new Aplicacao.Repositorio.CompromissoSaude(Guid.Empty, titular.Id, Aplicacao.Repositorio.TipoCompromissoSaude.Receita,
+            "Receita de remédio controlado", hoje.AddDays(-20), hoje.AddDays(10), "Dra. Demo", false));
+        familia.SalvarCompromisso(new Aplicacao.Repositorio.CompromissoSaude(Guid.Empty, titular.Id, Aplicacao.Repositorio.TipoCompromissoSaude.Exame,
+            "Exames de rotina", hoje.AddDays(-40), null, "Laboratório demo", true));
     }
 
     /// <summary>Modo família (responsável por bem) e uma nota fiscal eletrônica com chave de acesso e link de consulta.</summary>

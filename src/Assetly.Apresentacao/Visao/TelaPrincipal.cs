@@ -104,6 +104,7 @@ internal sealed class TelaPrincipal
         _modulos.Add(new ModuloAlertas(_contexto));
         _modulos.Add(new ModuloSaude(_contexto));
         _modulos.Add(new ModuloGastosSaude(_contexto));
+        _modulos.Add(new ModuloSaudeFamilia(_contexto));
         _modulos.Add(ModulosVeiculoImovel.Automoveis(_contexto));
         _modulos.Add(ModulosVeiculoImovel.Imoveis(_contexto));
         _modulos.Add(new ModuloBackup(_contexto));
@@ -148,6 +149,7 @@ internal sealed class TelaPrincipal
             var hoje = ContextoApoio.Hoje();
             _contexto.LixeiraBens().EsvaziarVencidos(hoje);
             _contexto.ExclusoesRecentes().EsvaziarVencidas(DateTimeOffset.Now);
+            ModuloAgenda.ExportarAutomaticamente(_contexto);
             _contexto.LancarMensalidadesConvenios().Executar(hoje);
             _contexto.GerarAlertasAutomaticos().Executar(hoje);
             _diaDosAlertas = hoje;
@@ -518,6 +520,7 @@ internal sealed class TelaPrincipal
         "Automóveis" => "",
         "Imóveis" => "",
         "Backup" => "",
+        "Saúde da família" => "\uE95E",
         "Configurações" => "",
         _ => ""
     };

@@ -87,6 +87,8 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
         public List<(BemId Bem, DocumentoId Documento)> Fotos { get; } = [];
         public List<ContratoAluguel> Contratos { get; } = [];
         public List<VendaBem> Vendas { get; } = [];
+        public List<DadosPessoa> Pessoas { get; } = [];
+        public List<CompromissoSaude> Compromissos { get; } = [];
         public List<Abastecimento> Abastecimentos { get; } = [];
         public List<Imovel> Imoveis { get; } = [];
         public List<Despesa> Despesas { get; } = [];
@@ -148,6 +150,11 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
             Enum.Parse<IndiceReajuste>(S(e, "indice") ?? nameof(IndiceReajuste.Nenhum)), D(e, "ultimoReajuste"),
             e.TryGetProperty("inquilinoPj", out var pj) && pj.ValueKind == JsonValueKind.True)));
         Cada(conteudo, "vendas", e => lote.Vendas.Add(new VendaBem(new BemId(G(e, "bemId")), ExigirValor(D(e, "vendidoEm"), "vendidoEm"), Exigir(M(e, "valor"), "valor"))));
+        Cada(conteudo, "pessoas", e => lote.Pessoas.Add(new DadosPessoa(new BemId(G(e, "bemId")), S(e, "cpf") ?? string.Empty, D(e, "nascimento"),
+            S(e, "parentesco") ?? string.Empty, e.TryGetProperty("dependenteIr", out var dependente) && dependente.ValueKind == JsonValueKind.True)));
+        Cada(conteudo, "compromissosSaude", e => lote.Compromissos.Add(new CompromissoSaude(G(e, "id"), new BemId(G(e, "bemId")),
+            E<TipoCompromissoSaude>(e, "tipo"), S(e, "descricao") ?? string.Empty, ExigirValor(D(e, "data"), "data"), D(e, "validoAte"), S(e, "local") ?? string.Empty,
+            e.TryGetProperty("concluido", out var concluido) && concluido.ValueKind == JsonValueKind.True)));
         Cada(conteudo, "fotos", e => lote.Fotos.Add((new BemId(G(e, "bemId")), new DocumentoId(G(e, "documentoId")))));
         Cada(conteudo, "fipe", e => lote.Fipe.Add(new VinculoFipe(new BemId(G(e, "bemId")), E<Servico.TipoVeiculoFipe>(e, "tipo"),
             S(e, "codigo") ?? string.Empty, S(e, "ano") ?? string.Empty, S(e, "descricao") ?? string.Empty, Dec(e, "valor"),
@@ -233,6 +240,16 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
         if (_dados.Vendas is { } repositorioVendas)
         {
             GravarLigados(lote.Vendas, v => v.Bem, repositorioVendas.Salvar);
+        }
+
+        if (_dados.Pessoas is { } repositorioPessoas)
+        {
+            GravarLigados(lote.Pessoas, p => p.Pessoa, repositorioPessoas.Salvar);
+        }
+
+        if (_dados.CompromissosSaude is { } repositorioCompromissos)
+        {
+            GravarLigados(lote.Compromissos, c => c.Pessoa, repositorioCompromissos.Salvar);
         }
         GravarLigados(lote.Imoveis, i => i.BemId, _dados.Imoveis.Salvar);
         GravarLigados(lote.Garantias, g => g.BemId, _dados.Garantias.Salvar);

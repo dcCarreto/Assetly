@@ -19,4 +19,6 @@ public sealed record FonteDados(
     IRepositorioFotosBens? Fotos = null,
     IRepositorioTextoDocumentos? TextosDocumentos = null,
     IRepositorioContratosAluguel? Contratos = null,
-    IRepositorioVendasBens? Vendas = null);
+    IRepositorioVendasBens? Vendas = null,
+    IRepositorioPessoas? Pessoas = null,
+    IRepositorioCompromissosSaude? CompromissosSaude = null);

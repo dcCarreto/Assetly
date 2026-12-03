@@ -202,6 +202,23 @@ public sealed class ExportarDados(FonteDados dados, TimeProvider? relogio = null
             conteudo["vendas"] = vendas.Select(v => new { bemId = v.Bem.Valor, vendidoEm = v.VendidoEm, valor = D(v.Valor) }).ToList();
         }
 
+        var pessoas = _dados.Pessoas?.Listar().Where(p => Do(p.Pessoa)).OrderBy(p => p.Pessoa.Valor).ToList() ?? [];
+        if (pessoas.Count > 0)
+        {
+            conteudo["pessoas"] = pessoas.Select(p => new { bemId = p.Pessoa.Valor, cpf = p.Cpf, nascimento = p.Nascimento, parentesco = p.Parentesco, dependenteIr = p.DependenteIr })
+                .ToList();
+        }
+
+        var compromissos = _dados.CompromissosSaude?.Listar().Where(c => Do(c.Pessoa)).OrderBy(c => c.Id).ToList() ?? [];
+        if (compromissos.Count > 0)
+        {
+            conteudo["compromissosSaude"] = compromissos.Select(c => new
+            {
+                id = c.Id, bemId = c.Pessoa.Valor, tipo = c.Tipo.ToString(), descricao = c.Descricao, data = c.Data, validoAte = c.ValidoAte, local = c.Local,
+                concluido = c.Concluido
+            }).ToList();
+        }
+
         var fotos = _dados.Fotos?.Listar().Where(f => Do(f.Key)).OrderBy(f => f.Key.Valor).ToList() ?? [];
         if (fotos.Count > 0)
         {

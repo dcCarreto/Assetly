@@ -54,6 +54,31 @@ public sealed class AgendaVencimentos(FonteDados dados)
             Adicionar($"documento-{d.Id.Valor}", d.ValidoAte, $"Vence: {d.Nome.Valor}", Nome(d.BemId), "Documentos", atrasavel: true);
         }
 
+        foreach (var c in _dados.CompromissosSaude?.Listar() ?? [])
+        {
+            var titulo = c.Tipo switch
+            {
+                Repositorio.TipoCompromissoSaude.Vacina => $"Vacina: {c.Descricao}",
+                Repositorio.TipoCompromissoSaude.Receita => $"Receita: {c.Descricao}",
+                Repositorio.TipoCompromissoSaude.Exame => $"Exame: {c.Descricao}",
+                Repositorio.TipoCompromissoSaude.Retorno => $"Retorno: {c.Descricao}",
+                _ => $"Consulta: {c.Descricao}"
+            };
+            Adicionar($"saude-{c.Id}", c.Data, titulo, $"{Nome(c.Pessoa)}{(c.Local.Length > 0 ? $" · {c.Local}" : string.Empty)}", "Saúde da família", !c.Concluido,
+                atrasavel: true);
+            if (c.ValidoAte is { } validade && !c.Concluido)
+            {
+                Adicionar($"saude-validade-{c.Id}", validade, $"Vence: {c.Descricao}", Nome(c.Pessoa), "Saúde da família");
+            }
+        }
+
+        // Dependente no IR: aviso no ano em que completa 21 anos (limite, salvo se estuda).
+        foreach (var p in _dados.Pessoas?.Listar().Where(p => p.DependenteIr && p.Nascimento is not null) ?? [])
+        {
+            Adicionar($"dependente-{p.Pessoa.Valor}", p.Nascimento!.Value.AddYears(Familia.IdadeLimiteDependente), $"{Nome(p.Pessoa)} faz {Familia.IdadeLimiteDependente} anos",
+                "limite de dependente no IR (até 24 se estuda)", "Saúde da família");
+        }
+
         foreach (var s in _dados.Convenios.Listar().Where(s => s.StatusEm(de) != StatusSaude.Cancelada))
         {
             Adicionar($"convenio-{s.Id.Valor}", s.Periodo.TerminaEm, $"Fim do convênio {s.Fornecedor}", Nome(s.BemId), "Convênios");

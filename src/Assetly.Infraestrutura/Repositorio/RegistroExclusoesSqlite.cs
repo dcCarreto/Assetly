@@ -16,22 +16,37 @@ public sealed class RegistroExclusoesSqlite(FabricaConexaoSqlite fabricaConexao)
     /// <summary>Tabelas que não são dados do usuário (configurações, caches de serviços online, controle interno).</summary>
     private static readonly HashSet<string> Ignoradas = new(StringComparer.OrdinalIgnoreCase)
     {
-        "exclusoes", "exclusoes_registros", "historico", "schema_migrations", "lixeira", "antecedencias", "cambio", "feriados",
+        "exclusoes", "exclusoes_registros", "historico", "dispositivo_atual", "schema_migrations", "lixeira", "antecedencias", "cambio", "feriados",
         "indices_economicos", "servicos_online", "configuracao_backup", "configuracao_preferencias", "configuracao_sincronizacao"
     };
+
+    /// <summary>Tabelas que mudam sozinhas o tempo todo (geradas pelo programa): ficam fora do histórico.</summary>
+    private static readonly HashSet<string> ForaDoHistorico = new(StringComparer.OrdinalIgnoreCase) { "alertas", "documentos_texto" };
+
+    /// <summary>Histórico guardado (o mais antigo é apagado a cada abertura).</summary>
+    public const int AnosHistorico = 2;
 
     private readonly FabricaConexaoSqlite _fabrica = fabricaConexao ?? throw new ArgumentNullException(nameof(fabricaConexao));
     private Guid? _loteAtivo;
 
     /// <summary>Recria os gatilhos com as colunas atuais de cada tabela (rodar depois das migrações) e encerra um lote que
     /// ficou ativo porque o programa caiu no meio de uma exclusão.</summary>
-    public static void InstalarGatilhos(FabricaConexaoSqlite fabrica)
+    public static void InstalarGatilhos(FabricaConexaoSqlite fabrica, string? dispositivo = null)
     {
         using var conexao = fabrica.Abrir();
         using var transacao = conexao.BeginTransaction();
+        Executar(conexao, transacao, "INSERT INTO dispositivo_atual (id, nome) VALUES (1, $nome) ON CONFLICT(id) DO UPDATE SET nome = excluded.nome",
+            ("$nome", dispositivo ?? Environment.MachineName));
+        Executar(conexao, transacao, $"DELETE FROM historico WHERE em < datetime('now', '-{AnosHistorico} years')");
         foreach (var tabela in Tabelas(conexao, transacao).Where(t => !Ignoradas.Contains(t)))
         {
-            var linha = "json_object(" + string.Join(", ", Colunas(conexao, transacao, tabela).Select(c => $"'{c.Nome}', OLD.\"{c.Nome}\"")) + ")";
+            var colunas = Colunas(conexao, transacao, tabela);
+            var linha = "json_object(" + string.Join(", ", colunas.Select(c => $"'{c.Nome}', OLD.\"{c.Nome}\"")) + ")";
+            if (!ForaDoHistorico.Contains(tabela))
+            {
+                InstalarHistorico(conexao, transacao, tabela, colunas);
+            }
+
             foreach (var (acao, evento) in new[] { ("d", "DELETE"), ("u", "UPDATE") })
             {
                 Executar(conexao, transacao, $"DROP TRIGGER IF EXISTS desfazer_{acao}_{tabela}");
@@ -57,7 +72,7 @@ public sealed class RegistroExclusoesSqlite(FabricaConexaoSqlite fabricaConexao)
         var gatilhos = new List<string>();
         using (var comando = conexao.CreateCommand())
         {
-            comando.CommandText = "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'desfazer!_%' ESCAPE '!'";
+            comando.CommandText = "SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE 'desfazer!_%' ESCAPE '!' OR name LIKE 'historico!_%' ESCAPE '!')";
             using var leitor = comando.ExecuteReader();
             while (leitor.Read())
             {
@@ -68,6 +83,31 @@ public sealed class RegistroExclusoesSqlite(FabricaConexaoSqlite fabricaConexao)
         foreach (var gatilho in gatilhos)
         {
             Executar(conexao, $"DROP TRIGGER IF EXISTS \"{gatilho}\"");
+        }
+    }
+
+    /// <summary>Gatilhos que anotam quem (qual computador) criou, alterou ou excluiu cada registro, e quando.</summary>
+    private static void InstalarHistorico(SqliteConnection conexao, SqliteTransaction transacao, string tabela, List<(string Nome, bool Chave)> colunas)
+    {
+        var chave = colunas.Where(c => c.Chave).Select(c => c.Nome).ToList();
+        if (chave.Count == 0)
+        {
+            return;
+        }
+
+        string Id(string linha) => string.Join(" || '|' || ", chave.Select(c => $"{linha}.\"{c}\""));
+        string Bem(string linha) => colunas.Any(c => c.Nome == "bem_id") ? $"{linha}.\"bem_id\"" : tabela == "bens" ? $"{linha}.\"id\"" : "NULL";
+        foreach (var (acao, evento, linha) in new[] { ("i", "INSERT", "NEW"), ("u", "UPDATE", "NEW"), ("d", "DELETE", "OLD") })
+        {
+            Executar(conexao, transacao, $"DROP TRIGGER IF EXISTS historico_{acao}_{tabela}");
+            Executar(conexao, transacao, $"""
+                CREATE TRIGGER historico_{acao}_{tabela} AFTER {evento} ON "{tabela}"
+                BEGIN
+                    INSERT INTO historico (tabela, registro_id, bem_id, acao, em, dispositivo)
+                    VALUES ('{tabela}', {Id(linha)}, {Bem(linha)}, '{acao.ToUpperInvariant()}', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
+                        COALESCE((SELECT nome FROM dispositivo_atual WHERE id = 1), ''));
+                END
+                """);
         }
     }
 

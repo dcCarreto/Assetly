@@ -127,7 +127,7 @@ internal sealed class PaginaImoveis : IPagina
             return;
         }
 
-        var meses = _contexto.AluguelImovel().CarneLeao(escolhido, _contexto.LivroCaixa().Movimentos());
+        var meses = _contexto.AluguelImovel().CarneLeao(escolhido, _contexto.LivroCaixa().Movimentos(), _contexto.Familia().DependentesNoIr());
         var texto = Aplicacao.Financeiro.AluguelImovel.CarneLeaoParaTexto(escolhido, meses);
         var darfs = meses.Where(m => m.Darf > 0).ToList();
         var escolha = MostrarEscolha("Carnê-leão do aluguel", texto, "Imprimir ou salvar em PDF", darfs.Count > 0 ? $"Lançar {darfs.Count} DARF(s) a pagar" : "Fechar", "Fechar");

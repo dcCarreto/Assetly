@@ -32,11 +32,12 @@ internal static class RelatorioIrpfApoio
         var financeiro = contexto.Investimentos().ResumoIr(escolhido);
         var movimentos = contexto.LivroCaixa().Movimentos();
         var nomes = contexto.RepositorioBem.Listar().ToDictionary(b => b.Id, b => b.Nome.Valor);
-        var complemento = Aplicacao.Financeiro.OutrasDeducoesIr.Calcular(escolhido, movimentos, id => nomes.GetValueOrDefault(id, "—")).ParaTexto()
+        var complemento = contexto.Familia().DependentesParaTexto(escolhido) + Aplicacao.Financeiro.OutrasDeducoesIr.Calcular(escolhido, movimentos, id => nomes.GetValueOrDefault(id, "—")).ParaTexto()
                           + Aplicacao.CasoDeUso.GanhoCapital.ParaTexto(contexto.GanhoCapital().DoAno(escolhido));
         if (contexto.AluguelImovel().Contratos().Count > 0)
         {
-            complemento += "\n" + Aplicacao.Financeiro.AluguelImovel.CarneLeaoParaTexto(escolhido, contexto.AluguelImovel().CarneLeao(escolhido, movimentos));
+            complemento += "\n" + Aplicacao.Financeiro.AluguelImovel.CarneLeaoParaTexto(escolhido,
+                contexto.AluguelImovel().CarneLeao(escolhido, movimentos, contexto.Familia().DependentesNoIr()));
         }
 
         var forma = MostrarEscolha("Relatório para o Imposto de Renda", "Como você quer o relatório?", "Imprimir ou salvar em PDF", "Salvar como texto", "Cancelar");

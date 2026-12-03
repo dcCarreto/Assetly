@@ -77,6 +77,12 @@ public sealed class ContextoAplicacao
 
     public IRepositorioVendasBens RepositorioVendasBens { get; }
 
+    public IRepositorioPessoas RepositorioPessoas { get; }
+
+    public IRepositorioCompromissosSaude RepositorioCompromissosSaude { get; }
+
+    public IRepositorioHistorico RepositorioHistorico { get; }
+
     /// <summary>Um por programa aberto: guarda qual exclusão está em andamento.</summary>
     public IRegistroExclusoes RegistroExclusoes { get; }
 
@@ -170,6 +176,9 @@ public sealed class ContextoAplicacao
         RepositorioTextoDocumentos = new RepositorioTextoDocumentosSqlite(fabricaConexao);
         RepositorioContratosAluguel = new RepositorioContratosAluguelSqlite(fabricaConexao);
         RepositorioVendasBens = new RepositorioVendasBensSqlite(fabricaConexao);
+        RepositorioPessoas = new RepositorioPessoasSqlite(fabricaConexao);
+        RepositorioCompromissosSaude = new RepositorioCompromissosSaudeSqlite(fabricaConexao);
+        RepositorioHistorico = new RepositorioHistoricoSqlite(fabricaConexao);
         RepositorioContaFinanceira = new RepositorioContaFinanceiraSqlite(fabricaConexao);
         RepositorioCategoria = new RepositorioCategoriaSqlite(fabricaConexao);
         RepositorioLancamento = new RepositorioLancamentoSqlite(fabricaConexao);
@@ -230,7 +239,10 @@ public sealed class ContextoAplicacao
         new(RepositorioBem, RepositorioGarantia, RepositorioManutencao, RepositorioDocumento, RepositorioAlerta, RepositorioSaude,
             RepositorioGastoSaude, RepositorioVeiculo, RepositorioAbastecimento, RepositorioImovel, RepositorioDespesa,
             new DadosFinanceiros(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta, RepositorioEmprestimo, RepositorioRegraCategorizacao),
-            RepositorioFipe, RepositorioFotosBens, RepositorioTextoDocumentos, RepositorioContratosAluguel, RepositorioVendasBens);
+            RepositorioFipe, RepositorioFotosBens, RepositorioTextoDocumentos, RepositorioContratosAluguel, RepositorioVendasBens,
+            RepositorioPessoas, RepositorioCompromissosSaude);
+
+    public Familia Familia() => new(RepositorioBem, RepositorioPessoas, RepositorioCompromissosSaude);
 
     public AluguelImovel AluguelImovel() => new(FonteFinanceira(), RepositorioContratosAluguel, RepositorioIndice, RepositorioImovel);
 

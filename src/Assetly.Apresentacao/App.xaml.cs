@@ -140,6 +140,21 @@ public partial class App : Application
 
             _atualizacoes.Iniciar();
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => _telaPrincipal.SincronizarAoAbrir());
+            if (_janela.IsVisible)
+            {
+                // Depois da janela à vista: o assistente no primeiro uso; senão, as novidades de uma versão nova.
+                Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => AcoesApoio.ExecutarComTratamento(() =>
+                {
+                    if (AssistentePrimeiroUso.Devido(_contexto))
+                    {
+                        AssistentePrimeiroUso.Mostrar(_contexto);
+                    }
+                    else
+                    {
+                        NovidadesApoio.MostrarSeNecessario(_contexto);
+                    }
+                }));
+            }
         }
         catch (Exception excecao) when (excecao is not OutOfMemoryException)
         {

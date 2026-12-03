@@ -147,6 +147,8 @@ internal sealed class ModuloBens : IModulo
         menu.Items.Add(ItemMenu("Marcar em manutenção", () => AlterarStatusBem(bem, StatusBem.EmManutencao),
             bem.Status is StatusBem.Ativo && bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(new Separator());
+        menu.Items.Add(ItemMenu("Histórico de alterações…", () =>
+            HistoricoDialogo.Mostrar(_contexto, $"Histórico: {bem.Nome.Valor}", _contexto.RepositorioHistorico.Listar(bem: bem.Id))));
         menu.Items.Add(ItemMenu("Registrar venda…", () => RegistrarVenda(bem), bem.Status != StatusBem.Descartado && bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(ItemMenu("Arquivar", () => AlterarStatusBem(bem, StatusBem.Arquivado),
             bem.Status is StatusBem.Ativo or StatusBem.EmManutencao && bem.Tipo != TipoBem.Pessoa));
@@ -296,6 +298,23 @@ internal sealed class ModuloBens : IModulo
 
             situacaoNota.Text = LeitorNotaImagem.Descrever(leitura) + " A imagem será anexada como nota fiscal ao salvar.";
         });
+        var dadosPessoa = bem is null ? null : _contexto.Familia().Dados(bem.Id);
+        var cpf = CampoTexto("CPF (para o IR de dependentes e de saúde)", dadosPessoa?.Cpf is { Length: 11 } c ? Dominio.Compartilhado.CpfCnpj.Formatar(c) : string.Empty);
+        var nascimento = DataPicker(dadosPessoa?.Nascimento);
+        var parentesco = CampoTexto("Titular, cônjuge, filho(a), pai, mãe...", dadosPessoa?.Parentesco);
+        var dependente = CaixaMarcacao("Dependente no Imposto de Renda", dadosPessoa?.DependenteIr ?? false);
+        var secaoPessoa = new StackPanel();
+        var gradePessoa = GradeFormulario();
+        AdicionarCampo(gradePessoa, 0, 0, "CPF", cpf);
+        AdicionarCampo(gradePessoa, 0, 1, "Nascimento", nascimento);
+        AdicionarCampo(gradePessoa, 1, 0, "Parentesco", parentesco);
+        AdicionarCampo(gradePessoa, 1, 1, "Imposto de Renda", dependente);
+        secaoPessoa.Children.Add(gradePessoa);
+        // O bloco inteiro (rótulo + campos) aparece só para o tipo Pessoa.
+        void AjustarPessoa() => ((secaoPessoa.Parent as UIElement) ?? secaoPessoa).Visibility =
+            ValorEnum<TipoBem>(tipo) == TipoBem.Pessoa ? Visibility.Visible : Visibility.Collapsed;
+        tipo.SelectionChanged += (_, _) => AjustarPessoa();
+        AjustarPessoa();
         var garantiaLegal = CaixaMarcacao($"Registrar a garantia legal de {GarantiaLegalDias} dias (Código de Defesa do Consumidor) a partir da compra", true);
         garantiaLegal.ToolTip = "Todo produto durável tem 90 dias de garantia legal, mesmo sem garantia do fabricante. Só vale com a data de compra.";
         garantiaLegal.Visibility = bem is null ? Visibility.Visible : Visibility.Collapsed;
@@ -307,17 +326,19 @@ internal sealed class ModuloBens : IModulo
         AdicionarCampo(grade, 2, 1, "Modelo", modelo);
         AdicionarCampo(grade, 3, 0, "Número de série", numeroSerie);
         AdicionarCampo(grade, 3, 1, "Localização", localizacao);
-        AdicionarSecao(grade, 4, "Compra");
-        AdicionarCampo(grade, 5, 0, "Data de compra", compradoEm);
-        AdicionarCampo(grade, 5, 1, "Preço de compra", preco);
-        AdicionarCampo(grade, 6, 0, "Moeda", moeda);
-        AdicionarCampo(grade, 6, 1, "Loja", loja);
-        AdicionarCampo(grade, 7, 0, "Nota fiscal", UiApoio.Coluna(6, lerNota, situacaoNota, garantiaLegal), ocupaLinhaToda: true);
-        AdicionarSecao(grade, 8, "Valor atual (opcional)");
-        AdicionarCampo(grade, 9, 0, "Valor atual informado", valorAtual);
-        AdicionarCampo(grade, 9, 1, "Avaliado em (vazio = hoje)", avaliadoEm);
-        AdicionarCampo(grade, 10, 0, "Depreciação própria (% ao ano)", taxa);
-        AdicionarCampo(grade, 11, 0, "Observações", observacoes, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 4, 0, "Dados da pessoa", secaoPessoa, ocupaLinhaToda: true);
+        AjustarPessoa();
+        AdicionarSecao(grade, 5, "Compra");
+        AdicionarCampo(grade, 6, 0, "Data de compra", compradoEm);
+        AdicionarCampo(grade, 6, 1, "Preço de compra", preco);
+        AdicionarCampo(grade, 7, 0, "Moeda", moeda);
+        AdicionarCampo(grade, 7, 1, "Loja", loja);
+        AdicionarCampo(grade, 8, 0, "Nota fiscal", UiApoio.Coluna(6, lerNota, situacaoNota, garantiaLegal), ocupaLinhaToda: true);
+        AdicionarSecao(grade, 9, "Valor atual (opcional)");
+        AdicionarCampo(grade, 10, 0, "Valor atual informado", valorAtual);
+        AdicionarCampo(grade, 10, 1, "Avaliado em (vazio = hoje)", avaliadoEm);
+        AdicionarCampo(grade, 11, 0, "Depreciação própria (% ao ano)", taxa);
+        AdicionarCampo(grade, 12, 0, "Observações", observacoes, ocupaLinhaToda: true);
         lerNota.HorizontalAlignment = HorizontalAlignment.Left;
 
         var salvou = MostrarFormulario(bem is null ? "Novo bem" : "Editar bem", grade, () =>
@@ -334,6 +355,12 @@ internal sealed class ModuloBens : IModulo
                     observacoes.Text, responsavelValor, inventarioValor, valorAtualValor, ValorData(avaliadoEm), taxaValor))
                 : _contexto.EditarBem().Executar(new EditarBemComando(bem.Id, nome.Text, ValorEnum<TipoBem>(tipo), compradoEmValor, precoValor, moedaValor,
                     observacoes.Text, responsavelValor, inventarioValor, valorAtualValor, ValorData(avaliadoEm), taxaValor));
+            if (salvo.Tipo == TipoBem.Pessoa)
+            {
+                _contexto.Familia().SalvarDados(new Aplicacao.Repositorio.DadosPessoa(salvo.Id, cpf.Text, ValorData(nascimento), parentesco.Text,
+                    dependente.IsChecked == true), ContextoApoio.Hoje());
+            }
+
             if (bem is null && garantiaLegal.IsChecked == true && compradoEmValor is { } compra && salvo.Tipo is not (TipoBem.Pessoa or TipoBem.Imovel))
             {
                 _contexto.RegistrarGarantia().Executar(new RegistrarGarantiaComando(salvo.Id, Dominio.Garantia.TipoGarantia.Legal,

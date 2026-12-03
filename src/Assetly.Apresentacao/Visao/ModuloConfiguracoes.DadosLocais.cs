@@ -32,7 +32,11 @@ internal sealed partial class ModuloConfiguracoes
         importar.ToolTip = "Traz de volta um arquivo gerado por \"Exportar todos os dados\": registros novos são criados e os existentes, atualizados. Nada é apagado.";
         var lixeira = BotaoSecundario("Lixeira…", () => LixeiraDialogo.Mostrar(_contexto));
         lixeira.ToolTip = "O que foi excluído nos últimos 30 dias, para restaurar.";
-        var botoes = UiApoio.Linha(8, exportar, importar, lixeira);
+        var historico = BotaoSecundario("Histórico…", () =>
+            HistoricoDialogo.Mostrar(_contexto, "Histórico de alterações", _contexto.RepositorioHistorico.Listar()));
+        historico.ToolTip = "As últimas alterações: quando e em qual computador.";
+        var assistente = BotaoSecundario("Assistente de primeiro uso…", () => AssistentePrimeiroUso.Mostrar(_contexto));
+        var botoes = UiApoio.Linha(8, exportar, importar, lixeira, historico, assistente);
         botoes.HorizontalAlignment = HorizontalAlignment.Left;
         return CardConfiguracao("Dados locais", UiApoio.Coluna(12, linhas, nota, botoes));
     }

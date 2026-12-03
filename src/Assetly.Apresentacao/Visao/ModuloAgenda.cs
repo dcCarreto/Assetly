@@ -52,6 +52,9 @@ internal sealed class ModuloAgenda : IModulo
         TabelaApoio.ConfigurarLinhas<AgendaLinha>(_tabela, l => l.LinhaClasse, null, l => _irParaModulo(l.Modulo));
 
         var (direita, busca) = CabecalhoBuscaCriacao("Buscar na agenda", "Exportar para o calendário", ExportarIcs);
+        var sempre = BotaoSecundario("Manter sempre atualizado…", ConfigurarExportacaoAutomatica);
+        sempre.ToolTip = "Regrava o .ics numa pasta sua a cada mudança — numa pasta da nuvem, o calendário do celular fica em dia.";
+        ((Panel)direita).Children.Insert(1, sempre);
         busca.Width = 170;
         _filtro = new FiltroTabela<AgendaLinha>(_tabela, l => l.Chave, l => $"{l.Titulo} {l.Detalhe} {l.Modulo}",
         [
@@ -93,6 +96,72 @@ internal sealed class ModuloAgenda : IModulo
     }
 
     /// <summary>Salva um .ics com o que está em aberto daqui a um ano (lembrete na véspera), para importar no calendário.</summary>
+    /// <summary>Pasta escolhida para o .ics ser regravado a cada mudança (opcional, só neste computador).</summary>
+    private static string ArquivoConfiguracao(ContextoAplicacao contexto) =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(contexto.Bloqueio.Arquivo))!, "agenda-ics.txt");
+
+    internal static string? PastaAutomatica(ContextoAplicacao contexto) =>
+        File.Exists(ArquivoConfiguracao(contexto)) && File.ReadAllText(ArquivoConfiguracao(contexto)).Trim() is { Length: > 0 } pasta ? pasta : null;
+
+    /// <summary>Com a opção ligada, regrava "Assetly-agenda.ics" na pasta escolhida (os mesmos eventos são atualizados no
+    /// calendário que assina o arquivo). Falhas (pasta fora do ar) não interrompem nada.</summary>
+    internal static void ExportarAutomaticamente(ContextoAplicacao contexto)
+    {
+        if (PastaAutomatica(contexto) is not { } pasta || !Directory.Exists(pasta))
+        {
+            return;
+        }
+
+        try
+        {
+            var hoje = ContextoApoio.Hoje();
+            var eventos = contexto.AgendaVencimentos().Eventos(hoje.AddDays(-DiasPassados), hoje.AddDays(DiasFuturos));
+            var arquivo = Path.Combine(pasta, "Assetly-agenda.ics");
+            var conteudo = AgendaVencimentos.ParaIcs(eventos, DateTimeOffset.Now);
+            // Só regrava quando muda (fora a data de geração), para não acordar a nuvem a cada ciclo.
+            string SemCarimbo(string texto) => string.Join("\r\n", texto.Split("\r\n").Where(l => !l.StartsWith("DTSTAMP", StringComparison.Ordinal)));
+            if (!File.Exists(arquivo) || SemCarimbo(File.ReadAllText(arquivo)) != SemCarimbo(conteudo))
+            {
+                File.WriteAllText(arquivo, conteudo, new UTF8Encoding(false));
+            }
+        }
+        catch (Exception excecao) when (excecao is IOException or UnauthorizedAccessException)
+        {
+            RegistroErros.Registrar("Não foi possível atualizar o .ics da agenda", excecao);
+        }
+    }
+
+    private void ConfigurarExportacaoAutomatica()
+    {
+        var atual = PastaAutomatica(_contexto);
+        if (atual is not null)
+        {
+            var escolha = MostrarEscolha("Calendário sempre atualizado", $"O arquivo Assetly-agenda.ics é regravado a cada mudança em:\n{atual}",
+                "Trocar a pasta", "Desligar", "Fechar");
+            if (escolha == 1)
+            {
+                File.Delete(ArquivoConfiguracao(_contexto));
+                return;
+            }
+
+            if (escolha != 0)
+            {
+                return;
+            }
+        }
+
+        var pasta = SelecionarPasta("Pasta para o calendário (uma pasta do OneDrive ou Google Drive permite abrir no celular)", atual);
+        if (pasta is null)
+        {
+            return;
+        }
+
+        File.WriteAllText(ArquivoConfiguracao(_contexto), pasta);
+        ExportarAutomaticamente(_contexto);
+        MostrarInformacao("Calendário sempre atualizado", "Pronto: Assetly-agenda.ics fica sempre em dia nessa pasta. Importe-o uma vez no calendário " +
+            "(ou assine o arquivo, se o seu calendário permitir); exportar de novo atualiza os mesmos eventos, sem duplicar.");
+    }
+
     private void ExportarIcs()
     {
         var dialogo = new Microsoft.Win32.SaveFileDialog
