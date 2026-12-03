@@ -64,12 +64,12 @@ internal sealed partial class ModuloConfiguracoes
     private static UIElement LinhaPasta(string rotulo, string pasta, string caminhoExibido)
     {
         var recursos = Application.Current.Resources;
-        var rotuloTexto = new TextBlock { Text = rotulo.ToUpperInvariant(), Style = (Style)recursos["RotuloKpiStyle"], Width = 150, VerticalAlignment = VerticalAlignment.Center };
+        var rotuloTexto = new TextBlock { Text = rotulo, Style = (Style)recursos["RotuloKpiStyle"], Width = 150, VerticalAlignment = VerticalAlignment.Center };
         var caminhoTexto = new TextBlock
         {
             Text = caminhoExibido,
             ToolTip = caminhoExibido,
-            FontFamily = (FontFamily)recursos["FontMono"],
+            FontFamily = (FontFamily)recursos["FontUi"],
             FontSize = 11.5,
             Foreground = (Brush)recursos["TextBody"],
             TextTrimming = TextTrimming.CharacterEllipsis,

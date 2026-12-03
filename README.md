@@ -92,7 +92,7 @@ O foco do projeto é simples:
 - **Sincronização opcional entre computadores** por uma pasta do OneDrive, Google Drive ou Dropbox — sem servidor do Assetly, com escolha de qual versão manter quando os dois lados mudam.
 - **Exportação**: qualquer tabela para CSV (abre direto no Excel) e todos os dados para JSON (que também pode ser importado de volta).
 - Tabelas com busca, filtros, ordenação por coluna e atalhos de teclado.
-- Tema escuro ou claro, quatro cores de destaque, densidade das tabelas e módulos reordenáveis/ocultáveis.
+- Visual escuro com as cores da logo, barra lateral com os módulos em grupos (Início, Patrimônio, Dinheiro, Saúde), quatro cores de destaque, densidade das tabelas e módulos reordenáveis/ocultáveis.
 - Valores em formato brasileiro (`1.234,56`) e totais separados por moeda.
 - Registro local de erros para diagnóstico, sem envio para lugar nenhum.
 - Ambiente de produção local e ambiente de teste isolado com dados fictícios e anexos reais.
@@ -476,7 +476,7 @@ O módulo `Patrimônio` mostra quanto os bens em uso custaram, quanto valem hoje
 - **Serviços online**: tudo o que o Assetly pode buscar na internet, num lugar só — cotações e índices (Yahoo Finance, Banco Central), câmbio (Banco Central), tabela FIPE (Parallelum), feriados (BrasilAPI), CEP (ViaCEP) e CNPJ (BrasilAPI). Cada um mostra o que é enviado e a quem, a última consulta, `Obter agora` e a opção de buscar sozinho (liga e desliga a qualquer momento). Tudo desligado por padrão: sem clicar num botão de consulta ou ligar a opção, o Assetly não acessa a internet (fora as atualizações do programa, que têm a própria opção). O botão de cada serviço também fica onde ele é usado: `Buscar` ao lado do CEP (imóveis) e do CNPJ (gastos de saúde, investimentos), `Tabela FIPE` em Automóveis › Veículos e `Atualizar câmbio` em Patrimônio.
 - **Windows Hello**: com um PIN definido, `Desbloquear também com o Windows Hello` pede o rosto, a digital ou o PIN do Windows ao abrir o Assetly; cancelando, o PIN do Assetly continua valendo.
 
-Em `Configurações` você escolhe tema (escuro ou claro), cor de destaque, densidade das tabelas, ordem e visibilidade dos módulos na barra lateral, o módulo que abre ao iniciar e o intervalo de atualização automática. O card `Dados locais` mostra onde ficam o banco, os documentos e o registro de erros, com botões para abrir cada pasta. Ali também ficam `Exportar todos os dados (JSON)…` e `Importar dados (JSON)…` — a importação cria os registros novos e atualiza os que já existem (pelo identificador de cada um), sem apagar nada, e guarda antes uma cópia do estado atual na pasta de segurança; o JSON não traz os arquivos dos documentos (os que não estiverem neste computador ficam como ausentes). Toda tabela tem o botão `Exportar CSV` (exporta exatamente as linhas visíveis, com o filtro e a busca atuais).
+Em `Configurações` você escolhe a cor de destaque, a densidade das tabelas, a ordem e a visibilidade dos módulos na barra lateral (a ordem vale dentro de cada grupo), o módulo que abre ao iniciar e o intervalo de atualização automática. O card `Dados locais` mostra onde ficam o banco, os documentos e o registro de erros, com botões para abrir cada pasta. Ali também ficam `Exportar todos os dados (JSON)…` e `Importar dados (JSON)…` — a importação cria os registros novos e atualiza os que já existem (pelo identificador de cada um), sem apagar nada, e guarda antes uma cópia do estado atual na pasta de segurança; o JSON não traz os arquivos dos documentos (os que não estiverem neste computador ficam como ausentes). Toda tabela tem o botão `Exportar CSV` (exporta exatamente as linhas visíveis, com o filtro e a busca atuais).
 
 No card `Segundo plano e privacidade`:
 
@@ -702,7 +702,7 @@ Para testar o instalador localmente, sem publicar nada (precisa do [Inno Setup 6
 ```powershell
 dotnet publish src\Assetly.Apresentacao -p:PublishProfile=win-x64 -p:Version=2026.11.23
 publicar\Assetly.exe --autoteste --relatorio=autoteste.txt --telas=telas   # código de saída 0 = tudo certo
-# --telas também desenha o tema claro, a largura mínima (980×670) e o banco vazio, em subpastas
+# --telas também desenha a largura mínima (980×670) e o banco vazio, em subpastas
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DVersao=2026.11.23 instalador\Assetly.iss
 # Saída: publicar\instalador\Assetly-Setup-2026.11.23.exe
 ```

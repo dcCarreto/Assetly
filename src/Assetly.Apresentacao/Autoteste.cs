@@ -74,18 +74,6 @@ internal static class Autoteste
             }
 
             Etapa("Telas (todos os módulos e abas)", () => DesenharTelas(contexto, pastaTelas));
-            Etapa("Telas no tema claro", () =>
-            {
-                AparenciaApoio.AplicarTema(Dominio.Preferencias.TemaVisual.Claro);
-                try
-                {
-                    return DesenharTelas(contexto, Subpasta(pastaTelas, "tema-claro"), formularios: false);
-                }
-                finally
-                {
-                    AparenciaApoio.AplicarTema(Dominio.Preferencias.TemaVisual.Escuro);
-                }
-            });
             Etapa($"Telas na largura mínima ({LarguraMinima}×{AlturaMinima})",
                 () => DesenharTelas(contexto, Subpasta(pastaTelas, "largura-minima"), formularios: false, LarguraMinima, AlturaMinima));
             Etapa("Telas com o banco vazio (primeiro uso)", () =>

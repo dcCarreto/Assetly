@@ -5,7 +5,7 @@ using Assetly.Dominio.Preferencias;
 
 namespace Assetly.Apresentacao.Visao;
 
-/// <summary>Aplica tema/cor de destaque/densidade em runtime. Boa parte do app (chrome da janela,
+/// <summary>Aplica cor de destaque/densidade em runtime. Boa parte do app (chrome da janela,
 /// menu lateral, cabeçalhos construídos em C#) lê `Application.Current.Resources[...]` uma única vez
 /// na construção — trocar só as entradas do dicionário não bastaria para reflear tudo, então quem
 /// chama <see cref="Aplicar"/> depois de um lançamento inicial também precisa reconstruir a árvore
@@ -17,15 +17,8 @@ internal static class AparenciaApoio
 {
     internal static void Aplicar(ConfiguracaoPreferencias preferencias)
     {
-        AplicarTema(preferencias.Tema);
         AplicarCorDestaque(preferencias.CorDestaque);
         AplicarDensidade(preferencias.DensidadeTabela);
-    }
-
-    internal static void AplicarTema(TemaVisual tema)
-    {
-        var arquivo = tema == TemaVisual.Claro ? "CoresClaro.xaml" : "Cores.xaml";
-        Application.Current.Resources.MergedDictionaries[0] = new ResourceDictionary { Source = UriTema(arquivo) };
     }
 
     internal static void AplicarCorDestaque(CorDestaque corDestaque)
@@ -33,58 +26,39 @@ internal static class AparenciaApoio
         var paleta = ObterPaletaAccent(corDestaque);
         var recursos = Application.Current.Resources;
         recursos["AccentPrimary"] = new SolidColorBrush(paleta.Principal);
-        recursos["AccentPrimaryHalo"] = new SolidColorBrush(paleta.Halo);
+        recursos["AccentPrimaryHalo"] = new SolidColorBrush(Color.FromArgb(0x33, paleta.Principal.R, paleta.Principal.G, paleta.Principal.B));
+        recursos["AccentSoft"] = new SolidColorBrush(Color.FromArgb(0x1F, paleta.Principal.R, paleta.Principal.G, paleta.Principal.B));
         recursos["SidebarIconSelected"] = new SolidColorBrush(paleta.Principal);
         recursos["InputFocusBorder"] = new SolidColorBrush(paleta.Principal);
         recursos["FocusHalo"] = new DropShadowEffect { Color = paleta.Principal, Opacity = 0.35, BlurRadius = 6, ShadowDepth = 0 };
         recursos["ButtonPrimaryText"] = new SolidColorBrush(paleta.TextoBotao);
-        recursos["PrimaryButtonGradient"] = Gradiente(paleta.GradienteInicio, paleta.GradienteFim);
-        recursos["PrimaryButtonHoverGradient"] = Gradiente(paleta.HoverInicio, paleta.HoverFim);
-        recursos["PrimaryButtonPressedGradient"] = Gradiente(paleta.PressedInicio, paleta.PressedFim);
+        recursos["PrimaryButtonGradient"] = Gradiente(paleta.Normal);
+        recursos["PrimaryButtonHoverGradient"] = Gradiente(paleta.Hover);
+        recursos["PrimaryButtonPressedGradient"] = Gradiente(paleta.Pressionado);
     }
 
     internal static void AplicarDensidade(DensidadeTabela densidadeTabela)
     {
         var recursos = Application.Current.Resources;
-        recursos["TabelaAlturaLinha"] = densidadeTabela == DensidadeTabela.Compacta ? 28d : 36d;
-        recursos["TabelaPaddingCelula"] = densidadeTabela == DensidadeTabela.Compacta ? new Thickness(8, 0, 8, 0) : new Thickness(10, 0, 10, 0);
+        recursos["TabelaAlturaLinha"] = densidadeTabela == DensidadeTabela.Compacta ? 30d : 38d;
+        recursos["TabelaPaddingCelula"] = densidadeTabela == DensidadeTabela.Compacta ? new Thickness(9, 0, 9, 0) : new Thickness(12, 0, 12, 0);
     }
 
-    private static Uri UriTema(string arquivo) => new($"pack://application:,,,/Assetly;component/Temas/{arquivo}", UriKind.Absolute);
+    /// <summary>Gradiente vertical (claro em cima) — o mesmo sentido de luz da logo.</summary>
+    private static LinearGradientBrush Gradiente((string Topo, string Base) cores) =>
+        new(Cor(cores.Topo), Cor(cores.Base), new Point(0, 0), new Point(0, 1));
 
-    private static LinearGradientBrush Gradiente(Color inicio, Color fim) =>
-        new(inicio, fim, new Point(0, 0), new Point(1, 0));
-
-    /// <summary>Presets de cor de destaque — Verde e Âmbar usam matizes deliberadamente distintos
-    /// das cores semânticas StatusOk/StatusAviso (verde-floresta e âmbar-dourado, respectivamente),
-    /// para não confundir "botão de ação" com "selo de status" na mesma tela.</summary>
+    /// <summary>Ciano é o teal da logo (padrão). Os outros presets usam matizes distintos das cores de status
+    /// (verde-lima, âmbar-laranja) para não confundir "botão de ação" com "selo de status" na mesma tela.</summary>
     private static PaletaAccent ObterPaletaAccent(CorDestaque corDestaque) => corDestaque switch
     {
-        CorDestaque.Violeta => new PaletaAccent(
-            Cor("#A78BFA"), CorComAlfa(0x33, "#A78BFA"), Cor("#2E1065"),
-            Cor("#A78BFA"), Cor("#7C3AED"), Cor("#C4B5FD"), Cor("#A78BFA"), Cor("#7C3AED"), Cor("#6D28D9")),
-        CorDestaque.Verde => new PaletaAccent(
-            Cor("#84CC16"), CorComAlfa(0x33, "#84CC16"), Cor("#1A2E05"),
-            Cor("#A3E635"), Cor("#65A30D"), Cor("#BEF264"), Cor("#84CC16"), Cor("#65A30D"), Cor("#4D7C0F")),
-        CorDestaque.Ambar => new PaletaAccent(
-            Cor("#F97316"), CorComAlfa(0x33, "#F97316"), Cor("#431407"),
-            Cor("#FB923C"), Cor("#EA580C"), Cor("#FDBA74"), Cor("#FB923C"), Cor("#EA580C"), Cor("#C2410C")),
-        _ => new PaletaAccent(
-            Cor("#2DD4BF"), CorComAlfa(0x33, "#2DD4BF"), Cor("#022C26"),
-            Cor("#14B8A6"), Cor("#0D9488"), Cor("#2DD4BF"), Cor("#14B8A6"), Cor("#0D9488"), Cor("#0F766E"))
+        CorDestaque.Violeta => new(Cor("#A78BFA"), Cor("#1E0B4B"), ("#B9A2FB", "#9A7AF7"), ("#CDBDFD", "#B09AFA"), ("#8B6CF0", "#7656E6")),
+        CorDestaque.Verde => new(Cor("#A3E635"), Cor("#1A2E05"), ("#B5EC55", "#98DB2C"), ("#C9F27F", "#AEE64A"), ("#84CC16", "#71B111")),
+        CorDestaque.Ambar => new(Cor("#FB923C"), Cor("#3A1204"), ("#FCA15A", "#F98A2E"), ("#FDBA74", "#FB9C4C"), ("#EA7A1E", "#D96A12")),
+        _ => new(Cor("#5CE0C6"), Cor("#03201B"), ("#6BE5CD", "#44D2B8"), ("#90EDCD", "#5CE0C6"), ("#34C9AE", "#1FAF98"))
     };
 
     private static Color Cor(string hex) => (Color)ColorConverter.ConvertFromString(hex)!;
 
-    private static Color CorComAlfa(byte alfa, string hex)
-    {
-        var cor = Cor(hex);
-        return Color.FromArgb(alfa, cor.R, cor.G, cor.B);
-    }
-
-    private sealed record PaletaAccent(
-        Color Principal, Color Halo, Color TextoBotao,
-        Color GradienteInicio, Color GradienteFim,
-        Color HoverInicio, Color HoverFim,
-        Color PressedInicio, Color PressedFim);
+    private sealed record PaletaAccent(Color Principal, Color TextoBotao, (string, string) Normal, (string, string) Hover, (string, string) Pressionado);
 }

@@ -55,7 +55,8 @@ internal static class AcoesApoio
         glifo.Children.Add(Traco(10, 1.5));
         glifo.Children.Add(Traco(1.5, 10));
 
-        var rotulo = new TextBlock { Text = texto, VerticalAlignment = VerticalAlignment.Center };
+        // Cor explícita: o estilo implícito de TextBlock pintaria o rótulo com a cor de texto do corpo, ilegível no teal.
+        var rotulo = new TextBlock { Text = texto, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)recursos["ButtonPrimaryText"] };
         var conteudo = UiApoio.Linha(7, glifo, rotulo);
 
         var botao = new Button { Content = conteudo, Style = (Style)recursos["BotaoPrimarioStyle"] };
@@ -91,7 +92,7 @@ internal static class AcoesApoio
         var contagem = new TextBlock
         {
             Text = "1 selecionado",
-            FontFamily = (FontFamily)recursos["FontMono"],
+            FontFamily = (FontFamily)recursos["FontUi"],
             FontSize = 11,
             Foreground = (Brush)recursos["TextTitle"],
             VerticalAlignment = VerticalAlignment.Center

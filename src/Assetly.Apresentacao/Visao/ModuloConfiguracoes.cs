@@ -14,7 +14,7 @@ namespace Assetly.Apresentacao.Visao;
 
 /// <summary>Módulo fixo na barra lateral (não aparece na lista reordenável/ocultável de
 /// <see cref="ConfiguracaoPreferencias"/> — <see cref="TelaPrincipal"/> sempre o anexa por último).
-/// Tema/cor/densidade pedem reconstrução da árvore visual para refletir em toda a janela (ver
+/// Cor/densidade pedem reconstrução da árvore visual para refletir em toda a janela (ver
 /// AparenciaApoio); ordem/visibilidade/módulo inicial só valem no próximo lançamento; intervalo de
 /// atualização aplica ao vivo — ver a nota de cada card abaixo.</summary>
 internal sealed partial class ModuloConfiguracoes : IModulo
@@ -43,14 +43,6 @@ internal sealed partial class ModuloConfiguracoes : IModulo
 
         var preferenciasIniciais = _contexto.ObterPreferencias().Executar();
 
-        var temaCombo = Combo(preferenciasIniciais.Tema);
-        System.Windows.Automation.AutomationProperties.SetName(temaCombo, "Tema");
-        temaCombo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
-        {
-            _contexto.DefinirTema().Executar(new DefinirTemaComando(ValorEnum<TemaVisual>(temaCombo)));
-            _aplicarAparenciaEReconstruir();
-        });
-
         var corCombo = Combo(preferenciasIniciais.CorDestaque);
         System.Windows.Automation.AutomationProperties.SetName(corCombo, "Cor de destaque");
         corCombo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
@@ -68,9 +60,8 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         });
 
         var grade = GradeFormulario();
-        AdicionarCampo(grade, 0, 0, "Tema", temaCombo);
-        AdicionarCampo(grade, 0, 1, "Cor de destaque", corCombo);
-        AdicionarCampo(grade, 1, 0, "Densidade da tabela", densidadeCombo);
+        AdicionarCampo(grade, 0, 0, "Cor de destaque", corCombo);
+        AdicionarCampo(grade, 0, 1, "Densidade da tabela", densidadeCombo);
         var cardAparencia = CardConfiguracao("Aparência", grade);
 
         var cardModulos = CardConfiguracao("Módulos", _modulosSlot);
@@ -92,7 +83,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         var cartoes = UiApoio.Coluna(14, CardVersao(preferenciasIniciais.AtualizarAutomaticamente), cardAparencia, cardModulos, cardAtualizacao, CardAvisos(), CardServicosOnline(), CardSegundoPlanoPrivacidade(), CardDadosLocais());
 
         var rolagem = new ScrollViewer { Content = cartoes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        var raiz = new Grid { Margin = new Thickness(18, 16, 20, 18) };
+        var raiz = new Grid { Margin = UiApoio.MargemPagina };
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(cabecalho, 0);
@@ -114,7 +105,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         var recursos = Application.Current.Resources;
         var versao = new TextBlock
         {
-            FontFamily = (FontFamily)recursos["FontMono"],
+            FontFamily = (FontFamily)recursos["FontUi"],
             FontSize = 12,
             Foreground = (Brush)recursos["TextBody"],
             Text = $"Versão instalada: {_atualizacoes?.VersaoAtual ?? "desenvolvimento"}"
@@ -198,7 +189,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
 
         var listaModulos = UiApoio.Coluna(8, [.. linhas]);
 
-        var rotuloInicial = new TextBlock { Text = "MÓDULO INICIAL AO ABRIR", Style = (Style)Application.Current.Resources["RotuloKpiStyle"] };
+        var rotuloInicial = new TextBlock { Text = "Módulo inicial ao abrir", Style = (Style)Application.Current.Resources["RotuloKpiStyle"] };
         var comboInicial = ComboModuloInicial(preferencias);
         var blocoInicial = UiApoio.Coluna(6, rotuloInicial, comboInicial);
 

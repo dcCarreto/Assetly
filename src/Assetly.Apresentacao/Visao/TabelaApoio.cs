@@ -324,7 +324,7 @@ internal static class TabelaApoio
     internal static DataGridTemplateColumn ColunaTextoMono(string titulo, string caminho, DataGridLength largura, string? ordenarPor = null)
     {
         var fabricaTexto = new FrameworkElementFactory(typeof(TextBlock));
-        fabricaTexto.SetValue(FrameworkElement.StyleProperty, (Style)Application.Current.Resources["CelulaMonoStyle"]);
+        fabricaTexto.SetValue(FrameworkElement.StyleProperty, (Style)Application.Current.Resources["CelulaNumeroStyle"]);
         fabricaTexto.SetBinding(TextBlock.TextProperty, new Binding(caminho));
         fabricaTexto.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Right);
         fabricaTexto.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);

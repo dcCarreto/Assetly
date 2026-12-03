@@ -9,7 +9,7 @@ Este roteiro organiza o desenvolvimento do Assetly em etapas pequenas, com foco 
 - Casos de uso, comandos e contratos de repositório implementados.
 - Persistência SQLite local implementada com migração versionada.
 - Interface WPF funcional implementada.
-- Identidade visual própria, com tema escuro (padrão) ou claro, quatro cores de destaque e densidade de tabela configuráveis.
+- Identidade visual própria, só escura, com as cores da logo; quatro cores de destaque e densidade de tabela configuráveis.
 - Navegação lateral, painel operacional, indicadores, prioridades e estados visuais implementados.
 - Ícone estilizado do aplicativo criado e aplicado na janela e no cabeçalho.
 - Documentos locais são copiados para armazenamento privado em `~/.assetly/documentos/`.
@@ -34,7 +34,7 @@ Este roteiro organiza o desenvolvimento do Assetly em etapas pequenas, com foco 
 - Não fazer commits, pushes ou tags automaticamente.
 - Manter nomes de pacotes, classes e documentação de negócio em português.
 - Manter convenções do ecossistema .NET e arquivos padrão do repositório em inglês, como `src/Assetly.Dominio`, `src/Assetly.Aplicacao`, `src/Assetly.Infraestrutura`, `src/Assetly.Apresentacao`, `testes/Assetly.Testes`, `README.md`, `LICENSE` e `ROADMAP.md`.
-- Manter o tema escuro como padrão; o tema claro é opcional em Configurações.
+- Tema único escuro, com a paleta tirada da logo (o tema claro foi removido em 12/2026).
 
 ## Etapa 1 - Base do Projeto
 

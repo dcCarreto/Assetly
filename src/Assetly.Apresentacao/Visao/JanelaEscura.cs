@@ -178,8 +178,10 @@ internal static class JanelaEscura
         janela.Background = (Brush)Application.Current.Resources[ehDialogo ? "CardBg" : "BgChrome"];
         janela.BorderBrush = (Brush)Application.Current.Resources["CardBorder"];
         janela.BorderThickness = new Thickness(1);
+        janela.Foreground = (Brush)Application.Current.Resources["TextBody"];
         // Herdado por todos os controles da janela: datas em dd/mm/aaaa no seletor de data, por exemplo.
         janela.Language = System.Windows.Markup.XmlLanguage.GetLanguage("pt-BR");
+        System.Windows.Documents.Typography.SetNumeralAlignment(janela, FontNumeralAlignment.Tabular);
     }
 
     private static UIElement CriarBarraTitulo(Window janela, string titulo, bool comMaximizar, UIElement? extraNaBarra)
@@ -194,14 +196,14 @@ internal static class JanelaEscura
         linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var icone = CriarIcone();
-        icone.Margin = new Thickness(10, 0, 0, 0);
+        icone.Margin = new Thickness(14, 0, 0, 0);
         Grid.SetColumn(icone, 0);
 
         var tituloTexto = new TextBlock
         {
             Text = titulo,
             Style = (Style)Application.Current.Resources["TituloJanelaTextoStyle"],
-            Margin = new Thickness(8, 0, 0, 0),
+            Margin = new Thickness(9, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
         Grid.SetColumn(tituloTexto, 1);
@@ -249,11 +251,12 @@ internal static class JanelaEscura
         linha.Children.Add(maximizar);
         linha.Children.Add(fechar);
 
+        // Na janela principal a barra se funde com a lateral (mesma superfície); nos diálogos, a linha separa do conteúdo.
         return new Border
         {
             Background = (Brush)Application.Current.Resources["BgChrome"],
             BorderBrush = (Brush)Application.Current.Resources["CardBorder"],
-            BorderThickness = new Thickness(0, 0, 0, 1),
+            BorderThickness = new Thickness(0, 0, 0, comMaximizar ? 0 : 1),
             Height = AlturaBarraTitulo,
             Child = linha
         };
@@ -263,8 +266,8 @@ internal static class JanelaEscura
     {
         var imagem = new Image
         {
-            Width = 18,
-            Height = 18,
+            Width = 20,
+            Height = 20,
             VerticalAlignment = VerticalAlignment.Center,
             Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assetly;component/Recursos/Imagens/assetly-icon-64.png"))
         };

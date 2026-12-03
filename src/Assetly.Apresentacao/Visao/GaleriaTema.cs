@@ -59,8 +59,8 @@ internal static class GaleriaTema
             var ponto = new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), Background = (Brush)recursos[prefixo + "Border"], VerticalAlignment = VerticalAlignment.Center };
             var etiqueta = new TextBlock
             {
-                Text = texto.ToUpperInvariant(),
-                FontFamily = (FontFamily)recursos["FontMono"],
+                Text = texto,
+                FontFamily = (FontFamily)recursos["FontUi"],
                 FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = (Brush)recursos[prefixo + "Text"],
@@ -126,7 +126,7 @@ internal static class GaleriaTema
                 var contador = new TextBlock
                 {
                     Text = contadorTexto,
-                    FontFamily = (FontFamily)recursos["FontMono"],
+                    FontFamily = (FontFamily)recursos["FontUi"],
                     FontSize = 10.5,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = (Brush)recursos["StatusAvisoText"],
@@ -201,7 +201,7 @@ internal static class GaleriaTema
     {
         var recursos = Application.Current.Resources;
         var limpar = new Button { Style = (Style)recursos["BotaoLimparSelecaoStyle"], VerticalAlignment = VerticalAlignment.Center };
-        var contagem = new TextBlock { Text = "1 selecionado", FontFamily = (FontFamily)recursos["FontMono"], FontSize = 11, Foreground = (Brush)recursos["TextTitle"], VerticalAlignment = VerticalAlignment.Center };
+        var contagem = new TextBlock { Text = "1 selecionado", FontFamily = (FontFamily)recursos["FontUi"], FontSize = 11, Foreground = (Brush)recursos["TextTitle"], VerticalAlignment = VerticalAlignment.Center };
         var divisor = new Border { Width = 1, Height = 18, Background = (Brush)recursos["InputBorder"], VerticalAlignment = VerticalAlignment.Center };
         var detalhes = new Button { Content = "Detalhes", Style = (Style)recursos["BotaoSecundarioStyle"] };
         var editar = new Button { Content = "Editar", Style = (Style)recursos["BotaoSecundarioStyle"] };

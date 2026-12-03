@@ -325,7 +325,7 @@ internal static class DialogoApoio
 
         var rotuloLabel = new TextBlock
         {
-            Text = rotulo.ToUpperInvariant(),
+            Text = rotulo,
             Style = (Style)Application.Current.Resources["RotuloKpiStyle"],
             Margin = new Thickness(0, 0, 0, 6)
         };

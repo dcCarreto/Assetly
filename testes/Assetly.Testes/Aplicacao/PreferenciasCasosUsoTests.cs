@@ -47,17 +47,6 @@ public class PreferenciasCasosUsoTests
     }
 
     [Fact]
-    public void DeveDefinirTema()
-    {
-        var repositorio = new RepositorioConfiguracaoPreferenciasMemoria();
-
-        var configuracao = new DefinirTema(repositorio).Executar(new DefinirTemaComando(TemaVisual.Claro));
-
-        configuracao.Tema.ShouldBe(TemaVisual.Claro);
-        new ObterPreferencias(repositorio).Executar().Tema.ShouldBe(TemaVisual.Claro);
-    }
-
-    [Fact]
     public void DeveDefinirCorDestaque()
     {
         var repositorio = new RepositorioConfiguracaoPreferenciasMemoria();

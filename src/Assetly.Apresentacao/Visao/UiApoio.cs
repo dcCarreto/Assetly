@@ -6,6 +6,16 @@ namespace Assetly.Apresentacao.Visao;
 
 internal static class UiApoio
 {
+    /// <summary>Respiro entre a borda da área de conteúdo e a página de cada módulo.</summary>
+    internal static readonly Thickness MargemPagina = new(28, 22, 28, 24);
+
+    /// <summary>Border não recorta os filhos no raio: faixas coloridas (cabeçalho, rodapé) vazavam pelos cantos arredondados do card.</summary>
+    internal static T RecortarCantos<T>(T elemento, double raio) where T : FrameworkElement
+    {
+        elemento.SizeChanged += (_, e) => elemento.Clip = new RectangleGeometry(new Rect(e.NewSize), raio, raio);
+        return elemento;
+    }
+
     internal static StackPanel Linha(double espaco, params UIElement[] filhos) => Empilhar(Orientation.Horizontal, espaco, filhos);
 
     internal static StackPanel Coluna(double espaco, params UIElement[] filhos) => Empilhar(Orientation.Vertical, espaco, filhos);

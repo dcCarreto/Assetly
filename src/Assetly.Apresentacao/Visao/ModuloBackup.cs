@@ -116,7 +116,7 @@ internal sealed partial class ModuloBackup : IModulo
 
         var ultimoTexto = new TextBlock
         {
-            FontFamily = (FontFamily)recursos["FontMono"],
+            FontFamily = (FontFamily)recursos["FontUi"],
             FontSize = 11,
             Foreground = (Brush)recursos["TextMuted"],
             VerticalAlignment = VerticalAlignment.Center
@@ -135,7 +135,7 @@ internal sealed partial class ModuloBackup : IModulo
         aviso.Raiz.Margin = new Thickness(0);
         var cartoes = UiApoio.Coluna(14, aviso.Raiz, cardDestino, cardAuto, cardSenha, cardSync, cardRestaurar);
 
-        var raiz = new Grid { Margin = new Thickness(18, 16, 20, 18) };
+        var raiz = new Grid { Margin = UiApoio.MargemPagina };
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var rolagem = new ScrollViewer { Content = cartoes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };

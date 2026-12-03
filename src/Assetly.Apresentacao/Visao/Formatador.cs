@@ -76,7 +76,6 @@ internal static partial class Formatador
         StatusSaude v => RotuloStatusSaude(v),
         TipoGastoSaude v => RotuloTipoGastoSaude(v),
         FrequenciaBackup v => RotuloFrequenciaBackup(v),
-        TemaVisual v => RotuloTemaVisual(v),
         CorDestaque v => RotuloCorDestaque(v),
         DensidadeTabela v => RotuloDensidadeTabela(v),
         IntervaloAtualizacao v => RotuloIntervaloAtualizacao(v),
@@ -245,12 +244,6 @@ internal static partial class Formatador
         FrequenciaBackup.Diaria => "Diária",
         FrequenciaBackup.Semanal => "Semanal",
         _ => "Mensal"
-    };
-
-    private static string RotuloTemaVisual(TemaVisual valor) => valor switch
-    {
-        TemaVisual.Claro => "Claro",
-        _ => "Escuro"
     };
 
     private static string RotuloCorDestaque(CorDestaque valor) => valor switch

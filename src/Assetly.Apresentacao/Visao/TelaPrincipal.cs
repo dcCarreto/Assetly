@@ -267,8 +267,19 @@ internal sealed class TelaPrincipal
         var recursos = Application.Current.Resources;
         var navegacao = NavegacaoLateral(preferencias, selecaoForcada);
         DockPanel.SetDock(navegacao, Dock.Left);
+        _estrutura.Background = (Brush)recursos["BgSidebar"];
         _estrutura.Children.Add(navegacao);
-        _estrutura.Children.Add(_areaConteudo);
+        _estrutura.Children.Add(new Border
+        {
+            Background = (Brush)recursos["BgBase"],
+            BorderBrush = (Brush)recursos["CardBorder"],
+            BorderThickness = new Thickness(1, 1, 0, 0),
+            CornerRadius = new CornerRadius(14, 0, 0, 0),
+            Child = _areaConteudo
+        });
+        // Algarismos tabulares em todo o conteúdo: valores e datas alinham em coluna sem fonte monoespaçada.
+        System.Windows.Documents.Typography.SetNumeralAlignment(_raizComScrim, FontNumeralAlignment.Tabular);
+        System.Windows.Documents.TextElement.SetForeground(_raizComScrim, (Brush)recursos["TextBody"]); // a janela já faz isso; aqui vale também para o autoteste, que desenha a raiz sem janela
 
         _scrim.Background = (Brush)recursos["DialogScrim"];
         _scrim.Visibility = Visibility.Collapsed;
@@ -410,7 +421,7 @@ internal sealed class TelaPrincipal
         var texto = new TextBlock
         {
             Text = _contexto.RotuloAmbiente.ToUpperInvariant(),
-            FontFamily = (FontFamily)recursos["FontMono"],
+            FontFamily = (FontFamily)recursos["FontUi"],
             FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)recursos[prefixo + "Text"],
@@ -420,109 +431,166 @@ internal sealed class TelaPrincipal
         return new Border { Child = UiApoio.Linha(6, ponto, texto), VerticalAlignment = VerticalAlignment.Center };
     }
 
+    /// <summary>Grupo de cada módulo na barra lateral. Dentro do grupo vale a ordem escolhida em Configurações.</summary>
+    private static string GrupoModulo(string titulo) => titulo switch
+    {
+        "Painel" or ModuloAgenda.TituloModulo or "Alertas" => "Início",
+        FinancasApoio.TituloModulo or "Investimentos" => "Dinheiro",
+        "Convênios" or "Gastos de saúde" or ModuloSaudeFamilia.TituloModulo => "Saúde",
+        "Backup" or "Configurações" => "Sistema",
+        _ => "Patrimônio"
+    };
+
+    private static readonly string[] OrdemGrupos = ["Início", "Patrimônio", "Dinheiro", "Saúde"];
+
     private UIElement NavegacaoLateral(ConfiguracaoPreferencias preferencias, string? selecaoForcada)
     {
         var recursos = Application.Current.Resources;
 
-        var titulo = new TextBlock
-        {
-            Text = "MÓDULOS",
-            FontFamily = (FontFamily)recursos["FontMono"],
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)recursos["TextLabel"],
-            Margin = new Thickness(6, 4, 6, 8)
-        };
-
-        var topo = new StackPanel();
-        var buscar = AcoesApoio.BotaoSecundario("Buscar em tudo   Ctrl+K", () => AbrirBuscaGeral());
-        buscar.HorizontalAlignment = HorizontalAlignment.Stretch;
-        buscar.HorizontalContentAlignment = HorizontalAlignment.Left;
-        buscar.Margin = new Thickness(0, 0, 0, 12);
-        buscar.ToolTip = "Busca em bens, garantias, manutenções, documentos, alertas, saúde, veículos, imóveis e contas (Ctrl+K)";
-        topo.Children.Add(buscar);
-        topo.Children.Add(titulo);
-
         var modulosPorTitulo = _modulos.ToDictionary(modulo => modulo.Titulo);
         var visiveisNaOrdem = preferencias.OrdemModulos
             .Where(titulo => !preferencias.ModulosOcultos.Contains(titulo))
-            .Select(titulo => modulosPorTitulo[titulo]);
-        var paraSidebar = visiveisNaOrdem.Append(modulosPorTitulo["Configurações"]).ToList();
+            .Select(titulo => modulosPorTitulo[titulo])
+            .ToList();
 
-        foreach (var modulo in paraSidebar)
+        var grupos = new StackPanel();
+        foreach (var grupo in OrdemGrupos)
         {
-            var botao = BotaoNavegacao(modulo);
-            _botoesNavegacao.Add(botao);
-            _botoesPorTitulo[modulo.Titulo] = botao;
-            topo.Children.Add(botao);
+            var doGrupo = visiveisNaOrdem.Where(m => GrupoModulo(m.Titulo) == grupo).ToList();
+            if (doGrupo.Count == 0)
+            {
+                continue;
+            }
+
+            grupos.Children.Add(new TextBlock { Text = grupo, Style = (Style)recursos["GrupoMenuLateralStyle"] });
+            foreach (var modulo in doGrupo)
+            {
+                grupos.Children.Add(RegistrarBotao(modulo));
+            }
         }
 
-        if (_botoesNavegacao.Count > 0)
+        // Backup (se visível) e Configurações ficam fixos no rodapé, junto do estado dos dados.
+        var sistema = new StackPanel();
+        foreach (var modulo in visiveisNaOrdem.Where(m => GrupoModulo(m.Titulo) == "Sistema").Append(modulosPorTitulo["Configurações"]))
         {
-            var tituloSelecionado = selecaoForcada ?? preferencias.ResolverModuloInicial();
-            var moduloSelecionado = tituloSelecionado is not null && modulosPorTitulo.TryGetValue(tituloSelecionado, out var encontrado)
-                ? encontrado
-                : paraSidebar[0];
-            _botoesPorTitulo[moduloSelecionado.Titulo].IsChecked = true;
-            SelecionarConteudo(moduloSelecionado.Conteudo);
+            sistema.Children.Add(RegistrarBotao(modulo));
         }
 
+        var paraSidebar = _botoesPorTitulo.Keys.Select(titulo => modulosPorTitulo[titulo]).ToList();
+        var tituloSelecionado = selecaoForcada ?? preferencias.ResolverModuloInicial();
+        var moduloSelecionado = tituloSelecionado is not null && _botoesPorTitulo.ContainsKey(tituloSelecionado)
+            ? modulosPorTitulo[tituloSelecionado]
+            : paraSidebar[0];
+        _botoesPorTitulo[moduloSelecionado.Titulo].IsChecked = true;
+        SelecionarConteudo(moduloSelecionado.Conteudo);
+
+        var estadoDados = UiApoio.LinhaComCrescimento(8,
+            new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = (Brush)recursos["StatusOkBorder"], VerticalAlignment = VerticalAlignment.Center },
+            UiApoio.Coluna(1,
+                UiApoio.Texto("Dados neste computador", 11.5, FontWeights.Normal, (Brush)recursos["TextSecondary"]),
+                _rodapeBackup));
+        var conteudoRodape = UiApoio.Coluna(0, sistema, estadoDados);
+        estadoDados.Margin = new Thickness(18, 10, 8, 2); // depois de Coluna, que zera a margem dos filhos
         var rodape = new Border
         {
-            BorderBrush = (Brush)recursos["BgSurface2"],
+            BorderBrush = (Brush)recursos["CardBorder"],
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(16, 12, 16, 12),
-            Child = UiApoio.LinhaComCrescimento(8,
-                new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = (Brush)recursos["StatusOkBorder"], VerticalAlignment = VerticalAlignment.Center },
-                UiApoio.Coluna(1,
-                    UiApoio.Texto("Dados neste computador", 11.5, FontWeights.Normal, (Brush)recursos["TextSecondary"]),
-                    _rodapeBackup))
+            Padding = new Thickness(0, 8, 0, 12),
+            Child = conteudoRodape
         };
         DockPanel.SetDock(rodape, Dock.Bottom);
 
-        // A lista de módulos rola quando não cabe na altura (janela pequena ou muitos módulos visíveis);
-        // o rodapé fica sempre fixo embaixo.
+        var buscar = BotaoBusca(recursos);
+        DockPanel.SetDock(buscar, Dock.Top);
+
+        // A lista rola quando não cabe na altura (janela pequena); busca e rodapé ficam sempre fixos.
         var listaRolavel = new ScrollViewer
         {
-            Content = topo,
+            Content = grupos,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Focusable = false
+            Focusable = false,
+            Margin = new Thickness(0, 2, 0, 8)
         };
-        var menu = new DockPanel { Background = (Brush)recursos["BgSidebar"], Width = 208, LastChildFill = true };
+        var menu = new DockPanel { Width = 224, LastChildFill = true };
+        menu.Children.Add(buscar);
         menu.Children.Add(rodape);
         menu.Children.Add(listaRolavel);
 
-        return new Border
+        return new Border { Padding = new Thickness(10, 10, 10, 0), Child = menu };
+    }
+
+    private ToggleButton RegistrarBotao(IModulo modulo)
+    {
+        var botao = BotaoNavegacao(modulo);
+        _botoesNavegacao.Add(botao);
+        _botoesPorTitulo[modulo.Titulo] = botao;
+        return botao;
+    }
+
+    /// <summary>Atalho visível para a busca geral, com cara de campo de busca (Ctrl+K).</summary>
+    private Button BotaoBusca(ResourceDictionary recursos)
+    {
+        var lupa = new TextBlock
         {
-            BorderBrush = (Brush)recursos["CardBorder"],
-            BorderThickness = new Thickness(0, 0, 1, 0),
-            Padding = new Thickness(10, 14, 10, 0),
-            Child = menu
+            Text = "\uE721",
+            FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+            FontSize = 13,
+            Foreground = (Brush)recursos["TextMuted"],
+            VerticalAlignment = VerticalAlignment.Center
         };
+        var texto = new TextBlock { Text = "Buscar em tudo", FontWeight = FontWeights.Normal, Foreground = (Brush)recursos["TextMuted"], VerticalAlignment = VerticalAlignment.Center };
+        var tecla = new Border
+        {
+            BorderBrush = (Brush)recursos["InputBorder"],
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(5),
+            Padding = new Thickness(5, 0, 5, 1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = "Ctrl K", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = (Brush)recursos["TextMuted"] }
+        };
+        var grade = UiApoio.LinhaComCrescimento(9, lupa, texto);
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(tecla, 2);
+        grade.Children.Add(tecla);
+
+        var buscar = new Button
+        {
+            Style = (Style)recursos["BotaoSecundarioStyle"],
+            Background = (Brush)recursos["InputBg"],
+            Content = grade,
+            Height = 34,
+            Padding = new Thickness(11, 0, 7, 0),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 4),
+            ToolTip = "Busca em bens, garantias, manutenções, documentos, alertas, saúde, veículos, imóveis e contas (Ctrl+K)"
+        };
+        System.Windows.Automation.AutomationProperties.SetName(buscar, "Buscar em tudo");
+        buscar.Click += (_, _) => AcoesApoio.ExecutarComTratamento(AbrirBuscaGeral);
+        return buscar;
     }
 
     /// <summary>Ícone (fonte de símbolos do Windows) de cada módulo na barra lateral.</summary>
     private static string GlifoModulo(string titulo) => titulo switch
     {
-        "Painel" => "",
-        "Agenda" => "",
-        "Bens" => "",
-        "Patrimônio" => "",
-        "Finanças" => "",
-        "Investimentos" => "",
-        "Garantias" => "",
-        "Manutenções" => "",
-        "Documentos" => "",
-        "Alertas" => "",
-        "Convênios" => "",
-        "Gastos de saúde" => "",
-        "Automóveis" => "",
-        "Imóveis" => "",
-        "Backup" => "",
-        "Saúde da família" => "\uE95E",
-        "Configurações" => "",
-        _ => ""
+        "Painel" => "\uECA5",
+        "Agenda" => "\uE787",
+        "Bens" => "\uE7B8",
+        "Patrimônio" => "\uE9D2",
+        "Finanças" => "\uE825",
+        "Investimentos" => "\uEAFC",
+        "Garantias" => "\uEA18",
+        "Manutenções" => "\uE90F",
+        "Documentos" => "\uE8A5",
+        "Alertas" => "\uEA8F",
+        "Convênios" => "\uE95E",
+        "Gastos de saúde" => "\uE8C7",
+        "Automóveis" => "\uE804",
+        "Imóveis" => "\uE80F",
+        "Backup" => "\uE81C",
+        "Saúde da família" => "\uE716",
+        "Configurações" => "\uE713",
+        _ => "\uE7C3"
     };
 
     private ToggleButton BotaoNavegacao(IModulo modulo)
@@ -537,37 +605,36 @@ internal sealed class TelaPrincipal
             TextAlignment = TextAlignment.Center,
             Foreground = (Brush)recursos["SidebarIconNormal"],
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 10, 0)
+            Margin = new Thickness(0, 0, 11, 0)
         };
 
-        var titulo = new TextBlock { Text = modulo.Titulo, Style = (Style)recursos["ItemMenuLateralTextoStyle"] };
-        var descricao = UiApoio.Texto(modulo.Descricao, 11, FontWeights.Normal, (Brush)recursos["TextMuted"]);
-        var textos = UiApoio.Coluna(2, titulo, descricao);
-        textos.VerticalAlignment = VerticalAlignment.Center;
+        var titulo = new TextBlock { Text = modulo.Titulo, Style = (Style)recursos["ItemMenuLateralTextoStyle"], VerticalAlignment = VerticalAlignment.Center };
 
         var grade = new Grid();
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(icone, 0);
-        Grid.SetColumn(textos, 1);
+        Grid.SetColumn(titulo, 1);
         grade.Children.Add(icone);
-        grade.Children.Add(textos);
+        grade.Children.Add(titulo);
 
-        TextBlock? contador = null;
         if (modulo.ComContador)
         {
-            contador = new TextBlock
+            // Pílula de pendências: some quando não há nada a fazer no módulo (ver AtualizarContadoresNavegacao).
+            var contador = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var pilula = new Border
             {
-                Text = string.Empty,
-                FontFamily = (FontFamily)recursos["FontMono"],
-                FontSize = 10.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)recursos["TextMuted"],
-                VerticalAlignment = VerticalAlignment.Center
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(6, 0, 6, 1),
+                MinWidth = 20,
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed,
+                Child = contador
             };
-            Grid.SetColumn(contador, 2);
-            grade.Children.Add(contador);
+            contador.HorizontalAlignment = HorizontalAlignment.Center;
+            Grid.SetColumn(pilula, 2);
+            grade.Children.Add(pilula);
             _contadoresNavegacao[modulo.Titulo] = contador;
         }
 
@@ -575,8 +642,8 @@ internal sealed class TelaPrincipal
         {
             Style = (Style)recursos["SidebarItemStyle"],
             Content = grade,
-            Margin = new Thickness(0, 0, 0, 2),
-            Cursor = System.Windows.Input.Cursors.Hand
+            Margin = new Thickness(0, 0, 0, 1),
+            ToolTip = modulo.Descricao
         };
         System.Windows.Automation.AutomationProperties.SetName(botao, modulo.Titulo);
 
@@ -586,10 +653,6 @@ internal sealed class TelaPrincipal
             icone.Foreground = (Brush)recursos[selecionado ? "SidebarIconSelected" : "SidebarIconNormal"];
             titulo.Foreground = (Brush)recursos[selecionado ? "TextTitle" : "TextSecondary"];
             titulo.FontWeight = selecionado ? FontWeights.SemiBold : FontWeights.Normal;
-            if (contador is not null && contador.Tag as string != "alerta-pendente")
-            {
-                contador.Foreground = (Brush)recursos[selecionado ? "TextSecondary" : "TextMuted"];
-            }
         }
 
         botao.Checked += (_, _) => AtualizarEstadoVisual();
@@ -650,7 +713,7 @@ internal sealed class TelaPrincipal
         {
             if (_botoesPorTitulo.TryGetValue(modulo.Titulo, out var botao))
             {
-                botao.ToolTip = $"{modulo.Titulo}: {modulo.Contador} cadastrado{(modulo.Contador == 1 ? "" : "s")}";
+                botao.ToolTip = $"{modulo.Descricao} · {modulo.Contador} cadastrado{(modulo.Contador == 1 ? "" : "s")}";
             }
 
             if (!_contadoresNavegacao.TryGetValue(modulo.Titulo, out var contador))
@@ -667,9 +730,11 @@ internal sealed class TelaPrincipal
                 critico |= financeiras.Any(p => p.Critico);
             }
 
-            contador.Text = quantidade == 0 ? string.Empty : quantidade.ToString();
-            contador.Tag = quantidade > 0 ? "alerta-pendente" : null;
+            contador.Text = quantidade.ToString();
             contador.Foreground = (Brush)recursos[critico ? "StatusPerigoText" : "StatusAvisoText"];
+            var pilula = (Border)contador.Parent;
+            pilula.Background = (Brush)recursos[critico ? "StatusPerigoBg" : "StatusAvisoBg"];
+            pilula.Visibility = quantidade == 0 ? Visibility.Collapsed : Visibility.Visible;
             if (botao is not null)
             {
                 System.Windows.Automation.AutomationProperties.SetHelpText(botao, quantidade == 0 ? "nada pendente" : $"{quantidade} pendência(s)");
@@ -679,7 +744,7 @@ internal sealed class TelaPrincipal
         var ultimo = _contexto.ObterConfiguracaoBackup().Executar().UltimoBackupEm;
         var dias = ultimo is null ? -1 : (int)(DateTimeOffset.Now - ultimo.Value).TotalDays;
         _rodapeBackup.Text = ultimo is null ? "nenhum backup ainda" : dias == 0 ? "último backup hoje" : dias == 1 ? "último backup ontem" : $"último backup há {dias} dias";
-        _rodapeBackup.FontSize = 10.5;
+        _rodapeBackup.FontSize = 11;
         _rodapeBackup.Foreground = (Brush)recursos[ultimo is null || dias > Aplicacao.CasoDeUso.LembreteBackup.DiasSemBackup ? "StatusAvisoText" : "TextMuted"];
     }
 

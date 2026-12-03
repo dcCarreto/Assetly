@@ -75,7 +75,7 @@ internal sealed class ModuloPatrimonio : IModulo
         pilha.Children.Add(grade);
         pilha.Children.Add(_rodape);
 
-        var raiz = new DockPanel { Margin = new Thickness(18, 16, 20, 18) };
+        var raiz = new DockPanel { Margin = UiApoio.MargemPagina };
         DockPanel.SetDock(cabecalho, Dock.Top);
         raiz.Children.Add(cabecalho);
         raiz.Children.Add(new ScrollViewer { Content = pilha, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });

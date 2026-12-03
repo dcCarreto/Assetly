@@ -573,7 +573,6 @@ public sealed class ContextoAplicacao
 
     public SincronizarModulosPreferencias SincronizarModulosPreferencias() => new(RepositorioConfiguracaoPreferencias);
 
-    public DefinirTema DefinirTema() => new(RepositorioConfiguracaoPreferencias);
 
     public DefinirCorDestaque DefinirCorDestaque() => new(RepositorioConfiguracaoPreferencias);
 

@@ -79,7 +79,7 @@ internal sealed class FiltroTabela<T> where T : class
 
         _contagem = new TextBlock
         {
-            Style = (Style)recursos["CelulaMonoStyle"],
+            Style = (Style)recursos["CelulaNumeroStyle"],
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
             Foreground = (Brush)recursos["TextMuted"]

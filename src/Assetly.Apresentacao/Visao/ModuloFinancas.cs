@@ -58,7 +58,7 @@ internal sealed class PaginaVisaoFinanceira : IPagina
 
         // Lugar das abas logo abaixo do cabeçalho, como nas telas de tabela (ver ModuloComAbas).
         var abas = new ContentControl { Focusable = false };
-        var raiz = new Grid { Margin = new Thickness(18, 16, 20, 18), Tag = abas };
+        var raiz = new Grid { Margin = UiApoio.MargemPagina, Tag = abas };
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -138,7 +138,7 @@ internal sealed class PaginaVisaoFinanceira : IPagina
             esquerda.TextTrimming = TextTrimming.CharacterEllipsis;
             esquerda.TextWrapping = TextWrapping.NoWrap;
             var direita = UiApoio.Texto(valor, 12.5, FontWeights.SemiBold, (Brush)recursos[cor]);
-            direita.FontFamily = (FontFamily)recursos["FontMono"];
+            direita.FontFamily = (FontFamily)recursos["FontUi"];
             direita.Margin = new Thickness(12, 0, 0, 0);
             var linha = new Grid { Margin = new Thickness(0, 5, 0, 5) };
             linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

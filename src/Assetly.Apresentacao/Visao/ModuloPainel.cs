@@ -44,7 +44,7 @@ internal sealed class ModuloPainel : IModulo
         _contexto = contexto;
         _irParaModulo = irParaModulo;
 
-        _horarioVerificacao.FontFamily = (FontFamily)Application.Current.Resources["FontMono"];
+        _horarioVerificacao.FontFamily = (FontFamily)Application.Current.Resources["FontUi"];
         _horarioVerificacao.FontSize = 11;
         _horarioVerificacao.Foreground = (Brush)Application.Current.Resources["TextMuted"];
         _horarioVerificacao.VerticalAlignment = VerticalAlignment.Center;
@@ -71,7 +71,7 @@ internal sealed class ModuloPainel : IModulo
 
         _avisoBackup = new FaixaAviso("Ir para Backup", () => _irParaModulo("Backup"));
 
-        var raiz = new Grid { Margin = new Thickness(18, 16, 20, 18) };
+        var raiz = new Grid { Margin = UiApoio.MargemPagina };
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -241,8 +241,8 @@ internal sealed class ModuloPainel : IModulo
 
     private static TextBlock TituloGrupo(string texto) => new()
     {
-        Text = texto.ToUpperInvariant(),
-        FontFamily = (FontFamily)Application.Current.Resources["FontMono"],
+        Text = texto,
+        FontFamily = (FontFamily)Application.Current.Resources["FontUi"],
         FontSize = 10.5,
         FontWeight = FontWeights.SemiBold,
         Foreground = (Brush)Application.Current.Resources["TextLabel"],
@@ -321,7 +321,7 @@ internal sealed class ModuloPainel : IModulo
         var prazoLabel = new TextBlock
         {
             Text = Formatador.Data(prioridade.Prazo),
-            FontFamily = (FontFamily)recursos["FontMono"],
+            FontFamily = (FontFamily)recursos["FontUi"],
             FontSize = 11.5,
             Foreground = (Brush)recursos["TextSecondary"],
             HorizontalAlignment = HorizontalAlignment.Right,

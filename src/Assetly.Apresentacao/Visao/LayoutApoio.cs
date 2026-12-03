@@ -11,25 +11,30 @@ namespace Assetly.Apresentacao.Visao;
 internal static class LayoutApoio
 {
     /// <summary>Primeira linha de toda tela: título + subtítulo à esquerda, conteúdo específico da tela
-    /// (busca + criação, ou o resumo do Painel) à direita.</summary>
+    /// (busca + criação, ou o resumo do Painel) à direita. Em janela estreita, as ações descem para uma
+    /// segunda linha em vez de espremer o título (que chegava a quebrar letra por letra).</summary>
     internal static FrameworkElement CabecalhoTela(string titulo, string subtitulo, FrameworkElement? direita)
     {
+        const double larguraMinimaTitulo = 280;
         var recursos = Application.Current.Resources;
-        var tituloLabel = new TextBlock
+        var tituloLabel = new TextBlock { Text = titulo, Style = (Style)recursos["TituloPaginaStyle"], TextTrimming = TextTrimming.CharacterEllipsis };
+        var subtituloLabel = new TextBlock
         {
-            Text = titulo,
-            FontFamily = (FontFamily)recursos["FontUi"],
-            FontSize = 20,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)recursos["TextTitle"]
+            Text = subtitulo,
+            FontSize = 12.5,
+            Foreground = (Brush)recursos["TextSecondary"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = subtitulo
         };
-        var subtituloLabel = UiApoio.Texto(subtitulo, 12, FontWeights.Normal, (Brush)recursos["TextSecondary"]);
-        var textos = UiApoio.Coluna(2, tituloLabel, subtituloLabel);
+        var textos = UiApoio.Coluna(3, tituloLabel, subtituloLabel);
         textos.VerticalAlignment = VerticalAlignment.Center;
+        textos.Margin = new Thickness(0, 0, 16, 0);
 
-        var grade = new Grid { Height = 46 };
+        var grade = new Grid { MinHeight = 52 };
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetColumn(textos, 0);
         grade.Children.Add(textos);
 
@@ -38,6 +43,16 @@ internal static class LayoutApoio
             direita.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(direita, 1);
             grade.Children.Add(direita);
+            grade.SizeChanged += (_, e) =>
+            {
+                direita.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                var empilhar = e.NewSize.Width - direita.DesiredSize.Width < larguraMinimaTitulo;
+                Grid.SetRow(direita, empilhar ? 1 : 0);
+                Grid.SetColumn(direita, empilhar ? 0 : 1);
+                Grid.SetColumnSpan(direita, empilhar ? 2 : 1);
+                direita.HorizontalAlignment = empilhar ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                direita.Margin = new Thickness(0, empilhar ? 14 : 0, 0, 0);
+            };
         }
 
         return grade;
@@ -50,14 +65,13 @@ internal static class LayoutApoio
         FrameworkElement barraFiltro, DataGrid tabela, Border barraContextual, Border barraResumo)
     {
         var cabecalho = CabecalhoTela(titulo, descricao, direitaCabecalho);
-        cabecalho.Margin = new Thickness(0, 0, 0, 14);
+        cabecalho.Margin = new Thickness(0, 0, 0, 16);
         System.Windows.Automation.AutomationProperties.SetName(tabela, titulo);
         var exportar = AcoesApoio.BotaoSecundario("Exportar CSV", () => ExportacaoCsv.Salvar(tabela, titulo));
-        exportar.Height = 27;
-        exportar.Padding = new Thickness(10, 0, 10, 0);
+        exportar.Height = 28;
         exportar.Margin = new Thickness(12, 0, 0, 0);
         exportar.ToolTip = "Salva as linhas visíveis (com o filtro e a busca atuais) numa planilha CSV";
-        var linhaFiltro = new Grid { Margin = new Thickness(0, 0, 0, 10) };
+        var linhaFiltro = new Grid { Margin = new Thickness(0, 0, 0, 12) };
         linhaFiltro.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         linhaFiltro.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(exportar, 1);
@@ -79,12 +93,12 @@ internal static class LayoutApoio
         corpoGrade.Children.Add(barraContextual);
         corpoGrade.Children.Add(barraResumo);
 
-        var moldura = new Border { Style = (Style)Application.Current.Resources["CardPanelStyle"], Child = corpoGrade };
+        var moldura = new Border { Style = (Style)Application.Current.Resources["CardPanelStyle"], Child = UiApoio.RecortarCantos(corpoGrade, 11) };
 
         // Lugar das abas logo abaixo do cabeçalho (vazio fora dos módulos com abas — ver ModuloComAbas): assim o título
         // fica na mesma altura em todas as telas.
         var abas = new ContentControl { Focusable = false };
-        var raiz = new Grid { Margin = new Thickness(18, 16, 20, 18), Tag = abas };
+        var raiz = new Grid { Margin = UiApoio.MargemPagina, Tag = abas };
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -136,12 +150,12 @@ internal static class LayoutApoio
     internal static Border BarraResumoTabela(TextBlock esquerda, TextBlock direita)
     {
         var recursos = Application.Current.Resources;
-        esquerda.FontFamily = (FontFamily)recursos["FontMono"];
-        esquerda.FontSize = 11;
-        esquerda.Foreground = (Brush)recursos["TextLabel"];
+        esquerda.FontFamily = (FontFamily)recursos["FontUi"];
+        esquerda.FontSize = 12;
+        esquerda.Foreground = (Brush)recursos["TextSecondary"];
         esquerda.VerticalAlignment = VerticalAlignment.Center;
-        direita.FontSize = 11.5;
-        direita.Foreground = (Brush)recursos["TextMuted"];
+        direita.FontSize = 12;
+        direita.Foreground = (Brush)recursos["TextSecondary"];
         direita.VerticalAlignment = VerticalAlignment.Center;
 
         var grade = new Grid();
@@ -157,8 +171,8 @@ internal static class LayoutApoio
             Background = (Brush)recursos["TableFooterBg"],
             BorderBrush = (Brush)recursos["CardBorder"],
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Height = 40,
-            Padding = new Thickness(16, 0, 16, 0),
+            Height = 42,
+            Padding = new Thickness(18, 0, 18, 0),
             Child = grade
         };
     }
@@ -170,8 +184,8 @@ internal static class LayoutApoio
     {
         var recursos = Application.Current.Resources;
         var tituloLabel = new TextBlock { Text = titulo, Style = (Style)recursos["PanelTituloStyle"] };
-        var coluna = UiApoio.Coluna(12, tituloLabel, conteudo);
-        return new Border { Style = (Style)recursos["CardPanelStyle"], Padding = new Thickness(18), Child = coluna };
+        var coluna = UiApoio.Coluna(14, tituloLabel, conteudo);
+        return new Border { Style = (Style)recursos["CardPanelStyle"], Padding = new Thickness(20, 18, 20, 20), Child = coluna };
     }
 
     /// <summary>Painel com cabeçalho (título + contador + elemento à direita) e corpo rolável — usado
@@ -193,7 +207,7 @@ internal static class LayoutApoio
         grade.Children.Add(direita);
         var cabecalho = new Border { Style = (Style)recursos["PanelHeaderStyle"], Child = grade };
 
-        var corpoRolavel = new ScrollViewer { Content = corpo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var corpoRolavel = new ScrollViewer { Content = corpo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 2, 0) };
 
         var raiz = new Grid();
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -206,44 +220,31 @@ internal static class LayoutApoio
         return new Border { Style = (Style)recursos["CardPanelStyle"], Child = raiz };
     }
 
-    /// <summary>Card de resumo (§4.1 da spec de UI): borda externa sempre neutra — só a barra de 3px
-    /// carrega a cor semântica, para que a fileira não pareça três alertas diferentes. Também usado
-    /// pela galeria do tema.</summary>
+    /// <summary>Card de indicador: rótulo com o ponto de status, valor em destaque e a leitura do número logo
+    /// abaixo (na cor do status). A borda fica neutra — só o ponto e a leitura carregam a cor, para que a fileira
+    /// não pareça três alertas diferentes. Também usado pela galeria do tema.</summary>
     internal static Border ResumoOperacao(string titulo, string valor, string detalhe, string prefixoStatus)
     {
         var recursos = Application.Current.Resources;
-        var barra = new Border { Width = 3, Background = (Brush)recursos[prefixoStatus + "Border"] };
-
-        var tituloLabel = new TextBlock { Text = titulo.ToUpperInvariant(), Style = (Style)recursos["RotuloKpiStyle"] };
-        var valorLabel = new TextBlock
+        var ponto = new Border
         {
-            Text = valor,
-            FontFamily = (FontFamily)recursos["FontUi"],
-            FontSize = 27,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)recursos["TextTitle"],
-            VerticalAlignment = VerticalAlignment.Bottom
+            Width = 7,
+            Height = 7,
+            CornerRadius = new CornerRadius(3.5),
+            Background = (Brush)recursos[prefixoStatus + "Border"],
+            VerticalAlignment = VerticalAlignment.Center
         };
+        var tituloLabel = new TextBlock { Text = titulo, Style = (Style)recursos["RotuloKpiStyle"], TextTrimming = TextTrimming.CharacterEllipsis };
+        var valorLabel = new TextBlock { Text = valor, Style = (Style)recursos["ValorKpiStyle"], TextTrimming = TextTrimming.CharacterEllipsis };
         var detalheLabel = new TextBlock
         {
             Text = detalhe,
-            FontSize = 11.5,
+            Style = (Style)recursos["DeltaKpiStyle"],
             Foreground = (Brush)recursos[prefixoStatus + "Text"],
-            VerticalAlignment = VerticalAlignment.Bottom
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
-        var linhaValor = UiApoio.Linha(9, valorLabel, detalheLabel);
-        var conteudo = UiApoio.Coluna(6, tituloLabel, linhaValor);
-        var conteudoBorda = new Border { Padding = new Thickness(16, 13, 16, 13), Child = conteudo };
-
-        var grade = new Grid();
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Grid.SetColumn(barra, 0);
-        Grid.SetColumn(conteudoBorda, 1);
-        grade.Children.Add(barra);
-        grade.Children.Add(conteudoBorda);
-
-        return new Border { Style = (Style)recursos["CardKpiStyle"], Padding = new Thickness(0), Height = 88, Child = grade };
+        var conteudo = UiApoio.Coluna(0, UiApoio.Linha(8, ponto, tituloLabel), valorLabel, detalheLabel);
+        return new Border { Style = (Style)recursos["CardKpiStyle"], MinHeight = 100, Child = conteudo };
     }
 
     /// <summary>Faixa única com os 6 indicadores menores (§4.2): substitui a antiga fileira de 6 cards
@@ -260,11 +261,11 @@ internal static class LayoutApoio
         for (var i = 0; i < itens.Length; i++)
         {
             var (rotulo, valor, critico, prefixoStatus) = itens[i];
-            var tituloLabel = new TextBlock { Text = rotulo.ToUpperInvariant(), Style = (Style)recursos["RotuloKpiStyle"] };
+            var tituloLabel = new TextBlock { Text = rotulo, Style = (Style)recursos["RotuloKpiStyle"] };
             var valorLabel = new TextBlock
             {
                 Text = valor.ToString(),
-                FontFamily = (FontFamily)recursos["FontUi"],
+                FontFamily = (FontFamily)recursos["FontDisplay"],
                 FontSize = 22,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = (Brush)recursos[valor == 0 ? "TextMuted" : "TextTitle"],
@@ -286,7 +287,9 @@ internal static class LayoutApoio
                 linhaValor = UiApoio.Linha(6, valorLabel, ponto);
             }
 
+            tituloLabel.TextTrimming = TextTrimming.CharacterEllipsis;
             var conteudo = UiApoio.Coluna(4, tituloLabel, linhaValor);
+            conteudo.VerticalAlignment = VerticalAlignment.Center;
             var celula = new Border { Style = (Style)recursos["KpiStripCellStyle"], Child = conteudo };
             if (i == 0)
             {
@@ -297,6 +300,6 @@ internal static class LayoutApoio
             grade.Children.Add(celula);
         }
 
-        return new Border { Style = (Style)recursos["CardPanelStyle"], Height = 78, Child = grade };
+        return new Border { Style = (Style)recursos["CardPanelStyle"], Height = 80, Child = grade };
     }
 }
