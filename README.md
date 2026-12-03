@@ -41,7 +41,12 @@ O foco do projeto é simples:
 ## O Que Já Funciona
 
 - Cadastro, edição, exclusão, listagem e mudança de status de bens (arquivar, desarquivar, descartar), com **marca, modelo, número de série, loja e localização** — o que o seguro, o boletim de ocorrência e a garantia pedem.
-- **Lixeira**: bem excluído (com garantias, manutenções, documentos e arquivos, fichas e contas) pode ser restaurado por 30 dias.
+- **Lixeira e desfazer**: tudo o que você exclui — bens (com garantias, manutenções, documentos e arquivos, fichas e contas), lançamentos, contas, investimentos, empréstimos, garantias, documentos, convênios — pode ser restaurado por 30 dias; logo depois de excluir, `Desfazer` (ou `Ctrl+Z`).
+- **Imprimir ou salvar em PDF** (impressora "Microsoft Print to PDF" do Windows): **inventário da casa por cômodo para o seguro**, **ficha do bem** (seguro, boletim de ocorrência, garantia), **etiquetas com QR Code** para colar nos bens (o código é achado pelo `Ctrl+K`), **recibo de aluguel** com o valor por extenso e o relatório do IR.
+- **Foto do bem** (uma imagem anexada vira a miniatura na tabela, no inventário e na ficha) e **garantia legal de 90 dias** (CDC) sugerida no cadastro.
+- **Nota fiscal eletrônica pelo XML** que a loja manda por e-mail: um bem por produto, com data, valor, loja e a nota anexada.
+- **Busca dentro dos documentos**: o `Ctrl+K` acha palavras de dentro de fotos, notas e PDFs (OCR do próprio Windows, em segundo plano, sem internet).
+- **Venda de bens**: registra a venda, calcula o **ganho de capital** (isenções sinalizadas, DARF 4600) e tira o bem dos "Bens e Direitos" no ano certo.
 - **Importação**: planilha CSV de bens (cadastro em massa) e de volta o JSON exportado pelo próprio Assetly.
 - **Busca em tudo** (`Ctrl+K`): acha qualquer registro em todos os módulos e leva direto a ele.
 - Registro de garantias com período, tipo, fornecedor e contato de suporte.
@@ -71,6 +76,18 @@ O foco do projeto é simples:
 - **Serviços online, todos opcionais**: endereço pelo CEP, nome da empresa pelo CNPJ, **tabela FIPE** como valor atual do veículo, **câmbio** para bens, contas e investimentos em outra moeda entrarem nos totais em reais, feriados nacionais nos dias úteis, cotações e índices. Cada um tem o botão onde é usado e a opção de buscar sozinho em Configurações, desligada por padrão e com aviso do que é enviado e a quem antes da primeira vez.
 - **Patrimônio**: valor de compra x valor estimado hoje (depreciação linear por tipo de bem, taxa própria por bem ou **valor atual informado** — avaliação, tabela FIPE), **patrimônio líquido** consolidado (bens + contas + investimentos − financiamentos, empréstimos e cartões), distribuição por tipo e por responsável, evolução ano a ano e bens de maior valor.
 - **Modo família**: cada bem pode ter um responsável (uma pessoa cadastrada), com coluna, busca e totais por pessoa no Patrimônio.
+- **Boleto e Pix**: cole a linha digitável ou o Pix copia e cola (ou leia o código de uma foto) e o lançamento a pagar sai preenchido, com os dígitos conferidos.
+- **Imposto de Renda completo**: saúde com **plano de saúde e reembolsos descontados**, **dependentes** com CPF, **educação** (limite por pessoa), **PGBL** (12%), INSS, pensão e doações a partir das categorias do financeiro, ganho de capital e **carnê-leão do aluguel** recebido de pessoa física (com as deduções do locador, o redutor de 2026 e o DARF 0190).
+- **Aluguel**: contrato com **reajuste anual pelo IGP-M ou IPCA** calculado e aplicado na ficha e no financeiro, recibo para o inquilino e carnê-leão.
+- **Convênio completo**: mensalidade (lançada sozinha todo mês como gasto dedutível), beneficiários, carências e CNPJ da operadora; reembolso de cada gasto com a situação (aguardando, recebido, negado).
+- **Saúde da família**: consultas e exames marcados, vacinas (com o próximo reforço) e receitas com validade de cada pessoa, na Agenda; cada pessoa com CPF, nascimento, parentesco e se é dependente no IR.
+- **Importação da B3**: as planilhas "Negociação" e "Movimentação" da Área do Investidor viram compras, vendas e proventos, sem repetir.
+- **Comprovantes** também em lançamentos, gastos de saúde (o recibo que a Receita pede) e operações de investimento (nota de corretagem).
+- **Agenda sempre atualizada no calendário**: o `.ics` é regravado numa pasta sua (da nuvem, para abrir no celular) a cada mudança.
+- **Histórico de alterações**: quando e em qual computador cada registro foi criado, alterado ou excluído.
+- **Sincronização que junta os dois lados** quando os dois computadores mudaram (nada é apagado), além de manter um lado ou o outro.
+- **Documentos cifrados no disco** (opcional, proteção de dados do Windows) e aviso quando a criptografia de disco do Windows (BitLocker) está desligada.
+- **Assistente de primeiro uso** (pessoas, conta, bens e backup) e **"O que há de novo"** depois de cada atualização.
 - Backup manual e automático (diário, semanal ou mensal), **protegido por senha** (AES-256, arquivo único `.assetly`) se você quiser, **teste do backup sem restaurar** e restauração com cópia de segurança do estado anterior.
 - **Sincronização opcional entre computadores** por uma pasta do OneDrive, Google Drive ou Dropbox — sem servidor do Assetly, com escolha de qual versão manter quando os dois lados mudam.
 - **Exportação**: qualquer tabela para CSV (abre direto no Excel) e todos os dados para JSON (que também pode ser importado de volta).
@@ -464,7 +481,8 @@ Em `Configurações` você escolhe tema (escuro ou claro), cor de destaque, dens
 No card `Segundo plano e privacidade`:
 
 - **Manter na bandeja e abrir com o Windows**: o Assetly passa a abrir junto com o Windows, direto na bandeja (perto do relógio), e avisa por notificação do Windows os alertas novos de aviso ou críticos (garantia, conta, licenciamento, seguro, documento...) — cada alerta uma vez por sessão. Fechar a janela só a esconde; para sair de vez, clique com o botão direito no ícone da bandeja → `Sair`. Abrir o Assetly de novo pelo atalho traz a janela de volta. Só no ambiente de produção.
-- **PIN de abertura**: pedido ao abrir o programa e ao trazê-lo da bandeja. Ele protege a abertura, não os arquivos (o banco e os documentos continuam legíveis na pasta de dados). Esqueceu? Com o Assetly fechado, apague `%USERPROFILE%\.assetly\bloqueio.json`.
+- **PIN de abertura**: pedido ao abrir o programa e ao trazê-lo da bandeja. Ele protege a abertura, não os arquivos (o banco continua legível na pasta de dados). Esqueceu? Com o Assetly fechado, apague `%USERPROFILE%\.assetly\bloqueio.json`.
+- **Cifrar os documentos neste computador**: os arquivos dos documentos passam a ser gravados cifrados com a proteção de dados do Windows, presos ao seu usuário; backups e a sincronização continuam levando-os legíveis (protegidos pela senha dos backups). Se a conta do Windows for perdida, só o backup os traz de volta. O card mostra também se a criptografia de disco do Windows (BitLocker) está ligada no disco dos dados.
 
 ### Atalhos de Teclado
 
@@ -536,6 +554,7 @@ Produção:
 %USERPROFILE%\.assetly\logs\          (registro de erros inesperados, últimos 30 dias)
 %USERPROFILE%\.assetly\bloqueio.json   (só se houver PIN de abertura)
 %USERPROFILE%\.assetly\interface.json  (colunas e larguras escolhidas nas tabelas)
+%USERPROFILE%\.assetly\documentos-cifrados.txt, agenda-ics.txt, assistente-visto.txt, versao-vista.txt  (escolhas só deste computador)
 ```
 
 Teste:

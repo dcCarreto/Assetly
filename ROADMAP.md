@@ -234,6 +234,20 @@ Objetivo: transformar o Assetly numa suíte financeira da casa, sem perder a pri
 
 Situação: implementado.
 
+## Etapa 15 - Impostos, Documentos, Segurança e Uso Diário
+
+Objetivo: fechar as lacunas da análise completa do projeto (o que tem, o que pode ter, o que melhorar).
+
+- Imposto de Renda: plano de saúde e reembolso (V023), dependentes, educação, PGBL, INSS, pensão e doações pelas categorias, ganho de capital na venda de bens (V029) e carnê-leão do aluguel com a tabela mensal vigente e o redutor da Lei 15.270/2025.
+- Aluguel: contrato com reajuste pelo IGP-M ou IPCA (V028), recibo e carnê-leão. Convênio com mensalidade, beneficiários e carências.
+- Documentos: XML da NF-e, boleto e Pix por código ou foto, comprovantes em lançamentos, gastos de saúde e operações, busca dentro dos documentos por OCR (V027), foto do bem (V026), impressão e PDF (inventário, ficha, etiquetas QR, recibo).
+- Segurança: desfazer exclusões em todos os módulos por gatilhos do SQLite (V024), documentos cifrados com DPAPI (opcional), aviso de BitLocker, junção dos dois lados na sincronização, histórico de alterações (V030).
+- Uso diário: Saúde da família (consultas, vacinas, receitas), dados das pessoas, `.ics` sempre atualizado, assistente de primeiro uso, novidades da versão, importação da B3, nomes acessíveis em todos os controles (com teste automático).
+- Robustez: última falha e espera de 1 hora nos serviços online (V025), FIPE pela BrasilAPI quando a Parallelum cai, relógio injetável, telas grandes divididas.
+- Testes: 357 testes automatizados, incluindo a atualização de bancos criados pelas versões publicadas.
+
+Situação: implementado.
+
 ## Funcionalidades Futuras
 
 - Assinatura digital do instalador (o workflow já está pronto; falta o certificado de assinatura de código).
