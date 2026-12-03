@@ -187,6 +187,21 @@ public sealed class ExportarDados(FonteDados dados, TimeProvider? relogio = null
                 }).ToList();
         }
 
+        var contratos = _dados.Contratos?.Listar().Where(c => Do(c.Imovel)).OrderBy(c => c.Imovel.Valor).ToList() ?? [];
+        if (contratos.Count > 0)
+        {
+            conteudo["contratosAluguel"] = contratos.Select(c => new
+            {
+                bemId = c.Imovel.Valor, inicio = c.Inicio, indice = c.Indice.ToString(), ultimoReajuste = c.UltimoReajuste, inquilinoPj = c.InquilinoPessoaJuridica
+            }).ToList();
+        }
+
+        var vendas = _dados.Vendas?.Listar().Where(v => Do(v.Bem)).OrderBy(v => v.Bem.Valor).ToList() ?? [];
+        if (vendas.Count > 0)
+        {
+            conteudo["vendas"] = vendas.Select(v => new { bemId = v.Bem.Valor, vendidoEm = v.VendidoEm, valor = D(v.Valor) }).ToList();
+        }
+
         var fotos = _dados.Fotos?.Listar().Where(f => Do(f.Key)).OrderBy(f => f.Key.Valor).ToList() ?? [];
         if (fotos.Count > 0)
         {

@@ -70,6 +70,11 @@ public sealed class AgendaVencimentos(FonteDados dados)
         {
             Adicionar($"seguro-imovel-{i.BemId.Valor}", i.VencimentoSeguro, $"Seguro do imóvel: {Nome(i.BemId)}", i.Seguradora, "Imóveis", atrasavel: true);
             Adicionar($"contrato-{i.BemId.Valor}", i.FimContratoAluguel, $"Fim do contrato de aluguel: {Nome(i.BemId)}", i.Inquilino, "Imóveis");
+            if (_dados.Contratos?.Listar().FirstOrDefault(c => c.Imovel == i.BemId && c.Indice != Repositorio.IndiceReajuste.Nenhum) is { } contrato)
+            {
+                Adicionar($"reajuste-{i.BemId.Valor}-{contrato.ProximoReajuste:yyyyMM}", contrato.ProximoReajuste, $"Reajuste do aluguel: {Nome(i.BemId)}",
+                    $"pelo {(contrato.Indice == Repositorio.IndiceReajuste.Ipca ? "IPCA" : "IGP-M")} — Imóveis › Contrato e reajuste", "Imóveis", atrasavel: true);
+            }
         }
 
         var veiculos = _dados.Veiculos.Listar().Select(v => v.BemId).ToHashSet();

@@ -62,7 +62,10 @@ public static class CategoriasPadrao
     // Chaves usadas para classificar o que vem dos outros módulos.
     public const string Moradia = "moradia", Aluguel = "moradia/aluguel", Condominio = "moradia/condominio", Iptu = "moradia/iptu",
         Energia = "moradia/energia", Agua = "moradia/agua", Gas = "moradia/gas", Internet = "moradia/internet",
-        ManutencaoCasa = "moradia/manutencao", SeguroResidencial = "moradia/seguro", Reforma = "moradia/reforma";
+        ManutencaoCasa = "moradia/manutencao", SeguroResidencial = "moradia/seguro", Reforma = "moradia/reforma",
+        AdministracaoImovel = "moradia/administracao-aluguel";
+    public const string Escola = "educacao/escola", Previdencia = "previdencia", PrevidenciaPgbl = "previdencia/pgbl", PrevidenciaVgbl = "previdencia/vgbl",
+        PrevidenciaOficial = "previdencia/inss", Pensao = "pessoal/pensao", Doacoes = "doacoes";
     public const string Transporte = "transporte", Combustivel = "transporte/combustivel", Ipva = "transporte/ipva",
         Licenciamento = "transporte/licenciamento", SeguroVeiculo = "transporte/seguro", ManutencaoVeiculo = "transporte/manutencao",
         Multas = "transporte/multas", Pedagio = "transporte/pedagio", Estacionamento = "transporte/estacionamento",
@@ -89,6 +92,7 @@ public static class CategoriasPadrao
         new(ManutencaoCasa, "Manutenção da casa", TipoCategoria.Despesa, Moradia),
         new(SeguroResidencial, "Seguro residencial", TipoCategoria.Despesa, Moradia),
         new(Reforma, "Reforma", TipoCategoria.Despesa, Moradia),
+        new(AdministracaoImovel, "Administração do imóvel alugado", TipoCategoria.Despesa, Moradia),
 
         new("alimentacao", "Alimentação", TipoCategoria.Despesa, null),
         new("alimentacao/mercado", "Supermercado", TipoCategoria.Despesa, "alimentacao"),
@@ -130,6 +134,12 @@ public static class CategoriasPadrao
         new(ManutencaoBens, "Manutenção de bens", TipoCategoria.Despesa, "compras"),
 
         new("pessoal", "Cuidados pessoais", TipoCategoria.Despesa, null),
+        new(Pensao, "Pensão alimentícia (judicial)", TipoCategoria.Despesa, "pessoal"),
+        new(Previdencia, "Previdência", TipoCategoria.Despesa, null),
+        new(PrevidenciaPgbl, "Previdência privada PGBL", TipoCategoria.Despesa, Previdencia),
+        new(PrevidenciaVgbl, "Previdência privada VGBL", TipoCategoria.Despesa, Previdencia),
+        new(PrevidenciaOficial, "INSS (previdência oficial)", TipoCategoria.Despesa, Previdencia),
+        new(Doacoes, "Doações incentivadas", TipoCategoria.Despesa, null),
         new("pets", "Pets", TipoCategoria.Despesa, null),
 
         new(Impostos, "Impostos e taxas", TipoCategoria.Despesa, null),

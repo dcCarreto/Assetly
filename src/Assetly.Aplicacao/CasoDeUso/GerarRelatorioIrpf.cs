@@ -74,14 +74,16 @@ public sealed record RelatorioIrpf(int Ano, IReadOnlyList<PagamentoSaudeIrpf> Pa
         }
 
         texto.AppendLine();
-        texto.AppendLine("Bens descartados não aparecem (o Assetly não guarda a data em que saíram). Veículos, imóveis e bens acima de R$ 5.000 devem ser declarados.");
+        texto.AppendLine("Bens vendidos (Bens › Registrar venda) aparecem no ano da venda com situação zero; descartados sem venda registrada não aparecem. " +
+                         "Veículos, imóveis e bens acima de R$ 5.000 devem ser declarados.");
         return texto.ToString();
     }
 }
 
 /// <summary>Monta, para um ano, os gastos de saúde dedutíveis por prestador e paciente e a lista de bens com valor de
 /// aquisição — o que a declaração do IRPF pede e o Assetly já tem.</summary>
-public sealed class GerarRelatorioIrpf(IRepositorioBem repositorioBem, IRepositorioGastoSaude repositorioGastoSaude, TimeProvider? relogio = null)
+public sealed class GerarRelatorioIrpf(IRepositorioBem repositorioBem, IRepositorioGastoSaude repositorioGastoSaude, TimeProvider? relogio = null,
+    IRepositorioVendasBens? vendas = null)
 {
     /// <summary>Bens móveis abaixo deste valor de aquisição não precisam ser declarados (veículos e imóveis sempre).</summary>
     public const decimal LimiteBemMovel = 5_000m;
@@ -106,14 +108,21 @@ public sealed class GerarRelatorioIrpf(IRepositorioBem repositorioBem, IReposito
             .ToList();
 
         var fimDoAno = new DateOnly(ano, 12, 31);
+        var vendidos = vendas?.Listar().ToDictionary(v => v.Bem) ?? [];
+        // Vendido no ano: sai com situação zero em 31/12; vendido depois: ainda era seu. Descartado sem venda registrada fica de fora.
+        bool Possuia(Bem b) => b.Status != StatusBem.Descartado || vendidos.TryGetValue(b.Id, out var v) && v.VendidoEm.Year >= ano;
         var bensIrpf = bens
-            .Where(b => b.Tipo != TipoBem.Pessoa && b.Status != StatusBem.Descartado && b.PrecoCompra?.CodigoMoeda == CalcularPatrimonio.MoedaTotais
+            .Where(b => b.Tipo != TipoBem.Pessoa && Possuia(b) && b.PrecoCompra?.CodigoMoeda == CalcularPatrimonio.MoedaTotais
                         && (b.CompradoEm is null || b.CompradoEm <= fimDoAno))
             .Select(b =>
             {
                 var preco = b.PrecoCompra!.Valor;
                 var anterior = b.CompradoEm is null || b.CompradoEm.Value.Year < ano ? preco : (decimal?)null;
-                return new BemIrpf(Discriminacao(b), b.Tipo, b.CompradoEm, anterior, preco,
+                var vendidoNoAno = vendidos.TryGetValue(b.Id, out var venda) && venda.VendidoEm.Year == ano;
+                var discriminacao = Discriminacao(b) + (vendidoNoAno
+                    ? $" — vendido em {venda!.VendidoEm.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"))} por {venda.Valor.Valor.ToString("C", CultureInfo.GetCultureInfo("pt-BR"))}"
+                    : string.Empty);
+                return new BemIrpf(discriminacao, b.Tipo, b.CompradoEm, anterior, vendidoNoAno ? 0 : preco,
                     b.Tipo is TipoBem.Veiculo or TipoBem.Imovel || preco >= LimiteBemMovel);
             })
             .OrderByDescending(b => b.SituacaoAno)

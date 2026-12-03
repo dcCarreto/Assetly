@@ -50,7 +50,9 @@ internal sealed class PaginaImoveis : IPagina
             ("Editar", () => AbrirDialogo(Selecionado().Origem)),
             ("Nova conta", () => _contas.AbrirDialogo(null, Selecionado().Id)),
             ("Aluguel no financeiro", () => ProgramarAluguel(Selecionado().Origem)),
-            ("Recibo de aluguel", () => EmitirRecibo(Selecionado().Origem))
+            ("Recibo de aluguel", () => EmitirRecibo(Selecionado().Origem)),
+            ("Contrato e reajuste", () => ContratoEReajuste(Selecionado().Origem)),
+            ("Carnê-leão", CarneLeao)
         ],
         [
             ("Excluir", () => Excluir(Selecionado()))
@@ -60,6 +62,97 @@ internal sealed class PaginaImoveis : IPagina
             _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null), () => AbrirDialogo(Selecionado().Origem), () => Excluir(Selecionado()));
     }
+
+    /// <summary>Contrato de locação (início, índice, inquilino pessoa jurídica) e, quando chega o aniversário, o reajuste calculado
+    /// pelo IGP-M ou IPCA (os índices vêm com as cotações, do Banco Central) para aplicar na ficha e no aluguel programado.</summary>
+    private void ContratoEReajuste(Imovel imovel)
+    {
+        var aluguel = _contexto.AluguelImovel();
+        var atual = aluguel.Contrato(imovel.BemId);
+        var inicio = DataPicker(atual?.Inicio);
+        var indice = ApoioFichas.ComboItens(new List<ItemValor<Aplicacao.Repositorio.IndiceReajuste>>
+        {
+            new(Aplicacao.Repositorio.IndiceReajuste.Igpm, "IGP-M (FGV)"),
+            new(Aplicacao.Repositorio.IndiceReajuste.Ipca, "IPCA (IBGE)"),
+            new(Aplicacao.Repositorio.IndiceReajuste.Nenhum, "Sem reajuste")
+        }, i => i == (atual?.Indice ?? Aplicacao.Repositorio.IndiceReajuste.Igpm));
+        var ultimo = DataPicker(atual?.UltimoReajuste);
+        var pj = CaixaMarcacao("O inquilino é pessoa jurídica (empresa): o imposto é retido por ela, não entra no carnê-leão", atual?.InquilinoPessoaJuridica ?? false);
+        var calculo = aluguel.CalcularReajuste(imovel.BemId);
+        var situacao = UiApoio.Texto(calculo switch
+        {
+            null => "Salve o contrato (e o valor do aluguel na ficha) para ver o próximo reajuste.",
+            { Completo: false } c => $"Próximo reajuste em {Formatador.Data(c.Aniversario)}: faltam índices ({c.MesesComIndice} de 12 meses obtidos). " +
+                                     "Use \"Obter cotações\" em Investimentos ou ligue a busca automática em Configurações › Serviços online.",
+            var c => $"Reajuste de {Formatador.Data(c.Aniversario)}: {c.Indice switch { Aplicacao.Repositorio.IndiceReajuste.Ipca => "IPCA", _ => "IGP-M" }} acumulado " +
+                      $"{c.Percentual.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}% — de {Formatador.Valor(c.ValorAtual, "BRL")} " +
+                      $"para {Formatador.Valor(c.NovoValor, "BRL")}."
+        }, 12, FontWeights.Normal, (System.Windows.Media.Brush)Application.Current.Resources["TextSecondary"]);
+        situacao.TextWrapping = TextWrapping.Wrap;
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "Início do contrato *", inicio);
+        AdicionarCampo(grade, 0, 1, "Índice de reajuste *", indice);
+        AdicionarCampo(grade, 1, 0, "Último reajuste aplicado", ultimo);
+        AdicionarCampo(grade, 2, 0, "Inquilino", pj, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 3, 0, "Reajuste", situacao, ocupaLinhaToda: true);
+        if (!MostrarFormulario($"Contrato de aluguel: {NomeBem(_contexto, imovel.BemId)}", grade, () =>
+                aluguel.SalvarContrato(new Aplicacao.Repositorio.ContratoAluguel(imovel.BemId, DataObrigatoria(inicio, "início do contrato"),
+                    ApoioFichas.ValorItem<Aplicacao.Repositorio.IndiceReajuste>(indice, "escolha o índice"), ValorData(ultimo), pj.IsChecked == true)), 600))
+        {
+            return;
+        }
+
+        _contexto.NotificarAlteracao();
+        if (aluguel.CalcularReajuste(imovel.BemId) is { Completo: true } reajuste && reajuste.Aniversario <= Hoje()
+            && MostrarConfirmacao("Aplicar o reajuste",
+                $"Pelo índice acumulado de {reajuste.Percentual.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}%, o aluguel passa de " +
+                $"{Formatador.Valor(reajuste.ValorAtual, "BRL")} para {Formatador.Valor(reajuste.NovoValor, "BRL")} a partir de {Formatador.Data(reajuste.Aniversario)}. " +
+                "A ficha e o aluguel programado em Finanças são atualizados. Aplicar?", "Aplicar"))
+        {
+            aluguel.AplicarReajuste(imovel.BemId, reajuste.NovoValor, reajuste.Aniversario);
+            _contexto.NotificarAlteracao();
+        }
+    }
+
+    /// <summary>Carnê-leão do ano dos aluguéis recebidos de pessoa física: imprimir ou lançar os DARFs a pagar.</summary>
+    private void CarneLeao()
+    {
+        var anoAtual = Hoje().Year;
+        var ano = ApoioFichas.ComboItens(Enumerable.Range(0, 4).Select(i => new ItemValor<int>(anoAtual - i, (anoAtual - i).ToString())).ToList(), a => a == anoAtual);
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "Ano *", ano);
+        var escolhido = anoAtual;
+        if (!MostrarFormulario("Carnê-leão do aluguel", grade, () => escolhido = ApoioFichas.ValorItem<int>(ano, "escolha o ano"), 420))
+        {
+            return;
+        }
+
+        var meses = _contexto.AluguelImovel().CarneLeao(escolhido, _contexto.LivroCaixa().Movimentos());
+        var texto = Aplicacao.Financeiro.AluguelImovel.CarneLeaoParaTexto(escolhido, meses);
+        var darfs = meses.Where(m => m.Darf > 0).ToList();
+        var escolha = MostrarEscolha("Carnê-leão do aluguel", texto, "Imprimir ou salvar em PDF", darfs.Count > 0 ? $"Lançar {darfs.Count} DARF(s) a pagar" : "Fechar", "Fechar");
+        if (escolha == 0)
+        {
+            ImpressaoApoio.Imprimir(ImpressaoApoio.Texto($"Carnê-leão {escolhido}", texto), $"Carnê-leão {escolhido}");
+        }
+        else if (escolha == 1 && darfs.Count > 0)
+        {
+            var conta = _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao
+                        ?? throw new InvalidOperationException("defina a conta padrão em Finanças › Contas (\"Usar como padrão\") para lançar os DARFs.");
+            var lancamentos = _contexto.Lancamentos();
+            var existentes = _contexto.FonteFinanceira().Lancamentos.Listar().Select(l => l.Descricao).ToHashSet();
+            foreach (var m in darfs.Where(m => !existentes.Contains(DescricaoDarf(m.Mes))))
+            {
+                lancamentos.Registrar(new Aplicacao.Financeiro.LancamentoComando(Dominio.Financeiro.TipoLancamento.Despesa, conta, null, m.Darf, m.Vencimento, null,
+                    DescricaoDarf(m.Mes), Dominio.Financeiro.CategoriasPadrao.Id(Dominio.Financeiro.CategoriasPadrao.ImpostoRenda),
+                    Observacoes: $"Código {Aplicacao.Financeiro.AluguelImovel.CodigoDarfCarneLeao} — gere o DARF no Carnê-Leão Web (gov.br)."));
+            }
+
+            _contexto.NotificarAlteracao();
+        }
+    }
+
+    private static string DescricaoDarf(DateOnly mes) => $"DARF carnê-leão {mes:MM/yyyy}";
 
     /// <summary>Recibo de aluguel para o inquilino (imprimir ou salvar em PDF), com o valor por extenso.</summary>
     private void EmitirRecibo(Imovel imovel)

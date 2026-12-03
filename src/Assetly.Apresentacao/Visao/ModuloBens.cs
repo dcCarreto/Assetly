@@ -147,11 +147,47 @@ internal sealed class ModuloBens : IModulo
         menu.Items.Add(ItemMenu("Marcar em manutenção", () => AlterarStatusBem(bem, StatusBem.EmManutencao),
             bem.Status is StatusBem.Ativo && bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(new Separator());
+        menu.Items.Add(ItemMenu("Registrar venda…", () => RegistrarVenda(bem), bem.Status != StatusBem.Descartado && bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(ItemMenu("Arquivar", () => AlterarStatusBem(bem, StatusBem.Arquivado),
             bem.Status is StatusBem.Ativo or StatusBem.EmManutencao && bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(ItemMenu("Descartar", () => AlterarStatusBem(bem, StatusBem.Descartado), bem.Status != StatusBem.Descartado && bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(ItemMenu("Excluir…", () => ExcluirBem(bem)));
         return menu;
+    }
+
+    /// <summary>Venda do bem: sai de uso (descartado), entra no relatório do IR (ganho de capital, "Bens e Direitos" do ano) e,
+    /// se quiser, a receita entra nas Finanças.</summary>
+    private void RegistrarVenda(Bem bem)
+    {
+        var data = DataPicker(ContextoApoio.Hoje());
+        var valor = CampoTexto("Valor recebido", string.Empty);
+        var conta = FinancasApoio.ComboContas(_contexto, _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao, "(não lançar nas Finanças)", c => !c.EhCartao);
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "Vendido em *", data);
+        AdicionarCampo(grade, 0, 1, "Valor da venda *", valor);
+        AdicionarCampo(grade, 1, 0, "Receita na conta", conta, ocupaLinhaToda: true);
+        if (!MostrarFormulario($"Registrar venda: {bem.Nome.Valor}", grade, () =>
+            {
+                var dia = DataObrigatoria(data, "venda");
+                var total = DecimalOpcional(valor.Text) ?? throw new ArgumentException("informe o valor da venda.");
+                _contexto.GanhoCapital().RegistrarVenda(bem.Id, dia, total, ContextoApoio.Hoje());
+                if (FinancasApoio.ContaEscolhida(conta) is { } destino)
+                {
+                    _contexto.Lancamentos().Registrar(new Aplicacao.Financeiro.LancamentoComando(Dominio.Financeiro.TipoLancamento.Receita, destino, null, total, dia, dia,
+                        $"Venda: {bem.Nome.Valor}", Dominio.Financeiro.CategoriasPadrao.Id(Dominio.Financeiro.CategoriasPadrao.VendaBens), Bem: bem.Id));
+                }
+            }, 560))
+        {
+            return;
+        }
+
+        _contexto.NotificarAlteracao();
+        var ganho = _contexto.GanhoCapital().DoAno(ValorData(data)!.Value.Year).FirstOrDefault(g => g.Bem == bem.Nome.Valor);
+        if (ganho is { Imposto: > 0 })
+        {
+            MostrarInformacao("Ganho de capital", $"Ganho de {Formatador.Valor(ganho.Ganho, "BRL")}: imposto estimado de {Formatador.Valor(ganho.Imposto, "BRL")}, DARF " +
+                $"{Aplicacao.CasoDeUso.GanhoCapital.CodigoDarf} até {Formatador.Data(ganho.Vencimento)}. Confira no programa GCAP da Receita.");
+        }
     }
 
     private void AbrirMenuImportacao()

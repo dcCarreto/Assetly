@@ -85,6 +85,8 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
         public List<Veiculo> Veiculos { get; } = [];
         public List<VinculoFipe> Fipe { get; } = [];
         public List<(BemId Bem, DocumentoId Documento)> Fotos { get; } = [];
+        public List<ContratoAluguel> Contratos { get; } = [];
+        public List<VendaBem> Vendas { get; } = [];
         public List<Abastecimento> Abastecimentos { get; } = [];
         public List<Imovel> Imoveis { get; } = [];
         public List<Despesa> Despesas { get; } = [];
@@ -142,6 +144,10 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
             new GastoSaudeId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoGastoSaude>(e, "tipo"), S(e, "descricao"),
             ExigirValor(D(e, "data"), "data"), Exigir(M(e, "valor"), "valor"), S(e, "prestador"), S(e, "documentoPrestador"),
             D(e, "reembolsoPedidoEm"), Dec(e, "valorReembolsado"))));
+        Cada(conteudo, "contratosAluguel", e => lote.Contratos.Add(new ContratoAluguel(new BemId(G(e, "bemId")), ExigirValor(D(e, "inicio"), "inicio"),
+            Enum.Parse<IndiceReajuste>(S(e, "indice") ?? nameof(IndiceReajuste.Nenhum)), D(e, "ultimoReajuste"),
+            e.TryGetProperty("inquilinoPj", out var pj) && pj.ValueKind == JsonValueKind.True)));
+        Cada(conteudo, "vendas", e => lote.Vendas.Add(new VendaBem(new BemId(G(e, "bemId")), ExigirValor(D(e, "vendidoEm"), "vendidoEm"), Exigir(M(e, "valor"), "valor"))));
         Cada(conteudo, "fotos", e => lote.Fotos.Add((new BemId(G(e, "bemId")), new DocumentoId(G(e, "documentoId")))));
         Cada(conteudo, "fipe", e => lote.Fipe.Add(new VinculoFipe(new BemId(G(e, "bemId")), E<Servico.TipoVeiculoFipe>(e, "tipo"),
             S(e, "codigo") ?? string.Empty, S(e, "ano") ?? string.Empty, S(e, "descricao") ?? string.Empty, Dec(e, "valor"),
@@ -217,6 +223,16 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
         if (_dados.Fipe is { } repositorioFipe)
         {
             GravarLigados(lote.Fipe, f => f.Bem, repositorioFipe.Salvar);
+        }
+
+        if (_dados.Contratos is { } repositorioContratos)
+        {
+            GravarLigados(lote.Contratos, c => c.Imovel, repositorioContratos.Salvar);
+        }
+
+        if (_dados.Vendas is { } repositorioVendas)
+        {
+            GravarLigados(lote.Vendas, v => v.Bem, repositorioVendas.Salvar);
         }
         GravarLigados(lote.Imoveis, i => i.BemId, _dados.Imoveis.Salvar);
         GravarLigados(lote.Garantias, g => g.BemId, _dados.Garantias.Salvar);

@@ -26,7 +26,7 @@ public sealed class ServicoCotacoesOnline : IServicoCotacoes
 
     public string Declaracao =>
         "Para obter cotações, o Assetly consulta na internet o Yahoo Finance (ações, FIIs, ETFs, BDRs e cripto) e o Banco Central "
-        + "do Brasil (CDI, Selic e IPCA, para calcular a renda fixa). Só são enviados os códigos dos investimentos (ex.: PETR4) e os "
+        + "do Brasil (CDI, Selic e IPCA para calcular a renda fixa; IGP-M e IPCA para o reajuste de aluguel). Só são enviados os códigos dos investimentos (ex.: PETR4) e os "
         + "números das séries do Banco Central — nenhum valor, quantidade, nome ou outro dado seu sai do computador.";
 
     public async Task<IReadOnlyList<CotacaoOnline>> CotacoesAsync(IReadOnlyCollection<string> codigos, CancellationToken cancelamento)

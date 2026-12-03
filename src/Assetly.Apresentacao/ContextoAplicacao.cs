@@ -73,6 +73,10 @@ public sealed class ContextoAplicacao
 
     public IRepositorioTextoDocumentos RepositorioTextoDocumentos { get; }
 
+    public IRepositorioContratosAluguel RepositorioContratosAluguel { get; }
+
+    public IRepositorioVendasBens RepositorioVendasBens { get; }
+
     /// <summary>Um por programa aberto: guarda qual exclusão está em andamento.</summary>
     public IRegistroExclusoes RegistroExclusoes { get; }
 
@@ -164,6 +168,8 @@ public sealed class ContextoAplicacao
         RegistroExclusoes = new RegistroExclusoesSqlite(fabricaConexao);
         RepositorioFotosBens = new RepositorioFotosBensSqlite(fabricaConexao);
         RepositorioTextoDocumentos = new RepositorioTextoDocumentosSqlite(fabricaConexao);
+        RepositorioContratosAluguel = new RepositorioContratosAluguelSqlite(fabricaConexao);
+        RepositorioVendasBens = new RepositorioVendasBensSqlite(fabricaConexao);
         RepositorioContaFinanceira = new RepositorioContaFinanceiraSqlite(fabricaConexao);
         RepositorioCategoria = new RepositorioCategoriaSqlite(fabricaConexao);
         RepositorioLancamento = new RepositorioLancamentoSqlite(fabricaConexao);
@@ -224,7 +230,13 @@ public sealed class ContextoAplicacao
         new(RepositorioBem, RepositorioGarantia, RepositorioManutencao, RepositorioDocumento, RepositorioAlerta, RepositorioSaude,
             RepositorioGastoSaude, RepositorioVeiculo, RepositorioAbastecimento, RepositorioImovel, RepositorioDespesa,
             new DadosFinanceiros(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta, RepositorioEmprestimo, RepositorioRegraCategorizacao),
-            RepositorioFipe, RepositorioFotosBens, RepositorioTextoDocumentos);
+            RepositorioFipe, RepositorioFotosBens, RepositorioTextoDocumentos, RepositorioContratosAluguel, RepositorioVendasBens);
+
+    public AluguelImovel AluguelImovel() => new(FonteFinanceira(), RepositorioContratosAluguel, RepositorioIndice, RepositorioImovel);
+
+    public GanhoCapital GanhoCapital() => new(RepositorioBem, RepositorioVendasBens);
+
+    public ImportacaoB3 ImportacaoB3() => new(FonteFinanceira(), Investimentos());
 
     /// <summary>Lê o texto de dentro dos documentos (OCR do Windows em imagens e PDFs) para a busca geral.</summary>
     public IndiceDocumentos IndiceDocumentos() => new(RepositorioDocumento, RepositorioTextoDocumentos, Leitura.ExtratorTextoDocumento.Extrair);
@@ -272,7 +284,7 @@ public sealed class ContextoAplicacao
             .Concat(RepositorioAtivo.Listar().Where(a => !a.Arquivado).Select(a => a.Moeda));
 
     /// <summary>Só consulta a internet quando executado (botão "Obter cotações" ou a opção automática ligada pelo usuário).</summary>
-    public ObterCotacoes ObterCotacoes() => new(FonteFinanceira(), RepositorioIndice, _servicoCotacoes.Value);
+    public ObterCotacoes ObterCotacoes() => new(FonteFinanceira(), RepositorioIndice, _servicoCotacoes.Value, () => AluguelImovel().SeriesNecessarias());
 
     /// <summary>O que é enviado e a quem ao obter cotações (mostrado antes da primeira vez e em Configurações).</summary>
     public string DeclaracaoCotacoes => _servicoCotacoes.Value.Declaracao;
@@ -297,7 +309,7 @@ public sealed class ContextoAplicacao
 
     public CalcularPatrimonio CalcularPatrimonio() => new(RepositorioBem, RepositorioDespesa, RepositorioCambio);
 
-    public GerarRelatorioIrpf GerarRelatorioIrpf() => new(RepositorioBem, RepositorioGastoSaude, Relogio);
+    public GerarRelatorioIrpf GerarRelatorioIrpf() => new(RepositorioBem, RepositorioGastoSaude, Relogio, RepositorioVendasBens);
 
     public AtivarCriptografiaBackup AtivarCriptografiaBackup() => new(RepositorioConfiguracaoBackup, _protecaoSenha);
 

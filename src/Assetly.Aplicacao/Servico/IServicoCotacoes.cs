@@ -5,7 +5,10 @@ public enum SerieIndice
 {
     Selic = 11,
     Cdi = 12,
-    Ipca = 433
+    Ipca = 433,
+
+    /// <summary>IGP-M (FGV), % no mês — o índice mais comum de reajuste de aluguel.</summary>
+    Igpm = 189
 }
 
 /// <summary>Um valor de índice: % ao dia (CDI, Selic) ou % no mês (IPCA, datado no dia 1º).</summary>

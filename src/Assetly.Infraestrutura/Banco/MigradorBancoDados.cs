@@ -33,7 +33,9 @@ public sealed class MigradorBancoDados
         new Migracao(24, "V024__desfazer_exclusoes.sql", "Assetly.Infraestrutura.Banco.Migracoes.V024__desfazer_exclusoes.sql"),
         new Migracao(25, "V025__falha_servicos_online.sql", "Assetly.Infraestrutura.Banco.Migracoes.V025__falha_servicos_online.sql"),
         new Migracao(26, "V026__fotos_bens.sql", "Assetly.Infraestrutura.Banco.Migracoes.V026__fotos_bens.sql"),
-        new Migracao(27, "V027__texto_documentos.sql", "Assetly.Infraestrutura.Banco.Migracoes.V027__texto_documentos.sql")
+        new Migracao(27, "V027__texto_documentos.sql", "Assetly.Infraestrutura.Banco.Migracoes.V027__texto_documentos.sql"),
+        new Migracao(28, "V028__contratos_aluguel.sql", "Assetly.Infraestrutura.Banco.Migracoes.V028__contratos_aluguel.sql"),
+        new Migracao(29, "V029__vendas_bens.sql", "Assetly.Infraestrutura.Banco.Migracoes.V029__vendas_bens.sql")
     ];
 
     private const string PrefixoCopiaSeguranca = "antes-da-atualizacao-";

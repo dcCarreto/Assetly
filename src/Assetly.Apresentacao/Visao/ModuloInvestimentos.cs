@@ -258,6 +258,9 @@ internal sealed class PaginaOperacoes : IPagina
         _contexto = contexto;
         ConfigurarTabela();
         var (direita, busca) = CabecalhoBuscaCriacao("Buscar por investimento ou tipo", "Nova operação", () => AbrirFormulario(null, null));
+        var importarB3 = BotaoSecundario("Importar da B3…", ImportarB3);
+        importarB3.ToolTip = "Planilhas \"Negociação\" (compras e vendas) e \"Movimentação\" (dividendos, JCP, rendimentos) da Área do Investidor da B3, em .xlsx.";
+        ((Panel)direita).Children.Insert(1, importarB3);
         _filtro = new FiltroTabela<OperacaoLinha>(_tabela, l => l.Id, l => $"{l.Ativo} {l.Tipo}",
         [
             new("Este ano", l => l.Origem.Data.Year == Hoje().Year),
@@ -311,6 +314,55 @@ internal sealed class PaginaOperacoes : IPagina
     }
 
     private OperacaoLinha Selecionada() => Selecionado<OperacaoLinha>(_tabela, "Selecione uma operação.");
+
+    /// <summary>Lê a planilha da B3, mostra o que é novo (sem repetir o que já foi lançado) e registra na conta da corretora.</summary>
+    private void ImportarB3()
+    {
+        var dialogo = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Planilha da Área do Investidor da B3",
+            Filter = "Planilha do Excel (*.xlsx)|*.xlsx",
+            InitialDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")
+        };
+        if (dialogo.ShowDialog(Application.Current.MainWindow) != true)
+        {
+            return;
+        }
+
+        var importacao = _contexto.ImportacaoB3();
+        IReadOnlyList<string[]> linhas;
+        using (var arquivo = System.IO.File.OpenRead(dialogo.FileName))
+        {
+            linhas = Aplicacao.Financeiro.ImportacaoB3.LerXlsx(arquivo);
+        }
+
+        var (operacoes, ignoradas) = Aplicacao.Financeiro.ImportacaoB3.Interpretar(linhas);
+        var plano = importacao.Planejar(operacoes, ignoradas);
+        if (plano.Novas.Count == 0)
+        {
+            MostrarInformacao("Nada novo", $"{plano.JaRegistradas} operação(ões) já estavam lançadas; {plano.Ignoradas} linha(s) não são compras, vendas nem proventos.");
+            return;
+        }
+
+        var novosAtivos = plano.Novas.Where(n => n.Ativo is null).Select(n => $"{n.Operacao.Codigo} ({Formatador.TextoEnum(n.Classe)})").Distinct().ToList();
+        var resumo = UiApoio.Texto($"{plano.Novas.Count} operação(ões) nova(s) · {plano.JaRegistradas} já lançada(s) · {plano.Ignoradas} linha(s) ignorada(s)." +
+            (novosAtivos.Count > 0 ? $"\nInvestimentos a cadastrar: {string.Join(", ", novosAtivos)} — confira a classe depois em Carteira." : string.Empty),
+            12, FontWeights.Normal, (System.Windows.Media.Brush)Application.Current.Resources["TextSecondary"]);
+        resumo.TextWrapping = TextWrapping.Wrap;
+        var conta = FinancasApoio.ComboContas(_contexto, null, filtro: c => !c.EhCartao);
+        var titular = FinancasApoio.ComboTitulares(_contexto, null);
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "O que entra", resumo, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 1, 0, "Conta da corretora *", conta);
+        AdicionarCampo(grade, 1, 1, "Titular", titular);
+        var registradas = 0;
+        if (MostrarFormulario("Importar da B3", grade, () =>
+                registradas = importacao.Executar(plano, FinancasApoio.ContaObrigatoria(conta, "escolha a conta da corretora."), FinancasApoio.TitularEscolhido(titular)), 620))
+        {
+            _contexto.NotificarAlteracao();
+            MostrarInformacao("Importação concluída", $"{registradas} operação(ões) registrada(s).");
+        }
+    }
 
     private static Dominio.Documento.VinculoDocumento VinculoOperacao(OperacaoInvestimento operacao) =>
         new(Dominio.Documento.TipoVinculoDocumento.OperacaoInvestimento, operacao.Id.Valor);

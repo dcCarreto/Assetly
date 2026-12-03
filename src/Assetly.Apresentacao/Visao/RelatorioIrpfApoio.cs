@@ -30,10 +30,19 @@ internal static class RelatorioIrpfApoio
 
         var relatorio = contexto.GerarRelatorioIrpf().Executar(escolhido);
         var financeiro = contexto.Investimentos().ResumoIr(escolhido);
+        var movimentos = contexto.LivroCaixa().Movimentos();
+        var nomes = contexto.RepositorioBem.Listar().ToDictionary(b => b.Id, b => b.Nome.Valor);
+        var complemento = Aplicacao.Financeiro.OutrasDeducoesIr.Calcular(escolhido, movimentos, id => nomes.GetValueOrDefault(id, "—")).ParaTexto()
+                          + Aplicacao.CasoDeUso.GanhoCapital.ParaTexto(contexto.GanhoCapital().DoAno(escolhido));
+        if (contexto.AluguelImovel().Contratos().Count > 0)
+        {
+            complemento += "\n" + Aplicacao.Financeiro.AluguelImovel.CarneLeaoParaTexto(escolhido, contexto.AluguelImovel().CarneLeao(escolhido, movimentos));
+        }
+
         var forma = MostrarEscolha("Relatório para o Imposto de Renda", "Como você quer o relatório?", "Imprimir ou salvar em PDF", "Salvar como texto", "Cancelar");
         if (forma == 0)
         {
-            ImpressaoApoio.Imprimir(ImpressaoApoio.Texto($"Apoio à declaração do IR — ano-calendário {escolhido}", relatorio.ParaTexto() + financeiro.ParaTexto()),
+            ImpressaoApoio.Imprimir(ImpressaoApoio.Texto($"Apoio à declaração do IR — ano-calendário {escolhido}", relatorio.ParaTexto() + complemento + financeiro.ParaTexto()),
                 $"IRPF {escolhido}");
             return;
         }
@@ -56,7 +65,7 @@ internal static class RelatorioIrpfApoio
             return;
         }
 
-        File.WriteAllText(dialogo.FileName, relatorio.ParaTexto() + financeiro.ParaTexto(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        File.WriteAllText(dialogo.FileName, relatorio.ParaTexto() + complemento + financeiro.ParaTexto(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         if (MostrarConfirmacao("Relatório salvo",
                 $"{relatorio.Pagamentos.Count} prestador(es) de saúde · total dedutível {Formatador.Dinheiro(Dominio.Compartilhado.Dinheiro.De(relatorio.TotalDedutivel, "BRL"))} · {relatorio.Bens.Count} bem(ns) · {financeiro.Bens.Count} investimento(s) e conta(s).\n\n{dialogo.FileName}\n\nDeseja abrir o relatório agora?",
                 "Abrir"))

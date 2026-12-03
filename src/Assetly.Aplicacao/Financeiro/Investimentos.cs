@@ -154,8 +154,12 @@ public sealed record ResultadoCotacoes(int Atualizadas, int IndicesNovos, IReadO
 
 /// <summary>Obtém na internet a cotação dos investimentos com código e os índices (CDI, Selic, IPCA) que a renda fixa usa.
 /// Chamado pelo botão "Obter cotações" ou sozinho, se o usuário ligou isso em Configurações.</summary>
-public sealed class ObterCotacoes(FonteFinanceira fonte, IRepositorioIndice indices, IServicoCotacoes servico)
+public sealed class ObterCotacoes(FonteFinanceira fonte, IRepositorioIndice indices, IServicoCotacoes servico,
+    Func<IReadOnlyList<(SerieIndice Serie, DateOnly Desde)>>? outrasSeries = null)
 {
+    /// <summary>Séries pedidas por outros módulos (o IGP-M e o IPCA dos reajustes de aluguel).</summary>
+    private IReadOnlyList<(SerieIndice Serie, DateOnly Desde)> OutrasSeries() => outrasSeries?.Invoke() ?? [];
+
     /// <summary>Cotações automáticas: no máximo uma vez a cada tantas horas.</summary>
     public const int IntervaloHoras = 6;
 
@@ -164,7 +168,7 @@ public sealed class ObterCotacoes(FonteFinanceira fonte, IRepositorioIndice indi
         var configuracao = fonte.Configuracao.Obter();
         return configuracao.CotacoesAutomaticas && configuracao.AvisoCotacoesAceito
             && (configuracao.CotacoesAtualizadasEm is not { } ultima || agora - ultima >= TimeSpan.FromHours(IntervaloHoras))
-            && fonte.Ativos.Listar().Any(a => !a.Arquivado);
+            && (fonte.Ativos.Listar().Any(a => !a.Arquivado) || OutrasSeries().Count > 0);
     }
 
     /// <summary>O código no formato do serviço de cotações (PETR4 → PETR4.SA; BTC → BTC-USD, convertido depois pelo câmbio), ou
@@ -226,10 +230,13 @@ public sealed class ObterCotacoes(FonteFinanceira fonte, IRepositorioIndice indi
 
         var operacoes = fonte.Operacoes.Listar();
         var novos = 0;
-        foreach (var (serie, indexador) in new[] { (SerieIndice.Cdi, Indexador.Cdi), (SerieIndice.Selic, Indexador.Selic), (SerieIndice.Ipca, Indexador.Ipca) })
+        var outras = OutrasSeries();
+        foreach (var (serie, indexador) in new[] { (SerieIndice.Cdi, Indexador.Cdi), (SerieIndice.Selic, Indexador.Selic), (SerieIndice.Ipca, Indexador.Ipca),
+                     (SerieIndice.Igpm, (Indexador?)null) })
         {
-            var usam = ativos.Where(a => a.UsaIndexador && a.Indexador == indexador).Select(a => a.Id).ToHashSet();
-            var primeira = operacoes.Where(o => usam.Contains(o.AtivoId)).Select(o => (DateOnly?)o.Data).Min();
+            var usam = ativos.Where(a => a.UsaIndexador && indexador is not null && a.Indexador == indexador).Select(a => a.Id).ToHashSet();
+            var primeira = operacoes.Where(o => usam.Contains(o.AtivoId)).Select(o => (DateOnly?)o.Data)
+                .Concat(outras.Where(o => o.Serie == serie).Select(o => (DateOnly?)o.Desde)).Min();
             if (primeira is null)
             {
                 continue;
@@ -239,7 +246,7 @@ public sealed class ObterCotacoes(FonteFinanceira fonte, IRepositorioIndice indi
             // A série guardada já cobre desde a primeira aplicação (o 1º valor vem no dia útil seguinte, por isso a folga): continua
             // de onde parou. Senão, busca desde a aplicação (o que já existe é só sobrescrito).
             var desde = guardados.Count > 0 && guardados[0].Data <= primeira.Value.AddDays(10) ? guardados[^1].Data.AddDays(1) : primeira.Value;
-            if (serie == SerieIndice.Ipca)
+            if (serie is SerieIndice.Ipca or SerieIndice.Igpm)
             {
                 desde = new DateOnly(desde.Year, desde.Month, 1);
             }
