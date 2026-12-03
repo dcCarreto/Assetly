@@ -108,17 +108,19 @@ public sealed record PatrimonioConsolidado(decimal Bens, decimal Contas, decimal
     public decimal TotalDividas => FinanciamentosBens + Emprestimos + Cartoes;
     public decimal Liquido => TotalAtivos - TotalDividas;
 
+    /// <param name="cambio">Câmbio obtido: contas e investimentos em outra moeda entram convertidos (sem câmbio, ficam de fora).</param>
     public static PatrimonioConsolidado Calcular(ResumoPatrimonio bens, IReadOnlyList<SaldoConta> saldos, IReadOnlyList<PosicaoAtivo> carteira,
-        IReadOnlyList<SituacaoEmprestimo> emprestimos)
+        IReadOnlyList<SituacaoEmprestimo> emprestimos, IReadOnlyDictionary<string, Servico.CotacaoCambio>? cambio = null)
     {
         ArgumentNullException.ThrowIfNull(bens);
-        var emReais = saldos.Where(s => !s.Conta.Arquivada && s.Conta.Moeda == CalcularPatrimonio.MoedaTotais).ToList();
+        decimal? Fator(string moeda) => moeda == CalcularPatrimonio.MoedaTotais ? 1m : cambio is not null && cambio.TryGetValue(moeda, out var c) ? c.Valor : null;
+        var contas = saldos.Where(s => !s.Conta.Arquivada && Fator(s.Conta.Moeda) is not null).ToList();
         return new PatrimonioConsolidado(
             bens.ValorAtual,
-            emReais.Where(s => !s.Conta.EhCartao).Sum(s => s.Atual),
-            carteira.Where(p => !p.Encerrada && p.Ativo.Moeda == CalcularPatrimonio.MoedaTotais).Sum(p => p.ValorAtual),
+            contas.Where(s => !s.Conta.EhCartao).Sum(s => s.Atual * Fator(s.Conta.Moeda)!.Value),
+            carteira.Where(p => !p.Encerrada && Fator(p.Ativo.Moeda) is not null).Sum(p => p.ValorAtual * Fator(p.Ativo.Moeda)!.Value),
             bens.Dividas,
             emprestimos.Sum(e => e.SaldoDevedor),
-            emReais.Where(s => s.Conta.EhCartao).Sum(s => Math.Max(0, -s.Atual)));
+            contas.Where(s => s.Conta.EhCartao).Sum(s => Math.Max(0, -s.Atual) * Fator(s.Conta.Moeda)!.Value));
     }
 }

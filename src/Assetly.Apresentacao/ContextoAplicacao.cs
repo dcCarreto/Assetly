@@ -19,6 +19,7 @@ public sealed class ContextoAplicacao
     private readonly IServicoBackup _servicoBackup = new ServicoBackupLocal();
     private readonly IProtecaoSenha _protecaoSenha = new ProtecaoSenhaWindows();
     private readonly Lazy<IServicoCotacoes> _servicoCotacoes = new(() => new Infraestrutura.Cotacoes.ServicoCotacoesOnline());
+    private readonly Lazy<IConsultasOnline> _consultasOnline = new(() => new Infraestrutura.Cotacoes.ConsultasOnline());
     private readonly string _diretorioSeguranca;
 
     public string RotuloAmbiente { get; }
@@ -92,6 +93,14 @@ public sealed class ContextoAplicacao
 
     public IRepositorioRegraCategorizacao RepositorioRegraCategorizacao { get; }
 
+    public IRepositorioServicosOnline RepositorioServicosOnline { get; }
+
+    public IRepositorioCambio RepositorioCambio { get; }
+
+    public IRepositorioFeriados RepositorioFeriados { get; }
+
+    public IRepositorioFipe RepositorioFipe { get; }
+
     /// <summary>Última falha do backup automático nesta sessão (nula se o último deu certo) — mostrada no módulo Backup e no painel.</summary>
     public string? FalhaBackupAutomatico { get; set; }
 
@@ -137,6 +146,11 @@ public sealed class ContextoAplicacao
         RepositorioIndice = new RepositorioIndiceSqlite(fabricaConexao);
         RepositorioEmprestimo = new RepositorioEmprestimoSqlite(fabricaConexao);
         RepositorioRegraCategorizacao = new RepositorioRegraCategorizacaoSqlite(fabricaConexao);
+        RepositorioServicosOnline = new RepositorioServicosOnlineSqlite(fabricaConexao);
+        RepositorioCambio = new RepositorioCambioSqlite(fabricaConexao);
+        RepositorioFeriados = new RepositorioFeriadosSqlite(fabricaConexao);
+        RepositorioFipe = new RepositorioFipeSqlite(fabricaConexao);
+        CarregarFeriados();
         GerenciarCategorias().GarantirPadrao();
         SincronizacaoAutomatica = new SincronizacaoAutomatica(SincronizarDados, RepositorioConfiguracaoSincronizacao);
         RotuloAmbiente = rotuloAmbiente ?? throw new ArgumentNullException(nameof(rotuloAmbiente), "rótulo do ambiente é obrigatório");
@@ -200,7 +214,19 @@ public sealed class ContextoAplicacao
     /// <summary>Bens + contas + investimentos − dívidas, em reais.</summary>
     public PatrimonioConsolidado PatrimonioConsolidado(DateOnly hoje) =>
         Aplicacao.Financeiro.PatrimonioConsolidado.Calcular(CalcularPatrimonio().Executar(hoje), LivroCaixa().Saldos(hoje), Investimentos().Carteira(hoje),
-            Emprestimos().Situacao());
+            Emprestimos().Situacao(), RepositorioCambio.Listar());
+
+    /// <summary>CEP, CNPJ, FIPE, câmbio e feriados: só consulta a internet pelo botão ou com o automático ligado pelo usuário.</summary>
+    public ServicosOnline ServicosOnline() =>
+        new(RepositorioServicosOnline, _consultasOnline.Value, RepositorioCambio, RepositorioFeriados, RepositorioFipe, RepositorioBem, MoedasEmUso);
+
+    /// <summary>Feriados obtidos passam a valer nos dias úteis (renda fixa, vencimento do DARF).</summary>
+    public void CarregarFeriados() => Dominio.Compartilhado.DiasUteis.DefinirFeriados(RepositorioFeriados.Listar().Select(f => f.Data));
+
+    private IEnumerable<string> MoedasEmUso() =>
+        RepositorioBem.Listar().SelectMany(b => new[] { b.PrecoCompra?.CodigoMoeda, b.ValorInformado?.CodigoMoeda }).OfType<string>()
+            .Concat(RepositorioContaFinanceira.Listar().Where(c => !c.Arquivada).Select(c => c.Moeda))
+            .Concat(RepositorioAtivo.Listar().Where(a => !a.Arquivado).Select(a => a.Moeda));
 
     /// <summary>Só consulta a internet quando executado (botão "Obter cotações" ou a opção automática ligada pelo usuário).</summary>
     public ObterCotacoes ObterCotacoes() => new(FonteFinanceira(), RepositorioIndice, _servicoCotacoes.Value);
@@ -223,7 +249,7 @@ public sealed class ContextoAplicacao
 
     public LixeiraBens LixeiraBens() => new(RepositorioLixeira, ExportarDados(), ImportarDados(), RepositorioDocumento, _armazenamentoDocumento);
 
-    public CalcularPatrimonio CalcularPatrimonio() => new(RepositorioBem, RepositorioDespesa);
+    public CalcularPatrimonio CalcularPatrimonio() => new(RepositorioBem, RepositorioDespesa, RepositorioCambio);
 
     public GerarRelatorioIrpf GerarRelatorioIrpf() => new(RepositorioBem, RepositorioGastoSaude);
 

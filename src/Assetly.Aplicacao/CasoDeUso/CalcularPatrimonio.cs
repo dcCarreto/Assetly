@@ -41,7 +41,8 @@ public sealed record ResumoPatrimonio(
 /// (ativos ou em manutenção); valores em outras moedas ficam fora dos totais (e são contados à parte).
 /// As dívidas são as parcelas de financiamento ainda não pagas (despesas do tipo Financiamento em aberto).
 /// </summary>
-public sealed class CalcularPatrimonio(IRepositorioBem repositorioBem, IRepositorioDespesa repositorioDespesa)
+/// <remarks>Com o câmbio obtido (Configurações → Serviços online), bens em outra moeda entram nos totais convertidos para reais.</remarks>
+public sealed class CalcularPatrimonio(IRepositorioBem repositorioBem, IRepositorioDespesa repositorioDespesa, IRepositorioCambio? cambio = null)
 {
     public const string MoedaTotais = "BRL";
     private readonly IRepositorioBem _repositorioBem = repositorioBem ?? throw new ArgumentNullException(nameof(repositorioBem));
@@ -53,16 +54,20 @@ public sealed class CalcularPatrimonio(IRepositorioBem repositorioBem, IReposito
         var emUso = todos.Where(b => b.Status is StatusBem.Ativo or StatusBem.EmManutencao && b.Tipo != TipoBem.Pessoa).ToList();
         var nomes = todos.ToDictionary(b => b.Id, b => b.Nome.Valor);
 
+        var cotacoes = cambio?.Listar() ?? new Dictionary<string, Servico.CotacaoCambio>();
+        decimal? Fator(Bem bem) => Depreciacao.Moeda(bem) is not { } moeda ? null : moeda == MoedaTotais ? 1m
+            : cotacoes.TryGetValue(moeda, out var cotacao) ? cotacao.Valor : null;
         var semPreco = emUso.Count(b => !Depreciacao.ContaNoPatrimonio(b));
-        var emOutraMoeda = emUso.Count(b => Depreciacao.Moeda(b) is { } moeda && moeda != MoedaTotais);
-        var considerados = emUso.Where(b => Depreciacao.Moeda(b) == MoedaTotais).ToList();
+        var emOutraMoeda = emUso.Count(b => Depreciacao.Moeda(b) is { } moeda && moeda != MoedaTotais && Fator(b) is null);
+        var considerados = emUso.Where(b => Fator(b) is not null).ToList();
 
         // Sem preço de compra (só valor informado), a compra conta pelo próprio valor: não há perda a mostrar.
         var itens = considerados
             .Select(b =>
             {
-                var atual = Depreciacao.ValorEstimado(b, hoje)?.Valor ?? b.PrecoCompra?.Valor ?? 0m;
-                return new ItemPatrimonio(b, b.PrecoCompra?.Valor ?? atual, atual);
+                var fator = Fator(b)!.Value;
+                var atual = (Depreciacao.ValorEstimado(b, hoje)?.Valor ?? b.PrecoCompra?.Valor ?? 0m) * fator;
+                return new ItemPatrimonio(b, b.PrecoCompra is { } compra ? compra.Valor * fator : atual, atual);
             })
             .OrderByDescending(i => i.ValorAtual)
             .ToList();
@@ -85,7 +90,7 @@ public sealed class CalcularPatrimonio(IRepositorioBem repositorioBem, IReposito
             .Select(ano =>
             {
                 var referencia = ano == hoje.Year ? hoje : new DateOnly(ano, 12, 31);
-                return new PontoEvolucao(ano, considerados.Sum(b => Depreciacao.ValorEstimado(b, referencia)?.Valor ?? 0m));
+                return new PontoEvolucao(ano, considerados.Sum(b => (Depreciacao.ValorEstimado(b, referencia)?.Valor ?? 0m) * Fator(b)!.Value));
             })
             .ToList();
 

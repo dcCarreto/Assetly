@@ -194,7 +194,7 @@ internal sealed class PaginaImoveis : IPagina
         AdicionarCampo(grade, linha, 0, "Bairro", bairro);
         AdicionarCampo(grade, linha++, 1, "Cidade", cidade);
         AdicionarCampo(grade, linha, 0, "UF", uf);
-        AdicionarCampo(grade, linha++, 1, "CEP", cep);
+        AdicionarCampo(grade, linha++, 1, "CEP", ServicosOnlineApoio.CampoCep(_contexto, cep, logradouro, complemento, bairro, cidade, uf));
 
         AdicionarSecao(grade, linha++, "Características e registro");
         AdicionarCampo(grade, linha, 0, "Área (m²)", area);

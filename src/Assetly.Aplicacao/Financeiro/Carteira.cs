@@ -164,21 +164,9 @@ public static class Carteira
         }
     }
 
-    // shortcut: dias úteis contam só sábados e domingos como não úteis (sem feriados) — diferença pequena; trocar por
-    // calendário da B3 se precisar bater centavo com o extrato.
-    private static decimal TaxaAoAno(decimal taxa, DateOnly de, DateOnly ate)
-    {
-        var uteis = 0;
-        for (var dia = de.AddDays(1); dia <= ate; dia = dia.AddDays(1))
-        {
-            if (dia.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday))
-            {
-                uteis++;
-            }
-        }
-
-        return (decimal)Math.Pow(1 + (double)taxa / 100, uteis / 252.0);
-    }
+    // Dias úteis sem os feriados nacionais quando o usuário os obteve (Configurações → Serviços online).
+    private static decimal TaxaAoAno(decimal taxa, DateOnly de, DateOnly ate) =>
+        (decimal)Math.Pow(1 + (double)taxa / 100, Dominio.Compartilhado.DiasUteis.Entre(de, ate) / 252.0);
 
     public static string NomeIndexador(Indexador indexador) => indexador switch
     {

@@ -52,7 +52,8 @@ internal sealed class PaginaVeiculos : IPagina
             ("Editar", () => AbrirDialogo(Selecionado().Origem)),
             ("Atualizar km", () => AtualizarKm(Selecionado().Origem)),
             ("Abastecer", () => _abastecimentos.AbrirDialogo(null, Selecionado().Id)),
-            ("Nova despesa", () => _despesas.AbrirDialogo(null, Selecionado().Id))
+            ("Nova despesa", () => _despesas.AbrirDialogo(null, Selecionado().Id)),
+            ("Tabela FIPE", () => TabelaFipeDialogo.Mostrar(_contexto, Selecionado().Id, Selecionado().Nome, Selecionado().Origem.AnoModelo))
         ],
         [
             ("Excluir", () => Excluir(Selecionado()))

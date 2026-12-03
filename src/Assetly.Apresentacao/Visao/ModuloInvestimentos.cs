@@ -172,7 +172,7 @@ internal sealed class PaginaCarteira : IPagina
         AdicionarCampo(grade, 2, 0, "Corretora ou banco (conta)", conta);
         AdicionarCampo(grade, 2, 1, "Pessoa (titular)", titular);
         AdicionarCampo(grade, 3, 0, "Moeda *", moeda);
-        AdicionarCampo(grade, 3, 1, "CNPJ", cnpj);
+        AdicionarCampo(grade, 3, 1, "CNPJ", ServicosOnlineApoio.CampoCnpj(contexto, cnpj, nome));
         AdicionarSecao(grade, 4, "Renda fixa e Tesouro");
         AdicionarCampo(grade, 5, 0, "Rende por", indexador);
         AdicionarCampo(grade, 5, 1, "Taxa", taxa);

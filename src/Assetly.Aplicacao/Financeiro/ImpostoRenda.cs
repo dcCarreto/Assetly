@@ -218,17 +218,8 @@ public static class ImpostoRenda
     private static ApuracaoMes MesVazio(DateOnly mes) =>
         new(mes, [], 0, 0, 0, 0, 0, 0, 0, UltimoDiaUtil(mes.AddMonths(1)));
 
-    // shortcut: último dia útil considera só fins de semana (sem feriados nacionais).
-    public static DateOnly UltimoDiaUtil(DateOnly mes)
-    {
-        var dia = new DateOnly(mes.Year, mes.Month, DateTime.DaysInMonth(mes.Year, mes.Month));
-        while (dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
-        {
-            dia = dia.AddDays(-1);
-        }
-
-        return dia;
-    }
+    /// <summary>Último dia útil do mês (sem os feriados nacionais, quando obtidos).</summary>
+    public static DateOnly UltimoDiaUtil(DateOnly mes) => Dominio.Compartilhado.DiasUteis.UltimoDoMes(mes);
 
     /// <summary>Resumo do ano para a declaração: bens e direitos (investimentos pelo custo, contas pelo saldo), rendimentos
     /// isentos e exclusivos e a apuração mensal.</summary>

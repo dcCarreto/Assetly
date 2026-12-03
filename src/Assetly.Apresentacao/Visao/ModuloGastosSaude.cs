@@ -133,7 +133,7 @@ internal sealed class ModuloGastosSaude : IModulo
         AdicionarCampo(grade, 3, 0, "Moeda *", moeda);
         AdicionarSecao(grade, 4, "Para o Imposto de Renda (consultas, exames e procedimentos)");
         AdicionarCampo(grade, 5, 0, "Prestador", prestador);
-        AdicionarCampo(grade, 5, 1, "CPF/CNPJ do prestador", documentoPrestador);
+        AdicionarCampo(grade, 5, 1, "CPF/CNPJ do prestador", ServicosOnlineApoio.CampoCnpj(_contexto, documentoPrestador, prestador));
 
         var salvou = MostrarFormulario(gasto is null ? "Novo gasto" : "Editar gasto", grade, () =>
         {

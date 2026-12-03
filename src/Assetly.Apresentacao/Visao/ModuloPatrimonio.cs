@@ -39,7 +39,9 @@ internal sealed class ModuloPatrimonio : IModulo
         _contexto = contexto;
         var recursos = Application.Current.Resources;
         var cabecalho = CabecalhoTela("Patrimônio", "Quanto seus bens custaram, quanto valem hoje e quanto sobra descontando os financiamentos.",
-            AcoesApoio.BotaoSecundario("Relatório para o IR…", () => RelatorioIrpfApoio.Gerar(_contexto)));
+            UiApoio.Linha(8,
+                AcoesApoio.BotaoSecundario("Atualizar câmbio", () => ServicosOnlineApoio.ObterAgora(_contexto, Aplicacao.Servico.ServicoOnline.Cambio)),
+                AcoesApoio.BotaoSecundario("Relatório para o IR…", () => RelatorioIrpfApoio.Gerar(_contexto))));
         cabecalho.Margin = new Thickness(0, 0, 0, 14);
 
         for (var i = 0; i < 4; i++)
@@ -136,7 +138,7 @@ internal sealed class ModuloPatrimonio : IModulo
 
         if (resumo.EmOutraMoeda > 0)
         {
-            observacoes.Add($"{resumo.EmOutraMoeda} bem(ns) com preço em outra moeda ficam fora dos totais em reais.");
+            observacoes.Add($"{resumo.EmOutraMoeda} bem(ns) com preço em outra moeda ficam fora dos totais em reais até você obter o câmbio (\"Atualizar câmbio\" ou automático em Configurações → Serviços online).");
         }
 
         _rodape.Text = string.Join("  ", observacoes);

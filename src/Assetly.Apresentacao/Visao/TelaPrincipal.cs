@@ -232,6 +232,7 @@ internal sealed class TelaPrincipal
 
             Backup?.ExecutarTarefasPeriodicas();
             CotacoesApoio.ObterSeDevida(_contexto);
+            ServicosOnlineApoio.ObterDevidos(_contexto);
             _falhaAtualizacaoNotificada = false;
         }
         catch (Exception excecao) when (excecao is not OutOfMemoryException)
