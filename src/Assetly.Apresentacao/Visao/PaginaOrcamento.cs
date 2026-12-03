@@ -30,6 +30,7 @@ internal sealed class PaginaOrcamento : IPagina
     private readonly ComboBox _mes;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Orçamento";
     public UIElement Conteudo { get; }
@@ -48,7 +49,7 @@ internal sealed class PaginaOrcamento : IPagina
         busca.Width = 150;
         _mes.ToolTip = "Mês acompanhado";
         _mes.SelectionChanged += (_, _) => Atualizar();
-        ((Panel)direita).Children.Insert(0, _mes);
+        InserirNoCabecalho(direita, 0, _mes);
 
         _filtro = new FiltroTabela<OrcamentoLinha>(_tabela, l => l.Id, l => $"{l.Categoria} {l.Pessoa}",
         [
@@ -62,7 +63,7 @@ internal sealed class PaginaOrcamento : IPagina
 
         var contextual = BarraContextual(_tabela, [("Editar", () => AbrirFormulario(Selecionada().Origem.Orcamento))], [("Excluir", () => Excluir(Selecionada()))]);
         Conteudo = TelaComTabela(Titulo, "Limite mensal por categoria e quanto já foi.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Orcamento), () => Excluir(Selecionada()));
     }
 
@@ -78,6 +79,18 @@ internal sealed class PaginaOrcamento : IPagina
         _resumoEsquerda.Text = $"Família: gasto {Formatador.Valor(gasto, moeda)} de {Formatador.Valor(limite, moeda)} orçados";
         var estourados = acompanhamento.Count(a => a.Situacao == SituacaoOrcamento.Estourado);
         _resumoDireita.Text = $"{estourados} estourado{(estourados == 1 ? "" : "s")}";
+        var hoje = Hoje();
+        var mesAtual = mes == InicioMes(hoje);
+        var projecao = mesAtual && hoje.Day > 0 ? gasto / hoje.Day * DateTime.DaysInMonth(hoje.Year, hoje.Month) : gasto;
+        var usado = limite > 0 ? gasto / limite : 0;
+        _indicadores.Mostrar(
+            new Indicador("Orçado (família)", Formatador.Valor(limite, moeda), "limite somado das categorias"),
+            new Indicador("Gasto", Formatador.Valor(gasto, moeda), limite > 0 ? $"{usado:P0} do orçado" : "sem orçamento", usado > 1 ? "StatusPerigo" : usado > 0.9m ? "StatusAviso" : null),
+            new Indicador(mesAtual ? "No ritmo atual" : "Saldo do orçamento", mesAtual ? Formatador.Valor(projecao, moeda) : Formatador.Valor(limite - gasto, moeda),
+                mesAtual ? (projecao > limite && limite > 0 ? "fecha o mês acima do orçado" : "fecha o mês dentro do orçado") : (limite - gasto < 0 ? "acima do orçado" : "sobrou"),
+                mesAtual && projecao > limite && limite > 0 ? "StatusAviso" : null,
+                Dica: "Projeção: o gasto até hoje dividido pelos dias corridos, vezes os dias do mês."),
+            new Indicador("Estourados", estourados.ToString(), estourados == 0 ? "nenhuma categoria" : "categorias acima do limite", estourados > 0 ? "StatusPerigo" : null));
 
         _filtro.AtualizarDados(acompanhamento.Select(a =>
         {
@@ -104,10 +117,10 @@ internal sealed class PaginaOrcamento : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(OrcamentoLinha.Categoria), Estrela(1.6), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Pessoa", nameof(OrcamentoLinha.Pessoa), Estrela(0.9), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(OrcamentoLinha.Status), nameof(OrcamentoLinha.StatusClasse), new DataGridLength(104)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Limite", nameof(OrcamentoLinha.Limite), new DataGridLength(120), nameof(OrcamentoLinha.LimiteOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Gasto", nameof(OrcamentoLinha.Gasto), new DataGridLength(120), nameof(OrcamentoLinha.GastoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Disponível", nameof(OrcamentoLinha.Disponivel), new DataGridLength(120), nameof(OrcamentoLinha.DisponivelOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Usado", nameof(OrcamentoLinha.Percentual), new DataGridLength(80), nameof(OrcamentoLinha.PercentualOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Limite", nameof(OrcamentoLinha.Limite), new DataGridLength(120), nameof(OrcamentoLinha.LimiteOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Gasto", nameof(OrcamentoLinha.Gasto), new DataGridLength(120), nameof(OrcamentoLinha.GastoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Disponível", nameof(OrcamentoLinha.Disponivel), new DataGridLength(120), nameof(OrcamentoLinha.DisponivelOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Usado", nameof(OrcamentoLinha.Percentual), new DataGridLength(80), nameof(OrcamentoLinha.PercentualOrdenacao)));
         TabelaApoio.ConfigurarLinhas<OrcamentoLinha>(_tabela, l => l.LinhaClasse, null, l => AbrirFormulario(l.Origem.Orcamento));
     }
 

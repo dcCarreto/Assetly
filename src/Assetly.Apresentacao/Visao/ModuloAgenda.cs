@@ -30,6 +30,7 @@ internal sealed class ModuloAgenda : IModulo
     private readonly FiltroTabela<AgendaLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => TituloModulo;
     public string Descricao => "Vencimentos por data";
@@ -42,7 +43,7 @@ internal sealed class ModuloAgenda : IModulo
         _contexto = contexto;
         _irParaModulo = irParaModulo;
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(AgendaLinha.Data), new DataGridLength(96), nameof(AgendaLinha.DataOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(AgendaLinha.Data), new DataGridLength(96), nameof(AgendaLinha.DataOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Quando", nameof(AgendaLinha.Quando), nameof(AgendaLinha.QuandoClasse), new DataGridLength(130)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("O quê", nameof(AgendaLinha.Titulo), Estrela(2), 180, estiloBase: "CelulaDestaqueStyle"));
         var detalhe = TabelaApoio.ColunaTexto("Detalhe", nameof(AgendaLinha.Detalhe), Estrela(1), 90, estiloBase: "CelulaSecundariaStyle");
@@ -54,7 +55,7 @@ internal sealed class ModuloAgenda : IModulo
         var (direita, busca) = CabecalhoBuscaCriacao("Buscar na agenda", "Exportar para o calendário", ExportarIcs);
         var sempre = BotaoSecundario("Manter sempre atualizado…", ConfigurarExportacaoAutomatica);
         sempre.ToolTip = "Regrava o .ics numa pasta sua a cada mudança — numa pasta da nuvem, o calendário do celular fica em dia.";
-        ((Panel)direita).Children.Insert(1, sempre);
+        InserirNoCabecalho(direita, 1, sempre);
         busca.Width = 170;
         _filtro = new FiltroTabela<AgendaLinha>(_tabela, l => l.Chave, l => $"{l.Titulo} {l.Detalhe} {l.Modulo}",
         [
@@ -68,7 +69,7 @@ internal sealed class ModuloAgenda : IModulo
 
         Conteudo = TelaComTabela(Titulo, "Vencimentos e compromissos de todos os módulos, por data.", direita, _filtro.Barra, _tabela,
             BarraContextual(_tabela, [("Ir para o módulo", () => _irParaModulo(Selecionado<AgendaLinha>(_tabela, "Selecione um item.").Modulo))], []),
-            BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, ExportarIcs, null, null);
     }
 
@@ -79,7 +80,14 @@ internal sealed class ModuloAgenda : IModulo
         var atrasados = eventos.Count(e => e.Pendente && e.Data < hoje);
         var semana = eventos.Count(e => e.Pendente && e.Data >= hoje && e.Data <= hoje.AddDays(7));
         Contador = semana;
-        _resumoEsquerda.Text = $"{atrasados} atrasado(s) · {semana} nos próximos 7 dias";
+        var mes = eventos.Count(e => e.Pendente && e.Data >= hoje && e.Data <= hoje.AddDays(30));
+        var proximo = eventos.Where(e => e.Pendente && e.Data >= hoje).MinBy(e => e.Data);
+        _indicadores.Mostrar(
+            new Indicador("Atrasados", atrasados.ToString(), atrasados == 0 ? "nada atrasado" : "prazos que já passaram", atrasados > 0 ? "StatusPerigo" : null),
+            new Indicador("Próximos 7 dias", semana.ToString(), semana == 0 ? "semana livre" : "inclui hoje", semana > 0 ? "StatusAviso" : null),
+            new Indicador("Próximos 30 dias", mes.ToString(), "compromissos em aberto"),
+            new Indicador("Próximo compromisso", proximo is null ? "—" : Formatador.Prazo(proximo.Data, hoje), proximo?.Titulo, Dica: proximo is null ? null : $"{Formatador.Data(proximo.Data)} · {proximo.Titulo}"));
+        _resumoEsquerda.Text = $"{eventos.Count} itens entre {DiasPassados} dias atrás e {DiasFuturos} dias à frente";
         _resumoDireita.Text = "Duplo clique leva ao módulo do item";
         _filtro.AtualizarDados(eventos.Select(e =>
         {

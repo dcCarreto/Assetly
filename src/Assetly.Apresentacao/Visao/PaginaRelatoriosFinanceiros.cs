@@ -70,10 +70,10 @@ internal sealed class PaginaRelatoriosFinanceiros : IPagina
         _colunas =
         [
             TabelaApoio.ColunaTexto("Item", nameof(RelatorioLinha.Rotulo), Estrela(1.4), 140, estiloBase: "CelulaDestaqueStyle"),
-            TabelaApoio.ColunaTextoMono("A", nameof(RelatorioLinha.A), new DataGridLength(130), nameof(RelatorioLinha.Ordenacao)),
-            TabelaApoio.ColunaTextoMono("B", nameof(RelatorioLinha.B), new DataGridLength(130)),
-            TabelaApoio.ColunaTextoMono("C", nameof(RelatorioLinha.C), new DataGridLength(130)),
-            TabelaApoio.ColunaTexto("", nameof(RelatorioLinha.Barra), Estrela(1), 80, estiloBase: "CelulaSecundariaStyle")
+            TabelaApoio.ColunaNumero("A", nameof(RelatorioLinha.A), new DataGridLength(130), nameof(RelatorioLinha.Ordenacao)),
+            TabelaApoio.ColunaNumero("B", nameof(RelatorioLinha.B), new DataGridLength(130)),
+            TabelaApoio.ColunaNumero("C", nameof(RelatorioLinha.C), new DataGridLength(130)),
+            TabelaApoio.ColunaTexto("", nameof(RelatorioLinha.Barra), Estrela(1), 80, estiloBase: "CelulaBarraStyle")
         ];
         foreach (var coluna in _colunas)
         {

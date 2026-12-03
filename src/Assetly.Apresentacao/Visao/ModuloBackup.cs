@@ -133,7 +133,10 @@ internal sealed partial class ModuloBackup : IModulo
         // O risco mais importante da tela (nunca houve backup, backup antigo ou falhando) não pode ficar num texto cinza no canto.
         var aviso = new FaixaAviso();
         aviso.Raiz.Margin = new Thickness(0);
-        var cartoes = UiApoio.Coluna(14, aviso.Raiz, cardDestino, cardAuto, cardSenha, cardSync, cardRestaurar);
+        // Os quatro pontos que decidem se os dados estão protegidos, lidos de uma vez antes dos cards.
+        var indicadores = new FaixaResumo();
+        indicadores.Raiz.Margin = new Thickness(0);
+        var cartoes = UiApoio.Coluna(14, aviso.Raiz, indicadores.Raiz, cardDestino, cardAuto, cardSenha, cardSync, cardRestaurar);
 
         var raiz = new Grid { Margin = UiApoio.MargemPagina };
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -226,6 +229,23 @@ internal sealed partial class ModuloBackup : IModulo
                     : $"Ligada — pasta {sincronizacao.Pasta}. " + (sincronizacao.UltimaSincronizacaoEm is { } quando
                         ? $"Última sincronização {Formatador.DataHora(quando.LocalDateTime)}."
                         : "Ainda não sincronizado.");
+
+            var dias = configuracao.UltimoBackupEm is { } ultimo ? (int)(DateTimeOffset.Now - ultimo).TotalDays : (int?)null;
+            indicadores.Mostrar(
+                new Indicador("Último backup", dias is null ? "nunca" : dias == 0 ? "hoje" : dias == 1 ? "ontem" : $"há {dias} dias",
+                    configuracao.UltimoBackupEm is { } em ? Formatador.DataHora(em.LocalDateTime) : "faça o primeiro agora",
+                    dias is null || dias > Aplicacao.CasoDeUso.LembreteBackup.DiasSemBackup ? "StatusPerigo" : null),
+                new Indicador("Destino", configuracao.CaminhoDestino is null ? "não escolhido" : System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(configuracao.CaminhoDestino)) is { Length: > 0 } nome ? nome : configuracao.CaminhoDestino,
+                    configuracao.CaminhoDestino is null ? "pendrive, HD externo ou nuvem" : "fora deste disco protege contra falha do disco",
+                    configuracao.CaminhoDestino is null ? "StatusAviso" : null, configuracao.CaminhoDestino),
+                new Indicador("Automático", configuracao.AutoBackupHabilitado ? Formatador.TextoEnum(configuracao.Frequencia) : "desligado",
+                    FalhaAutomatica is not null ? "última tentativa falhou" : configuracao.AutoBackupHabilitado ? "enquanto o Assetly estiver aberto" : "depende de você lembrar",
+                    FalhaAutomatica is not null ? "StatusPerigo" : configuracao.AutoBackupHabilitado ? null : "StatusAviso"),
+                new Indicador("Criptografia", configuracao.Criptografado ? "AES-256" : "sem senha",
+                    configuracao.Criptografado ? "só abre com a sua senha" : "legível por quem acessar o destino", configuracao.Criptografado ? null : "StatusAviso"),
+                new Indicador("Sincronização", sincronizacao.Ativa ? "ligada" : "desligada",
+                    sincronizacao.Ativa ? (sincronizacao.UltimaSincronizacaoEm is { } s ? $"última {Formatador.DataHora(s.LocalDateTime)}" : "ainda não sincronizado") : "opcional, entre computadores",
+                    _falhaSincronizacao is not null ? "StatusPerigo" : null));
         };
         _atualizarTela();
     }

@@ -432,7 +432,7 @@ internal sealed class TelaPrincipal
     }
 
     /// <summary>Grupo de cada módulo na barra lateral. Dentro do grupo vale a ordem escolhida em Configurações.</summary>
-    private static string GrupoModulo(string titulo) => titulo switch
+    internal static string GrupoModulo(string titulo) => titulo switch
     {
         "Painel" or ModuloAgenda.TituloModulo or "Alertas" => "Início",
         FinancasApoio.TituloModulo or "Investimentos" => "Dinheiro",

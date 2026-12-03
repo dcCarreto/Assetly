@@ -47,6 +47,7 @@ internal sealed class PaginaCarteira : IPagina
     private readonly FiltroTabela<PosicaoLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Carteira";
     public UIElement Conteudo { get; }
@@ -61,7 +62,7 @@ internal sealed class PaginaCarteira : IPagina
         busca.Width = 150;
         var obter = BotaoSecundario("Obter cotações", () => CotacoesApoio.ObterAgora(_contexto));
         obter.ToolTip = "Busca na internet o preço de ações, FIIs, ETFs, BDRs e cripto (Yahoo Finance) e os índices CDI, Selic e IPCA (Banco Central). Só os códigos são enviados.";
-        ((Panel)direita).Children.Insert(1, obter);
+        InserirNoCabecalho(direita, 1, obter);
 
         _filtro = new FiltroTabela<PosicaoLinha>(_tabela, l => l.Id, l => $"{l.Nome} {l.Classe}",
         [
@@ -86,7 +87,7 @@ internal sealed class PaginaCarteira : IPagina
         ]);
 
         Conteudo = TelaComTabela(Titulo, "Investido, valor de hoje e resultado.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(_contexto, null), () => AbrirFormulario(_contexto, Selecionada().Origem.Ativo),
             () => Excluir(Selecionada().Origem.Ativo));
     }
@@ -101,6 +102,22 @@ internal sealed class PaginaCarteira : IPagina
         _resumoEsquerda.Text = $"Investido {Formatador.TotalComSinal(abertas.Select(p => (p.Investido, p.Ativo.Moeda)))}"
             + $" · vale {Formatador.TotalComSinal(abertas.Select(p => (p.ValorAtual, p.Ativo.Moeda)))}"
             + $" · proventos {Formatador.TotalComSinal(posicoes.Select(p => (p.Proventos, p.Ativo.Moeda)))}";
+        var emReais = abertas.Where(p => p.Ativo.Moeda == ApoioFichas.MoedaPadrao).ToList();
+        var investido = emReais.Sum(p => p.Investido);
+        var resultado = emReais.Sum(p => p.ValorAtual) - investido;
+        var proventos = posicoes.Where(p => p.Ativo.Moeda == ApoioFichas.MoedaPadrao).Sum(p => p.Proventos);
+        var valorTotal = emReais.Sum(p => p.ValorAtual);
+        var rendaVariavel = emReais.Where(p => p.Ativo.Classe is ClasseAtivo.Acao or ClasseAtivo.Fii or ClasseAtivo.Etf or ClasseAtivo.Bdr or ClasseAtivo.Cripto).Sum(p => p.ValorAtual);
+        _indicadores.Mostrar(
+            new Indicador("Investido", Formatador.TotalComSinal(abertas.Select(p => (p.Investido, p.Ativo.Moeda))), $"{abertas.Count} posição(ões)"),
+            new Indicador("Vale hoje", Formatador.TotalComSinal(abertas.Select(p => (p.ValorAtual, p.Ativo.Moeda))),
+                valorTotal > 0 ? $"{rendaVariavel / valorTotal:P0} em renda variável" : null,
+                Dica: "Renda variável: ações, FIIs, ETFs, BDRs e cripto. O restante é renda fixa, Tesouro, fundos e previdência."),
+            new Indicador("Resultado", (resultado > 0 ? "+" : "") + Formatador.Valor(resultado, ApoioFichas.MoedaPadrao),
+                investido > 0 ? $"{resultado / investido:+0.0%;-0.0%;0,0%} sobre o investido" : null, resultado < 0 ? "StatusAviso" : null),
+            new Indicador("Proventos recebidos", Formatador.Valor(proventos, ApoioFichas.MoedaPadrao),
+                investido > 0 ? $"retorno total {(resultado + proventos) / investido:+0.0%;-0.0%;0,0%}" : null,
+                Dica: "Dividendos, JCP e rendimentos líquidos. Retorno total = resultado + proventos, sobre o investido."));
         var configuracao = _contexto.RepositorioConfiguracaoFinanceira.Obter();
         _resumoDireita.Text = configuracao.CotacoesAtualizadasEm is { } em
             ? $"Cotações de {Formatador.DataHora(em.LocalDateTime)}{(configuracao.CotacoesAutomaticas ? " · automáticas" : string.Empty)}"
@@ -125,15 +142,15 @@ internal sealed class PaginaCarteira : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Investimento", nameof(PosicaoLinha.Nome), Estrela(1.6), 160, estiloBase: "CelulaDestaqueStyle"));
         var tipo = TabelaApoio.ColunaTexto("Tipo", nameof(PosicaoLinha.Classe), Estrela(1), 110, estiloBase: "CelulaSecundariaStyle");
         _tabela.Columns.Add(tipo);
-        var quantidade = TabelaApoio.ColunaTextoMono("Qtde.", nameof(PosicaoLinha.Quantidade), new DataGridLength(90));
+        var quantidade = TabelaApoio.ColunaNumero("Qtde.", nameof(PosicaoLinha.Quantidade), new DataGridLength(90));
         _tabela.Columns.Add(quantidade);
-        var precoMedio = TabelaApoio.ColunaTextoMono("Preço médio", nameof(PosicaoLinha.PrecoMedio), new DataGridLength(110));
+        var precoMedio = TabelaApoio.ColunaNumero("Preço médio", nameof(PosicaoLinha.PrecoMedio), new DataGridLength(110));
         _tabela.Columns.Add(precoMedio);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Investido", nameof(PosicaoLinha.Investido), new DataGridLength(120), nameof(PosicaoLinha.InvestidoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Vale hoje", nameof(PosicaoLinha.Atual), new DataGridLength(120), nameof(PosicaoLinha.AtualOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Resultado", nameof(PosicaoLinha.Resultado), new DataGridLength(120), nameof(PosicaoLinha.ResultadoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("%", nameof(PosicaoLinha.Rentabilidade), new DataGridLength(80), nameof(PosicaoLinha.RentabilidadeOrdenacao)));
-        var proventos = TabelaApoio.ColunaTextoMono("Proventos", nameof(PosicaoLinha.Proventos), new DataGridLength(110));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Investido", nameof(PosicaoLinha.Investido), new DataGridLength(120), nameof(PosicaoLinha.InvestidoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vale hoje", nameof(PosicaoLinha.Atual), new DataGridLength(120), nameof(PosicaoLinha.AtualOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Resultado", nameof(PosicaoLinha.Resultado), new DataGridLength(120), nameof(PosicaoLinha.ResultadoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("%", nameof(PosicaoLinha.Rentabilidade), new DataGridLength(80), nameof(PosicaoLinha.RentabilidadeOrdenacao)));
+        var proventos = TabelaApoio.ColunaNumero("Proventos", nameof(PosicaoLinha.Proventos), new DataGridLength(110));
         _tabela.Columns.Add(proventos);
         var fonte = TabelaApoio.ColunaTexto("Valor por", nameof(PosicaoLinha.Fonte), new DataGridLength(130), estiloBase: "CelulaSecundariaStyle");
         _tabela.Columns.Add(fonte);
@@ -249,6 +266,7 @@ internal sealed class PaginaOperacoes : IPagina
     private readonly FiltroTabela<OperacaoLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Operações";
     public UIElement Conteudo { get; }
@@ -260,7 +278,7 @@ internal sealed class PaginaOperacoes : IPagina
         var (direita, busca) = CabecalhoBuscaCriacao("Buscar por investimento ou tipo", "Nova operação", () => AbrirFormulario(null, null));
         var importarB3 = BotaoSecundario("Importar da B3…", ImportarB3);
         importarB3.ToolTip = "Planilhas \"Negociação\" (compras e vendas) e \"Movimentação\" (dividendos, JCP, rendimentos) da Área do Investidor da B3, em .xlsx.";
-        ((Panel)direita).Children.Insert(1, importarB3);
+        InserirNoCabecalho(direita, 1, importarB3);
         _filtro = new FiltroTabela<OperacaoLinha>(_tabela, l => l.Id, l => $"{l.Ativo} {l.Tipo}",
         [
             new("Este ano", l => l.Origem.Data.Year == Hoje().Year),
@@ -278,7 +296,7 @@ internal sealed class PaginaOperacoes : IPagina
             ("Ver nota", () => ComprovanteApoio.Abrir(_contexto, VinculoOperacao(Selecionada().Origem)))
         ], [("Excluir", () => Excluir(Selecionada()))]);
         Conteudo = TelaComTabela(Titulo, "Compras, vendas, dividendos, JCP, rendimentos e amortizações.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null, null), () => AbrirFormulario(Selecionada().Origem, null), () => Excluir(Selecionada()));
     }
 
@@ -292,6 +310,10 @@ internal sealed class PaginaOperacoes : IPagina
         _resumoEsquerda.Text = $"Em {ano}: proventos {Formatador.TotalComSinal(doAno.Where(o => !o.MexeNaQuantidade && o.Tipo != TipoOperacao.Amortizacao).Select(o => (o.Valor - o.ImpostoRetido, ativos[o.AtivoId].Moeda)))}"
             + $" · resultado das vendas {Formatador.TotalComSinal(vendas.Values.Where(v => v.Operacao.Data.Year == ano).Select(v => (v.Ganho, v.Ativo.Moeda)))}";
         _resumoDireita.Text = $"{operacoes.Count} operação(ões)";
+        _indicadores.Mostrar(
+            new Indicador($"Proventos em {ano}", Formatador.TotalComSinal(doAno.Where(o => !o.MexeNaQuantidade && o.Tipo != TipoOperacao.Amortizacao).Select(o => (o.Valor - o.ImpostoRetido, ativos[o.AtivoId].Moeda))), "líquidos de IR retido"),
+            new Indicador($"Resultado das vendas em {ano}", Formatador.TotalComSinal(vendas.Values.Where(v => v.Operacao.Data.Year == ano).Select(v => (v.Ganho, v.Ativo.Moeda))), "ganho sobre o preço médio"),
+            new Indicador($"Operações em {ano}", doAno.Count.ToString(), $"{operacoes.Count} no total"));
 
         _filtro.AtualizarDados(operacoes.Where(o => ativos.ContainsKey(o.AtivoId)).Select(o =>
         {
@@ -378,19 +400,19 @@ internal sealed class PaginaOperacoes : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(OperacaoLinha.Data), new DataGridLength(96), nameof(OperacaoLinha.DataOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(OperacaoLinha.Data), new DataGridLength(96), nameof(OperacaoLinha.DataOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Investimento", nameof(OperacaoLinha.Ativo), Estrela(1.3), 120, estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Tipo", nameof(OperacaoLinha.Tipo), nameof(OperacaoLinha.TipoClasse), new DataGridLength(130)));
-        var quantidade = TabelaApoio.ColunaTextoMono("Qtde.", nameof(OperacaoLinha.Quantidade), new DataGridLength(90));
+        var quantidade = TabelaApoio.ColunaNumero("Qtde.", nameof(OperacaoLinha.Quantidade), new DataGridLength(90));
         _tabela.Columns.Add(quantidade);
-        var preco = TabelaApoio.ColunaTextoMono("Preço", nameof(OperacaoLinha.Preco), new DataGridLength(100));
+        var preco = TabelaApoio.ColunaNumero("Preço", nameof(OperacaoLinha.Preco), new DataGridLength(100));
         _tabela.Columns.Add(preco);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(OperacaoLinha.Valor), new DataGridLength(120), nameof(OperacaoLinha.ValorOrdenacao)));
-        var custos = TabelaApoio.ColunaTextoMono("Custos", nameof(OperacaoLinha.Custos), new DataGridLength(90));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(OperacaoLinha.Valor), new DataGridLength(120), nameof(OperacaoLinha.ValorOrdenacao)));
+        var custos = TabelaApoio.ColunaNumero("Custos", nameof(OperacaoLinha.Custos), new DataGridLength(90));
         _tabela.Columns.Add(custos);
-        var imposto = TabelaApoio.ColunaTextoMono("IR retido", nameof(OperacaoLinha.Imposto), new DataGridLength(90));
+        var imposto = TabelaApoio.ColunaNumero("IR retido", nameof(OperacaoLinha.Imposto), new DataGridLength(90));
         _tabela.Columns.Add(imposto);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Resultado", nameof(OperacaoLinha.Resultado), new DataGridLength(110)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Resultado", nameof(OperacaoLinha.Resultado), new DataGridLength(110)));
         TabelaApoio.ColunasOpcionais(_tabela, imposto, custos, preco, quantidade);
         TabelaApoio.ConfigurarLinhas<OperacaoLinha>(_tabela, l => l.LinhaClasse, null, l => AbrirFormulario(l.Origem, null));
     }
@@ -489,6 +511,7 @@ internal sealed class PaginaImpostoRenda : IPagina
     private readonly ComboBox _ano;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Imposto de renda";
     public UIElement Conteudo { get; }
@@ -514,7 +537,7 @@ internal sealed class PaginaImpostoRenda : IPagina
         ]) { TextoSemRegistros = "Nenhuma venda de ações, ETFs, BDRs, FIIs ou cripto neste ano — nada a apurar mês a mês. Proventos e renda fixa vão para o relatório do IRPF." };
 
         Conteudo = TelaComTabela(Titulo, "Apuração mensal da renda variável e o DARF de cada mês.", direita,
-            _filtro.Barra, _tabela, new Border(), BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, new Border(), BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
     }
 
     public void Atualizar()
@@ -528,6 +551,15 @@ internal sealed class PaginaImpostoRenda : IPagina
 
         _resumoEsquerda.Text = $"DARF no ano {R(resumo.Meses.Sum(m => m.Darf6015 + m.Darf4600))} · isentos {R(resumo.GanhoIsentoAcoes)}";
         _resumoDireita.Text = $"A compensar: comum {R(resumo.PrejuizoComum)} · DT {R(resumo.PrejuizoDayTrade)} · FII {R(resumo.PrejuizoFii)}";
+        var proximoDarf = resumo.Meses.Where(m => m.Darf6015 + m.Darf4600 > 0 && m.Vencimento >= hoje).MinBy(m => m.Vencimento);
+        _indicadores.Mostrar(
+            new Indicador("DARF no ano", R(resumo.Meses.Sum(m => m.Darf6015 + m.Darf4600)),
+                proximoDarf is null ? "nada a pagar pela frente" : $"próximo vence {Formatador.Prazo(proximoDarf.Vencimento, hoje)}", proximoDarf is null ? null : "StatusAviso"),
+            new Indicador("Ganhos isentos", R(resumo.GanhoIsentoAcoes), "vendas de ações até R$ 20 mil no mês",
+                Dica: "Ganho em ações (fora day trade) é isento de IR quando o total vendido no mês não passa de R$ 20 mil. Vai na declaração como rendimento isento."),
+            new Indicador("Prejuízo a compensar", R(resumo.PrejuizoComum + resumo.PrejuizoDayTrade + resumo.PrejuizoFii),
+                $"comum {R(resumo.PrejuizoComum)} · DT {R(resumo.PrejuizoDayTrade)} · FII {R(resumo.PrejuizoFii)}",
+                Dica: "Prejuízos abatem lucros futuros do mesmo tipo (comum, day trade ou FII), sem prazo para acabar."));
         var cultura = CultureInfo.GetCultureInfo("pt-BR");
         _filtro.AtualizarDados(resumo.Meses.Select(m =>
         {
@@ -550,20 +582,20 @@ internal sealed class PaginaImpostoRenda : IPagina
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Mês", nameof(ApuracaoLinha.Mes), Estrela(1), 90, estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ApuracaoLinha.Status), nameof(ApuracaoLinha.StatusClasse), new DataGridLength(120)));
-        var vendas = TabelaApoio.ColunaTextoMono("Vendas ações", nameof(ApuracaoLinha.VendasAcoes), new DataGridLength(110));
+        var vendas = TabelaApoio.ColunaNumero("Vendas ações", nameof(ApuracaoLinha.VendasAcoes), new DataGridLength(110));
         _tabela.Columns.Add(vendas);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Comum", nameof(ApuracaoLinha.Comum), new DataGridLength(105)));
-        var dayTrade = TabelaApoio.ColunaTextoMono("Day trade", nameof(ApuracaoLinha.DayTrade), new DataGridLength(100));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Comum", nameof(ApuracaoLinha.Comum), new DataGridLength(105)));
+        var dayTrade = TabelaApoio.ColunaNumero("Day trade", nameof(ApuracaoLinha.DayTrade), new DataGridLength(100));
         _tabela.Columns.Add(dayTrade);
-        var fii = TabelaApoio.ColunaTextoMono("FII", nameof(ApuracaoLinha.Fii), new DataGridLength(100));
+        var fii = TabelaApoio.ColunaNumero("FII", nameof(ApuracaoLinha.Fii), new DataGridLength(100));
         _tabela.Columns.Add(fii);
-        var cripto = TabelaApoio.ColunaTextoMono("Cripto", nameof(ApuracaoLinha.Cripto), new DataGridLength(100));
+        var cripto = TabelaApoio.ColunaNumero("Cripto", nameof(ApuracaoLinha.Cripto), new DataGridLength(100));
         _tabela.Columns.Add(cripto);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Imposto", nameof(ApuracaoLinha.Imposto), new DataGridLength(100)));
-        var retido = TabelaApoio.ColunaTextoMono("IR retido", nameof(ApuracaoLinha.IrRetido), new DataGridLength(90));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Imposto", nameof(ApuracaoLinha.Imposto), new DataGridLength(100)));
+        var retido = TabelaApoio.ColunaNumero("IR retido", nameof(ApuracaoLinha.IrRetido), new DataGridLength(90));
         _tabela.Columns.Add(retido);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("DARF", nameof(ApuracaoLinha.Darf), new DataGridLength(100), nameof(ApuracaoLinha.DarfOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Vence", nameof(ApuracaoLinha.Vencimento), new DataGridLength(96)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("DARF", nameof(ApuracaoLinha.Darf), new DataGridLength(100), nameof(ApuracaoLinha.DarfOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence", nameof(ApuracaoLinha.Vencimento), new DataGridLength(96)));
         TabelaApoio.ColunasOpcionais(_tabela, retido, cripto, dayTrade, vendas, fii);
         TabelaApoio.ConfigurarLinhas<ApuracaoLinha>(_tabela, l => l.LinhaClasse);
     }

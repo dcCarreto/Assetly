@@ -297,7 +297,9 @@ internal static class TabelaApoio
             Header = titulo,
             Binding = new Binding(caminho),
             Width = largura,
-            MinWidth = larguraMinima,
+            // A coluna que identifica o registro (nome, bem) não pode sumir em janela estreita: as colunas de largura fixa
+            // tomavam todo o espaço e ela ficava com zero pixels.
+            MinWidth = larguraMinima == 0 && estiloBase == "CelulaDestaqueStyle" && largura.IsStar ? 130 : larguraMinima,
             ElementStyle = estilo
         };
     }
@@ -320,8 +322,18 @@ internal static class TabelaApoio
         };
     }
 
-    /// <summary>Coluna de dado monoespaçado alinhado à direita — datas e valores monetários.</summary>
-    internal static DataGridTemplateColumn ColunaTextoMono(string titulo, string caminho, DataGridLength largura, string? ordenarPor = null)
+    /// <summary>Colunas numéricas: o cabeçalho delas alinha à direita, junto dos números (ver AlinhamentoCabecalhoConverter).</summary>
+    internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DataGridColumn, object> ColunasNumericas = new();
+
+    /// <summary>Coluna de número alinhado à direita (algarismos tabulares) — datas, valores monetários, quantidades.</summary>
+    internal static DataGridTemplateColumn ColunaNumero(string titulo, string caminho, DataGridLength largura, string? ordenarPor = null)
+    {
+        var coluna = ColunaNumeroSemRegistro(titulo, caminho, largura, ordenarPor);
+        ColunasNumericas.AddOrUpdate(coluna, coluna);
+        return coluna;
+    }
+
+    private static DataGridTemplateColumn ColunaNumeroSemRegistro(string titulo, string caminho, DataGridLength largura, string? ordenarPor)
     {
         var fabricaTexto = new FrameworkElementFactory(typeof(TextBlock));
         fabricaTexto.SetValue(FrameworkElement.StyleProperty, (Style)Application.Current.Resources["CelulaNumeroStyle"]);

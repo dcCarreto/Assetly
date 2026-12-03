@@ -21,6 +21,7 @@ internal sealed class PaginaAbastecimentos : IPagina
     private readonly FiltroTabela<AbastecimentoLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Abastecimentos";
     public UIElement Conteudo { get; }
@@ -52,7 +53,7 @@ internal sealed class PaginaAbastecimentos : IPagina
         ]);
 
         Conteudo = TelaComTabela("Abastecimentos", "Combustível, preço por litro e consumo de cada veículo.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null, null), () => AbrirDialogo(Selecionado().Origem, null), () => Excluir(Selecionado()));
     }
 
@@ -66,14 +67,14 @@ internal sealed class PaginaAbastecimentos : IPagina
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Veículo", nameof(AbastecimentoLinha.Veiculo), Estrela(1.4), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(AbastecimentoLinha.Data), new DataGridLength(100), nameof(AbastecimentoLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Hodômetro", nameof(AbastecimentoLinha.Quilometragem), new DataGridLength(112), nameof(AbastecimentoLinha.QuilometragemOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Litros", nameof(AbastecimentoLinha.Litros), new DataGridLength(84), nameof(AbastecimentoLinha.LitrosOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(AbastecimentoLinha.Valor), new DataGridLength(112), nameof(AbastecimentoLinha.ValorOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("R$/L", nameof(AbastecimentoLinha.PrecoLitro), new DataGridLength(84), nameof(AbastecimentoLinha.PrecoLitroOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(AbastecimentoLinha.Data), new DataGridLength(100), nameof(AbastecimentoLinha.DataOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Hodômetro", nameof(AbastecimentoLinha.Quilometragem), new DataGridLength(112), nameof(AbastecimentoLinha.QuilometragemOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Litros", nameof(AbastecimentoLinha.Litros), new DataGridLength(84), nameof(AbastecimentoLinha.LitrosOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(AbastecimentoLinha.Valor), new DataGridLength(112), nameof(AbastecimentoLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("R$/L", nameof(AbastecimentoLinha.PrecoLitro), new DataGridLength(84), nameof(AbastecimentoLinha.PrecoLitroOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Combustível", nameof(AbastecimentoLinha.Combustivel), new DataGridLength(104)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Cheio", nameof(AbastecimentoLinha.TanqueCheio), new DataGridLength(64)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Consumo", nameof(AbastecimentoLinha.Consumo), new DataGridLength(104)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Consumo", nameof(AbastecimentoLinha.Consumo), new DataGridLength(104)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Posto", nameof(AbastecimentoLinha.Posto), Estrela(1), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<AbastecimentoLinha>(_tabela, _ => "linha-neutra", MenuContexto, l => AbrirDialogo(l.Origem, null));
     }
@@ -91,6 +92,16 @@ internal sealed class PaginaAbastecimentos : IPagina
         _resumoDireita.Text = litrosAno == 0
             ? $"Gasto em {Hoje().Year}: {Formatador.Total([])}"
             : $"Gasto em {Hoje().Year}: {Formatador.Total(doAno.Select(a => (Dominio.Compartilhado.Dinheiro?)a.Valor))} · média {Formatador.Numero(doAno.Sum(a => a.Valor.Valor) / litrosAno, 3)}/L";
+
+        var gastoAno = doAno.Sum(a => a.Valor.Valor);
+        var trechos = abastecimentos.GroupBy(a => a.BemId).SelectMany(grupo => CalculoConsumo.Trechos(grupo)).ToList();
+        _indicadores.Mostrar(
+            new Indicador($"Abastecimentos em {Hoje().Year}", doAno.Count.ToString(), $"{abastecimentos.Count} no total"),
+            new Indicador("Litros no ano", Formatador.Numero(litrosAno, 1) + " L"),
+            new Indicador("Gasto no ano", Formatador.Total(doAno.Select(a => (Dominio.Compartilhado.Dinheiro?)a.Valor))),
+            new Indicador("Preço médio", litrosAno == 0 ? "—" : $"R$ {Formatador.Numero(gastoAno / litrosAno, 3)}/L",
+                trechos.Count == 0 ? "consumo: encha o tanque duas vezes" : $"consumo médio {Formatador.Numero(trechos.Average(t => t.KmPorLitro), 1)} km/l",
+                Dica: "O consumo é medido entre dois abastecimentos de tanque cheio."));
 
         var comComprovante = ComprovanteApoio.ComComprovante(_contexto, TipoVinculoDocumento.Abastecimento);
         return abastecimentos.Select(a => new AbastecimentoLinha(

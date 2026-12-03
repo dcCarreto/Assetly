@@ -18,6 +18,7 @@ internal sealed class ModuloBens : IModulo
     private readonly FiltroTabela<BemLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
     public string Titulo => "Bens";
@@ -66,7 +67,7 @@ internal sealed class ModuloBens : IModulo
         ]);
 
         Conteudo = TelaComTabela("Bens", "Inventário dos ativos, status de uso e valor de compra.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoBem(null),
             () => AbrirDialogoBem(SelecionadoAtual().Origem),
@@ -91,8 +92,8 @@ internal sealed class ModuloBens : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Nome", nameof(BemLinha.Nome), Estrela(1.9), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(BemLinha.Status), nameof(BemLinha.StatusClasse), new DataGridLength(134)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(BemLinha.Tipo), new DataGridLength(150)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Compra", nameof(BemLinha.Compra), new DataGridLength(104), nameof(BemLinha.CompraOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(BemLinha.Valor), new DataGridLength(132), nameof(BemLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Compra", nameof(BemLinha.Compra), new DataGridLength(104), nameof(BemLinha.CompraOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(BemLinha.Valor), new DataGridLength(132), nameof(BemLinha.ValorOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Responsável", nameof(BemLinha.Responsavel), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Observações", nameof(BemLinha.Observacoes), Estrela(2.2), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<BemLinha>(_tabela, l => l.LinhaClasse, l => MenuContextoBem(l.Origem), l => MostrarDetalhesBem(l.Origem));
@@ -106,6 +107,16 @@ internal sealed class ModuloBens : IModulo
         var emUso = itens.Where(b => b.Status is StatusBem.Ativo or StatusBem.EmManutencao);
         _resumoEsquerda.Text = $"{itens.Count} bens · {ativos} ativos · {emManutencao} em manutenção";
         _resumoDireita.Text = $"Valor dos bens em uso {Formatador.Total(emUso.Select(b => b.PrecoCompra))}";
+        var patrimonio = _contexto.CalcularPatrimonio().Executar(DateOnly.FromDateTime(DateTime.Today));
+        var semNota = _contexto.ListarAlertas().Executar().Count(a => a.EstaAcionavel() && a.Tipo == TipoAlerta.DocumentoAusente);
+        var foraDeUso = itens.Count - ativos - emManutencao;
+        _indicadores.Mostrar(
+            new Indicador("Bens em uso", (ativos + emManutencao).ToString(), $"{emManutencao} em manutenção · {foraDeUso} fora de uso", emManutencao > 0 ? "StatusAviso" : null),
+            new Indicador("Pago pelos bens em uso", Formatador.Total(emUso.Select(b => b.PrecoCompra)), patrimonio.SemPreco > 0 ? $"{patrimonio.SemPreco} sem preço de compra" : "preço de compra somado"),
+            new Indicador("Valem hoje (estimativa)", Formatador.Reais(patrimonio.ValorAtual),
+                patrimonio.ValorCompra == 0 ? "—" : $"{1 - patrimonio.PercentualDepreciado:P0} da compra · depreciação {Formatador.Reais(patrimonio.Depreciacao)}",
+                Dica: "Depreciação linear por tipo de bem, ou o valor informado/tabela FIPE quando houver. O detalhamento está em Patrimônio."),
+            new Indicador("Sem nota fiscal", semNota.ToString(), semNota == 0 ? "todos com nota" : "a nota prova a compra e aciona a garantia", semNota > 0 ? "StatusAviso" : null));
         var nomes = bens.ToDictionary(b => b.Id, b => b.Nome.Valor);
         var fotos = _contexto.Impressos().Fotos();
 

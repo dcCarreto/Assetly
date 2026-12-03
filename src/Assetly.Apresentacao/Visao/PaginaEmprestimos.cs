@@ -27,6 +27,7 @@ internal sealed class PaginaEmprestimos : IPagina
     private readonly FiltroTabela<EmprestimoLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Empréstimos";
     public UIElement Conteudo { get; }
@@ -53,7 +54,7 @@ internal sealed class PaginaEmprestimos : IPagina
             ("Excluir", () => Excluir(Selecionada()))
         ]);
         Conteudo = TelaComTabela(Titulo, "Saldo devedor, juros e próximas parcelas.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Emprestimo), () => Excluir(Selecionada()));
     }
 
@@ -66,6 +67,14 @@ internal sealed class PaginaEmprestimos : IPagina
         var abertos = situacao.Where(s => !s.Quitado).ToList();
         _resumoEsquerda.Text = $"Saldo devedor: {Formatador.Valor(abertos.Sum(s => s.SaldoDevedor), moeda)} · parcelas por mês: {Formatador.Valor(abertos.Sum(s => s.Proxima?.Valor ?? 0), moeda)}";
         _resumoDireita.Text = $"Juros ainda a pagar: {Formatador.Valor(abertos.Sum(s => s.JurosTotais - s.JurosPagos), moeda)}";
+        var proxima = abertos.Where(s => s.Proxima is not null).MinBy(s => s.Proxima!.Vencimento);
+        _indicadores.Mostrar(
+            new Indicador("Saldo devedor", Formatador.Valor(abertos.Sum(s => s.SaldoDevedor), moeda), $"{abertos.Count} contrato(s) em aberto"),
+            new Indicador("Parcelas por mês", Formatador.Valor(abertos.Sum(s => s.Proxima?.Valor ?? 0), moeda), "compromete a renda mensal"),
+            new Indicador("Juros a pagar", Formatador.Valor(abertos.Sum(s => s.JurosTotais - s.JurosPagos), moeda), "amortizar antes reduz este valor", null,
+                "Juros que ainda serão cobrados até a última parcela. Pagar parcelas antecipadas (amortizar) elimina os juros delas."),
+            new Indicador("Próxima parcela", proxima is null ? "—" : Formatador.Prazo(proxima.Proxima!.Vencimento, Hoje()),
+                proxima is null ? null : $"{Formatador.Valor(proxima.Proxima!.Valor, moeda)} · {proxima.Emprestimo.Descricao}"));
         var hoje = Hoje();
         _filtro.AtualizarDados(situacao.Select(s =>
         {
@@ -93,10 +102,10 @@ internal sealed class PaginaEmprestimos : IPagina
         _tabela.Columns.Add(credor);
         var sistema = TabelaApoio.ColunaTexto("Sistema", nameof(EmprestimoLinha.Sistema), new DataGridLength(130), estiloBase: "CelulaSecundariaStyle");
         _tabela.Columns.Add(sistema);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Pagas", nameof(EmprestimoLinha.Parcelas), new DataGridLength(70)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Próxima parcela", nameof(EmprestimoLinha.Proxima), new DataGridLength(190)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Saldo devedor", nameof(EmprestimoLinha.Saldo), new DataGridLength(130), nameof(EmprestimoLinha.SaldoOrdenacao)));
-        var juros = TabelaApoio.ColunaTextoMono("Juros pagos", nameof(EmprestimoLinha.Juros), new DataGridLength(190));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Pagas", nameof(EmprestimoLinha.Parcelas), new DataGridLength(70)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Próxima parcela", nameof(EmprestimoLinha.Proxima), new DataGridLength(190)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Saldo devedor", nameof(EmprestimoLinha.Saldo), new DataGridLength(130), nameof(EmprestimoLinha.SaldoOrdenacao)));
+        var juros = TabelaApoio.ColunaNumero("Juros pagos", nameof(EmprestimoLinha.Juros), new DataGridLength(190));
         _tabela.Columns.Add(juros);
         TabelaApoio.ColunasOpcionais(_tabela, juros, sistema, credor);
         TabelaApoio.ConfigurarLinhas<EmprestimoLinha>(_tabela, l => l.LinhaClasse, null, l => VerCronograma(l.Origem));

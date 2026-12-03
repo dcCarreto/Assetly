@@ -30,6 +30,7 @@ internal sealed class PaginaLancamentos : IPagina
     private readonly FiltroTabela<LancamentoLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Lançamentos";
     public UIElement Conteudo { get; }
@@ -43,7 +44,7 @@ internal sealed class PaginaLancamentos : IPagina
         busca.Width = 160;
         var importar = BotaoSecundario("Importar extrato", () => ImportacaoExtratoDialogo.Mostrar(_contexto));
         importar.ToolTip = "Lê o extrato do banco ou do cartão (OFX ou CSV), mostra o que é novo e sugere as categorias. Importar de novo não duplica.";
-        ((Panel)direita).Children.Insert(1, importar);
+        InserirNoCabecalho(direita, 1, importar);
         var codigo = BotaoSecundario("Boleto ou Pix", () =>
         {
             if (CodigoPagamentoDialogo.Pedir() is { } sugestao)
@@ -52,7 +53,7 @@ internal sealed class PaginaLancamentos : IPagina
             }
         });
         codigo.ToolTip = "Cola a linha digitável do boleto ou o Pix copia e cola (ou lê da foto) e já preenche valor, vencimento e descrição.";
-        ((Panel)direita).Children.Insert(2, codigo);
+        InserirNoCabecalho(direita, 2, codigo);
 
         _filtro = new FiltroTabela<LancamentoLinha>(_tabela, l => l.Id, l => $"{l.Descricao} {l.Categoria} {l.Conta} {l.Titular} {l.Origem}",
         [
@@ -78,7 +79,7 @@ internal sealed class PaginaLancamentos : IPagina
         ]);
 
         Conteudo = TelaComTabela(Titulo, "Entradas, saídas e transferências de todas as contas.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => Editar(Selecionada().Movimento), () => Excluir(Selecionada().Movimento));
     }
 
@@ -96,14 +97,14 @@ internal sealed class PaginaLancamentos : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(LancamentoLinha.Data), new DataGridLength(96), nameof(LancamentoLinha.DataOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(LancamentoLinha.Data), new DataGridLength(96), nameof(LancamentoLinha.DataOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(LancamentoLinha.Status), nameof(LancamentoLinha.StatusClasse), new DataGridLength(100)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(LancamentoLinha.Descricao), Estrela(2), 150, estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(LancamentoLinha.Categoria), Estrela(1.3), 110, estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(LancamentoLinha.Conta), Estrela(1.2), 100));
         var pessoa = TabelaApoio.ColunaTexto("Pessoa", nameof(LancamentoLinha.Titular), new DataGridLength(110), estiloBase: "CelulaSecundariaStyle");
         _tabela.Columns.Add(pessoa);
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(LancamentoLinha.Valor), new DataGridLength(124), nameof(LancamentoLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(LancamentoLinha.Valor), new DataGridLength(124), nameof(LancamentoLinha.ValorOrdenacao)));
         var origem = TabelaApoio.ColunaTexto("Origem", nameof(LancamentoLinha.Origem), new DataGridLength(120), estiloBase: "CelulaSecundariaStyle");
         _tabela.Columns.Add(origem);
         TabelaApoio.ColunasOpcionais(_tabela, origem, pessoa);
@@ -126,6 +127,15 @@ internal sealed class PaginaLancamentos : IPagina
         var abertos = movimentos.Where(m => m.PagoEm is null).ToList();
         var atrasados = abertos.Count(m => m.StatusEm(hoje) == StatusLancamento.Atrasado);
         _resumoDireita.Text = $"{abertos.Count} em aberto · {atrasados} atrasado{(atrasados == 1 ? "" : "s")}";
+        var resultadoReais = receitas.Where(r => r.Moeda == ApoioFichas.MoedaPadrao).Sum(r => r.Valor) - despesas.Where(d => d.Moeda == ApoioFichas.MoedaPadrao).Sum(d => d.Valor);
+        var receitasReais = receitas.Where(r => r.Moeda == ApoioFichas.MoedaPadrao).Sum(r => r.Valor);
+        _indicadores.Mostrar(
+            new Indicador("Receitas do mês", Formatador.TotalComSinal(receitas), $"{receitas.Count} lançamento(s)"),
+            new Indicador("Despesas do mês", Formatador.TotalComSinal(despesas), $"{despesas.Count} lançamento(s)"),
+            new Indicador("Resultado do mês", Formatador.TotalComSinal(resultado),
+                receitasReais > 0 ? $"taxa de poupança {resultadoReais / receitasReais:P0}" : "sem receitas no mês", resultadoReais < 0 ? "StatusAviso" : null,
+                Dica: "Taxa de poupança = resultado ÷ receitas. Guardar 10% a 20% da renda é a referência usual de planejamento financeiro."),
+            new Indicador("Em aberto", abertos.Count.ToString(), atrasados == 0 ? "nada atrasado" : $"{atrasados} atrasado{(atrasados == 1 ? "" : "s")}", atrasados > 0 ? "StatusPerigo" : null));
 
         return movimentos.Select(m =>
         {

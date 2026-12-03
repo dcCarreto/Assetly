@@ -16,6 +16,7 @@ internal sealed class ModuloGarantias : IModulo
     private readonly FiltroTabela<GarantiaLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
     public string Titulo => "Garantias";
@@ -50,7 +51,7 @@ internal sealed class ModuloGarantias : IModulo
         ]);
 
         Conteudo = TelaComTabela("Garantias", "Coberturas cadastradas, fornecedores e vencimentos.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoGarantia(null),
             () => AbrirDialogoGarantia(SelecionadaAtual().Origem), () => ExcluirGarantia(SelecionadaAtual()));
@@ -74,8 +75,8 @@ internal sealed class ModuloGarantias : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(GarantiaLinha.Status), nameof(GarantiaLinha.StatusClasse), new DataGridLength(170)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(GarantiaLinha.Tipo), new DataGridLength(130)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Fornecedor", nameof(GarantiaLinha.Fornecedor), Estrela(1.4)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Início", nameof(GarantiaLinha.Inicio), new DataGridLength(104), nameof(GarantiaLinha.InicioOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Fim", nameof(GarantiaLinha.Fim), new DataGridLength(104), nameof(GarantiaLinha.FimOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Início", nameof(GarantiaLinha.Inicio), new DataGridLength(104), nameof(GarantiaLinha.InicioOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Fim", nameof(GarantiaLinha.Fim), new DataGridLength(104), nameof(GarantiaLinha.FimOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Suporte", nameof(GarantiaLinha.Suporte), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<GarantiaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, garantia => AbrirDialogoGarantia(garantia.Origem));
     }
@@ -89,6 +90,12 @@ internal sealed class ModuloGarantias : IModulo
         var vigentes = garantias.Count(g => g.StatusEm(hoje) is StatusGarantia.Ativa or StatusGarantia.PertoDoVencimento);
         _resumoEsquerda.Text = $"{garantias.Count} garantias · {vencidas} vencida{(vencidas == 1 ? "" : "s")} · {proximas} vence{(proximas == 1 ? "" : "m")} em até 30 dias";
         _resumoDireita.Text = $"{vigentes} vigente{(vigentes == 1 ? "" : "s")} hoje";
+        var proxima = garantias.Where(g => g.StatusEm(hoje) is StatusGarantia.Ativa or StatusGarantia.PertoDoVencimento).MinBy(g => g.Periodo.TerminaEm);
+        _indicadores.Mostrar(
+            new Indicador("Em vigor", vigentes.ToString(), $"de {garantias.Count} cadastrada{(garantias.Count == 1 ? "" : "s")}"),
+            new Indicador("Vencem em 30 dias", proximas.ToString(), proximas == 0 ? "nenhuma" : "acione antes de vencer se algo falhar", proximas > 0 ? "StatusAviso" : null),
+            new Indicador("Vencidas", vencidas.ToString(), vencidas == 0 ? "nenhuma" : "considere uma garantia estendida", vencidas > 0 ? "StatusAviso" : null),
+            new Indicador("Próximo vencimento", proxima is null ? "—" : Formatador.Prazo(proxima.Periodo.TerminaEm, hoje), proxima is null ? null : nomeBem(proxima.BemId)));
 
         return garantias.Select(g =>
         {

@@ -29,6 +29,7 @@ internal sealed class PaginaMetas : IPagina
     private readonly FiltroTabela<MetaLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Metas";
     public UIElement Conteudo { get; }
@@ -48,7 +49,7 @@ internal sealed class PaginaMetas : IPagina
 
         var contextual = BarraContextual(_tabela, [("Editar / atualizar guardado", () => AbrirFormulario(Selecionada().Origem.Meta))], [("Excluir", () => Excluir(Selecionada()))]);
         Conteudo = TelaComTabela(Titulo, "Objetivos de dinheiro guardado e quanto falta por mês para chegar no prazo.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Meta), () => Excluir(Selecionada()));
     }
 
@@ -61,6 +62,14 @@ internal sealed class PaginaMetas : IPagina
         var andamento = progresso.Where(p => !p.Atingida).ToList();
         _resumoEsquerda.Text = $"{andamento.Count} em andamento · guardar por mês: {Formatador.Valor(andamento.Sum(p => p.PorMes ?? 0), moeda)}";
         _resumoDireita.Text = $"{progresso.Count(p => p.Atingida)} atingida(s)";
+        var guardado = andamento.Sum(p => p.Atual);
+        var alvo = andamento.Sum(p => p.Meta.ValorAlvo);
+        var atrasadas = andamento.Count(p => p.PrazoVencido);
+        _indicadores.Mostrar(
+            new Indicador("Em andamento", andamento.Count.ToString(), atrasadas == 0 ? "todas no prazo" : $"{atrasadas} com prazo vencido", atrasadas > 0 ? "StatusAviso" : null),
+            new Indicador("Guardado", Formatador.Valor(guardado, moeda), alvo > 0 ? $"{guardado / alvo:P0} de {Formatador.Valor(alvo, moeda)}" : "sem metas em andamento"),
+            new Indicador("Guardar por mês", Formatador.Valor(andamento.Sum(p => p.PorMes ?? 0), moeda), "para chegar no prazo"),
+            new Indicador("Atingidas", progresso.Count(p => p.Atingida).ToString(), "metas concluídas"));
         var cultura = CultureInfo.GetCultureInfo("pt-BR");
 
         _filtro.AtualizarDados(progresso.Select(p =>
@@ -81,11 +90,11 @@ internal sealed class PaginaMetas : IPagina
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Meta", nameof(MetaLinha.Nome), Estrela(1.5), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(MetaLinha.Status), nameof(MetaLinha.StatusClasse), new DataGridLength(116)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Guardado", nameof(MetaLinha.Atual), new DataGridLength(124), nameof(MetaLinha.AtualOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Alvo", nameof(MetaLinha.Alvo), new DataGridLength(124), nameof(MetaLinha.AlvoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("%", nameof(MetaLinha.Percentual), new DataGridLength(64), nameof(MetaLinha.PercentualOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Prazo", nameof(MetaLinha.Prazo), new DataGridLength(100), nameof(MetaLinha.PrazoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Por mês", nameof(MetaLinha.PorMes), new DataGridLength(116)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Guardado", nameof(MetaLinha.Atual), new DataGridLength(124), nameof(MetaLinha.AtualOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Alvo", nameof(MetaLinha.Alvo), new DataGridLength(124), nameof(MetaLinha.AlvoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("%", nameof(MetaLinha.Percentual), new DataGridLength(64), nameof(MetaLinha.PercentualOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Prazo", nameof(MetaLinha.Prazo), new DataGridLength(100), nameof(MetaLinha.PrazoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Por mês", nameof(MetaLinha.PorMes), new DataGridLength(116)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(MetaLinha.Conta), Estrela(1), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<MetaLinha>(_tabela, l => l.LinhaClasse, null, l => AbrirFormulario(l.Origem.Meta));
     }

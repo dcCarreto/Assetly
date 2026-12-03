@@ -17,6 +17,7 @@ internal sealed class ModuloManutencoes : IModulo
     private readonly FiltroTabela<ManutencaoLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
     public string Titulo => "Manutenções";
@@ -56,7 +57,7 @@ internal sealed class ModuloManutencoes : IModulo
         ]);
 
         Conteudo = TelaComTabela("Manutenções", "Agenda preventiva, corretiva, custos e conclusões.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoManutencao(null),
             () => AbrirDialogoManutencao(SelecionadaAtual().Origem), () => ExcluirManutencao(SelecionadaAtual()));
@@ -80,9 +81,9 @@ internal sealed class ModuloManutencoes : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(ManutencaoLinha.Status), nameof(ManutencaoLinha.StatusClasse), new DataGridLength(130)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(ManutencaoLinha.Tipo), new DataGridLength(120)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(ManutencaoLinha.Descricao), Estrela(2.2), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Agendada", nameof(ManutencaoLinha.Agendada), new DataGridLength(104), nameof(ManutencaoLinha.AgendadaOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Concluída", nameof(ManutencaoLinha.Concluida), new DataGridLength(104), nameof(ManutencaoLinha.ConcluidaOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Custo", nameof(ManutencaoLinha.Custo), new DataGridLength(116), nameof(ManutencaoLinha.CustoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Agendada", nameof(ManutencaoLinha.Agendada), new DataGridLength(104), nameof(ManutencaoLinha.AgendadaOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Concluída", nameof(ManutencaoLinha.Concluida), new DataGridLength(104), nameof(ManutencaoLinha.ConcluidaOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Custo", nameof(ManutencaoLinha.Custo), new DataGridLength(116), nameof(ManutencaoLinha.CustoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<ManutencaoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, manutencao => AbrirDialogoManutencao(manutencao.Origem));
     }
 
@@ -94,6 +95,12 @@ internal sealed class ModuloManutencoes : IModulo
         var agendadas = manutencoes.Count(m => m.StatusEm(hoje) == StatusManutencao.Agendada);
         _resumoEsquerda.Text = $"{manutencoes.Count} manutenções · {atrasadas} atrasada{(atrasadas == 1 ? "" : "s")} · {agendadas} agendada{(agendadas == 1 ? "" : "s")}";
         _resumoDireita.Text = $"Custo acumulado {Formatador.Total(manutencoes.Select(m => m.Custo))}";
+        var concluidasNoAno = manutencoes.Where(m => m.ConcluidaEm?.Year == hoje.Year).ToList();
+        _indicadores.Mostrar(
+            new Indicador("Agendadas", agendadas.ToString(), agendadas == 0 ? "nenhuma pela frente" : "dentro do prazo"),
+            new Indicador("Atrasadas", atrasadas.ToString(), atrasadas == 0 ? "nenhuma" : "manutenção atrasada encurta a vida do bem", atrasadas > 0 ? "StatusPerigo" : null),
+            new Indicador($"Gasto em {hoje.Year}", Formatador.Total(concluidasNoAno.Select(m => m.Custo)), $"{concluidasNoAno.Count} concluída{(concluidasNoAno.Count == 1 ? "" : "s")} no ano"),
+            new Indicador("Custo acumulado", Formatador.Total(manutencoes.Select(m => m.Custo)), "todas as manutenções registradas"));
 
         var comComprovante = ComprovanteApoio.ComComprovante(_contexto, TipoVinculoDocumento.Manutencao);
         return manutencoes.Select(m =>

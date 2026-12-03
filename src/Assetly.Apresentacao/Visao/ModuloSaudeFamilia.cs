@@ -25,6 +25,7 @@ internal sealed class ModuloSaudeFamilia : IModulo
     private readonly FiltroTabela<CompromissoLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
     public string Titulo => TituloModulo;
@@ -41,8 +42,8 @@ internal sealed class ModuloSaudeFamilia : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(CompromissoLinha.Situacao), nameof(CompromissoLinha.SituacaoClasse), new DataGridLength(120)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(CompromissoLinha.Tipo), new DataGridLength(100)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(CompromissoLinha.Descricao), Estrela(2)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(CompromissoLinha.Data), new DataGridLength(104), nameof(CompromissoLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Válido até", nameof(CompromissoLinha.Validade), new DataGridLength(104)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(CompromissoLinha.Data), new DataGridLength(104), nameof(CompromissoLinha.DataOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Válido até", nameof(CompromissoLinha.Validade), new DataGridLength(104)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Local ou profissional", nameof(CompromissoLinha.Local), Estrela(1.2), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<CompromissoLinha>(_tabela, l => l.LinhaClasse, l => Menu(l.Origem), l => AbrirFormulario(l.Origem));
 
@@ -65,7 +66,7 @@ internal sealed class ModuloSaudeFamilia : IModulo
             ("Excluir", () => Excluir(Selecionado().Origem))
         ]);
         Conteudo = TelaComTabela(TituloModulo, "Consultas, exames, vacinas e receitas da família.", direita, _filtro.Barra, _tabela, contextual,
-            BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionado().Origem), () => Excluir(Selecionado().Origem));
     }
 
@@ -80,6 +81,14 @@ internal sealed class ModuloSaudeFamilia : IModulo
         _contador = pendentes.Count(c => c.Data <= hoje.AddDays(7));
         _resumoEsquerda.Text = $"{pendentes.Count} pendente(s) · {_contador} nos próximos 7 dias ou atrasado(s)";
         _resumoDireita.Text = $"{compromissos.Count} no total";
+        var atrasados = pendentes.Count(c => c.ValidoAte is { } v ? v < hoje : c.Data < hoje);
+        var vacinas = pendentes.Count(c => c.Tipo == TipoCompromissoSaude.Vacina);
+        var proximo = pendentes.Where(c => c.Data >= hoje).MinBy(c => c.Data);
+        _indicadores.Mostrar(
+            new Indicador("Pendentes", pendentes.Count.ToString(), $"{_contador} nos próximos 7 dias ou atrasado(s)", _contador > 0 ? "StatusAviso" : null),
+            new Indicador("Atrasados ou vencidos", atrasados.ToString(), atrasados == 0 ? "nada atrasado" : "consultas, vacinas ou receitas fora do prazo", atrasados > 0 ? "StatusPerigo" : null),
+            new Indicador("Vacinas a tomar", vacinas.ToString(), "no calendário da família"),
+            new Indicador("Próximo", proximo is null ? "—" : Formatador.Prazo(proximo.Data, hoje), proximo is null ? null : $"{proximo.Descricao} · {nome(proximo.Pessoa)}"));
         _filtro.AtualizarDados(compromissos.OrderBy(c => c.Data).Select(c =>
         {
             var vencido = !c.Concluido && (c.ValidoAte is { } v ? v < hoje : c.Data < hoje);

@@ -19,6 +19,7 @@ internal sealed class ModuloAlertas : IModulo
     private readonly FiltroTabela<AlertaLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
     public string Titulo => "Alertas";
@@ -58,7 +59,7 @@ internal sealed class ModuloAlertas : IModulo
         ]);
 
         Conteudo = TelaComTabela("Alertas", "Pendências abertas e eventos que exigem acompanhamento.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, AbrirDialogoAlerta, null, () => ExcluirAlerta(SelecionadoAtual()));
     }
@@ -83,8 +84,8 @@ internal sealed class ModuloAlertas : IModulo
         _tabela.Columns.Add(_colunaStatus);
         // Sem coluna "Tipo": a mensagem já começa por ele ("Garantia vencida em…"); o tipo continua na busca e nos detalhes.
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Mensagem", nameof(AlertaLinha.Mensagem), Estrela(2.4), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Criado", nameof(AlertaLinha.Criado), new DataGridLength(104), nameof(AlertaLinha.CriadoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Prazo", nameof(AlertaLinha.Prazo), new DataGridLength(104), nameof(AlertaLinha.PrazoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Criado", nameof(AlertaLinha.Criado), new DataGridLength(104), nameof(AlertaLinha.CriadoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Prazo", nameof(AlertaLinha.Prazo), new DataGridLength(104), nameof(AlertaLinha.PrazoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<AlertaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => MostrarInformacao("Alerta", Detalhes(l)));
     }
 
@@ -94,7 +95,15 @@ internal sealed class ModuloAlertas : IModulo
         var pendentes = alertas.Where(a => a.EstaAcionavel()).ToList();
         var criticos = pendentes.Count(a => a.Severidade == SeveridadeAlerta.Critico);
         var avisos = pendentes.Count(a => a.Severidade == SeveridadeAlerta.Aviso);
-        _resumoEsquerda.Text = $"{pendentes.Count} alerta{(pendentes.Count == 1 ? "" : "s")} pendente{(pendentes.Count == 1 ? "" : "s")} · {criticos} crítico{(criticos == 1 ? "" : "s")} · {avisos} aviso{(avisos == 1 ? "" : "s")}";
+        var hoje = Hoje();
+        var prazoVencido = pendentes.Count(a => a.PrazoEm < hoje);
+        var cientes = pendentes.Count(a => a.Status == StatusAlerta.Ciente);
+        _indicadores.Mostrar(
+            new Indicador("Pendentes", pendentes.Count.ToString(), pendentes.Count == 0 ? "tudo resolvido" : $"{avisos} aviso{(avisos == 1 ? "" : "s")} · {pendentes.Count - criticos - avisos} informativo(s)"),
+            new Indicador("Críticos", criticos.ToString(), criticos == 0 ? "nenhum" : "resolva primeiro", criticos > 0 ? "StatusPerigo" : null),
+            new Indicador("Prazo vencido", prazoVencido.ToString(), prazoVencido == 0 ? "nenhum atrasado" : "o prazo já passou", prazoVencido > 0 ? "StatusPerigo" : null),
+            new Indicador("Cientes", cientes.ToString(), "vistos, ainda em aberto", Dica: "Marcar como ciente tira o alerta das notificações, mas ele continua pendente até ser resolvido."));
+        _resumoEsquerda.Text = $"{alertas.Count} alerta{(alertas.Count == 1 ? "" : "s")} · {alertas.Count - pendentes.Count} resolvido{(alertas.Count - pendentes.Count == 1 ? "" : "s")}";
         _resumoDireita.Text = "Alertas automáticos se resolvem sozinhos quando a pendência é corrigida";
 
         return alertas

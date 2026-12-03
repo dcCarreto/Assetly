@@ -195,7 +195,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
 
         var nota = new TextBlock
         {
-            Text = "Ordem e visibilidade são aplicadas na hora. O módulo inicial vale a partir da próxima abertura do Assetly. Configurações fica sempre visível.",
+            Text = "Na barra lateral, os módulos ficam no grupo indicado e a ordem vale dentro de cada grupo. Ordem e visibilidade são aplicadas na hora. O módulo inicial vale a partir da próxima abertura do Assetly. Configurações fica sempre visível.",
             FontSize = 11.5,
             Foreground = (Brush)Application.Current.Resources["TextMuted"],
             TextWrapping = TextWrapping.Wrap,
@@ -249,13 +249,25 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         descer.IsEnabled = indice < total - 1;
         descer.Padding = new Thickness(10, 2, 10, 2);
 
+        // O grupo da barra lateral: a ordem escolhida aqui vale dentro de cada grupo.
+        var grupo = new TextBlock
+        {
+            Text = TelaPrincipal.GrupoModulo(titulo),
+            FontSize = 11.5,
+            Foreground = (Brush)Application.Current.Resources["TextMuted"],
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 0)
+        };
         var grade = new Grid();
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(checkbox, 0);
+        Grid.SetColumn(grupo, 1);
         var botoes = UiApoio.Linha(6, subir, descer);
-        Grid.SetColumn(botoes, 1);
+        Grid.SetColumn(botoes, 2);
         grade.Children.Add(checkbox);
+        grade.Children.Add(grupo);
         grade.Children.Add(botoes);
         return grade;
     }

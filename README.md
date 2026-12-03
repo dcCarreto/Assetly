@@ -93,6 +93,7 @@ O foco do projeto é simples:
 - **Exportação**: qualquer tabela para CSV (abre direto no Excel) e todos os dados para JSON (que também pode ser importado de volta).
 - Tabelas com busca, filtros, ordenação por coluna e atalhos de teclado.
 - Visual escuro com as cores da logo, barra lateral com os módulos em grupos (Início, Patrimônio, Dinheiro, Saúde), quatro cores de destaque, densidade das tabelas e módulos reordenáveis/ocultáveis.
+- Cada tela abre com uma faixa de indicadores da área: valor dos bens e depreciação, garantias e licenciamentos a vencer, rentabilidade do aluguel, taxa de poupança, ritmo do orçamento, uso do limite dos cartões, juros a pagar dos empréstimos, retorno da carteira com proventos, DARF e prejuízo a compensar, despesas médicas dedutíveis e a situação do backup — passe o mouse sobre um indicador para ver o texto completo e, nos que não são óbvios, como o número é calculado.
 - Valores em formato brasileiro (`1.234,56`) e totais separados por moeda.
 - Registro local de erros para diagnóstico, sem envio para lugar nenhum.
 - Ambiente de produção local e ambiente de teste isolado com dados fictícios e anexos reais.

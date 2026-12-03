@@ -62,6 +62,23 @@ public class CamadaInterfaceTests
         filtro.Localizar(99).ShouldBeFalse();
     });
 
+    [Fact]
+    public void IndicadoresUsamPrazoRelativoEValorCompacto()
+    {
+        var hoje = new DateOnly(2026, 12, 3);
+        Formatador.Prazo(hoje, hoje).ShouldBe("hoje");
+        Formatador.Prazo(hoje.AddDays(1), hoje).ShouldBe("amanhã");
+        Formatador.Prazo(hoje.AddDays(-1), hoje).ShouldBe("ontem");
+        Formatador.Prazo(hoje.AddDays(12), hoje).ShouldBe("em 12 dias");
+        Formatador.Prazo(hoje.AddDays(-3), hoje).ShouldBe("há 3 dias");
+
+        Formatador.Compacto(950m).ShouldBe("950");
+        Formatador.Compacto(15_911.58m).ShouldBe("15,9 mil");
+        Formatador.Compacto(1_250_000m).ShouldBe("1,3 mi");
+        Formatador.Compacto(-15_900m).ShouldBe("-15,9 mil");
+        Formatador.Reais(693_236.43m).ShouldBe("R$ 693.236");
+    }
+
     [Theory]
     [InlineData(-1, 0)]
     [InlineData(0, 1)]

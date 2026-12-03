@@ -23,6 +23,7 @@ internal sealed class PaginaVeiculos : IPagina
     private readonly FiltroTabela<VeiculoLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Veículos";
     public UIElement Conteudo { get; }
@@ -60,7 +61,7 @@ internal sealed class PaginaVeiculos : IPagina
         ]);
 
         Conteudo = TelaComTabela("Veículos", "Placa, documentação, seguro, revisões e quilometragem.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null), () => AbrirDialogo(Selecionado().Origem), () => Excluir(Selecionado()));
     }
 
@@ -83,14 +84,14 @@ internal sealed class PaginaVeiculos : IPagina
         // colunas de data e número têm a largura do conteúdo (fonte monoespaçada).
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Veículo", nameof(VeiculoLinha.Nome), Estrela(1.6), larguraMinima: 150, estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(VeiculoLinha.Situacao), nameof(VeiculoLinha.SituacaoClasse), new DataGridLength(104), dica: nameof(VeiculoLinha.Motivo)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Licenciamento", nameof(VeiculoLinha.Licenciamento), new DataGridLength(156), nameof(VeiculoLinha.LicenciamentoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Seguro", nameof(VeiculoLinha.Seguro), new DataGridLength(156), nameof(VeiculoLinha.SeguroOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Placa", nameof(VeiculoLinha.Placa), new DataGridLength(86)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Licenciamento", nameof(VeiculoLinha.Licenciamento), new DataGridLength(156), nameof(VeiculoLinha.LicenciamentoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Seguro", nameof(VeiculoLinha.Seguro), new DataGridLength(156), nameof(VeiculoLinha.SeguroOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Placa", nameof(VeiculoLinha.Placa), new DataGridLength(86)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Marca / modelo", nameof(VeiculoLinha.MarcaModelo), Estrela(1.3), larguraMinima: 120));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Km", nameof(VeiculoLinha.Quilometragem), new DataGridLength(90), nameof(VeiculoLinha.QuilometragemOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Ano", nameof(VeiculoLinha.Ano), new DataGridLength(74)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Km", nameof(VeiculoLinha.Quilometragem), new DataGridLength(90), nameof(VeiculoLinha.QuilometragemOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Ano", nameof(VeiculoLinha.Ano), new DataGridLength(74)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Próxima revisão", nameof(VeiculoLinha.Revisao), Estrela(1.1), larguraMinima: 110, estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Consumo", nameof(VeiculoLinha.Consumo), new DataGridLength(86)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Consumo", nameof(VeiculoLinha.Consumo), new DataGridLength(86)));
         var colunas = _tabela.Columns;
         TabelaApoio.ColunasOpcionais(_tabela, colunas[9], colunas[7], colunas[8], colunas[6], colunas[5]); // consumo, ano, revisão, km, modelo
         TabelaApoio.ConfigurarLinhas<VeiculoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => MostrarFicha(l.Origem));
@@ -130,6 +131,13 @@ internal sealed class PaginaVeiculos : IPagina
         var combustivelAno = _contexto.ListarAbastecimentos().Executar().Where(a => a.Data.Year == anoAtual).Select(a => (Dinheiro?)a.Valor);
         _resumoEsquerda.Text = $"{veiculos.Count} veículo{(veiculos.Count == 1 ? "" : "s")} · {comPendencia} com pendência";
         _resumoDireita.Text = $"Combustível em {anoAtual}: {Formatador.Total(combustivelAno)}";
+        var licenciamento = veiculos.Where(v => v.VencimentoLicenciamento >= hoje).MinBy(v => v.VencimentoLicenciamento);
+        var seguro = veiculos.Where(v => v.VencimentoSeguro >= hoje).MinBy(v => v.VencimentoSeguro);
+        _indicadores.Mostrar(
+            new Indicador("Veículos", veiculos.Count.ToString(), comPendencia == 0 ? "documentação em dia" : $"{comPendencia} com pendência", comPendencia > 0 ? "StatusAviso" : null),
+            new Indicador($"Combustível em {anoAtual}", Formatador.Total(combustivelAno), "veja o consumo em Abastecimentos"),
+            new Indicador("Próximo licenciamento", licenciamento is null ? "—" : Formatador.Prazo(licenciamento.VencimentoLicenciamento!.Value, hoje), licenciamento is null ? null : nomeBem(licenciamento.BemId)),
+            new Indicador("Próximo seguro", seguro is null ? "—" : Formatador.Prazo(seguro.VencimentoSeguro!.Value, hoje), seguro is null ? "sem vencimento cadastrado" : nomeBem(seguro.BemId)));
         return linhas;
     }
 

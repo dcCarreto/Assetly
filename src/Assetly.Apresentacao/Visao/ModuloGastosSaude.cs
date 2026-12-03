@@ -16,6 +16,7 @@ internal sealed class ModuloGastosSaude : IModulo
     private readonly FiltroTabela<GastoSaudeLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
     public string Titulo => "Gastos de saúde";
@@ -56,7 +57,7 @@ internal sealed class ModuloGastosSaude : IModulo
         ]);
 
         Conteudo = TelaComTabela("Gastos de saúde", "Farmácia, consultas, exames e demais despesas.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoGastoSaude(null),
             () => AbrirDialogoGastoSaude(SelecionadoAtual().Origem), () => ExcluirGasto(SelecionadoAtual()));
@@ -79,8 +80,8 @@ internal sealed class ModuloGastosSaude : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Titular", nameof(GastoSaudeLinha.Bem), Estrela(1.3), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(GastoSaudeLinha.Tipo), new DataGridLength(140)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(GastoSaudeLinha.Descricao), Estrela(2.2), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Data", nameof(GastoSaudeLinha.Data), new DataGridLength(104), nameof(GastoSaudeLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(GastoSaudeLinha.Valor), new DataGridLength(132), nameof(GastoSaudeLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(GastoSaudeLinha.Data), new DataGridLength(104), nameof(GastoSaudeLinha.DataOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(GastoSaudeLinha.Valor), new DataGridLength(132), nameof(GastoSaudeLinha.ValorOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Reembolso", nameof(GastoSaudeLinha.Reembolso), new DataGridLength(120), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<GastoSaudeLinha>(_tabela, _ => "linha-neutra", MenuContexto, gasto => AbrirDialogoGastoSaude(gasto.Origem));
     }
@@ -93,6 +94,15 @@ internal sealed class ModuloGastosSaude : IModulo
         var doAno = gastos.Where(g => g.Data.Year == anoAtual).ToList();
         _resumoEsquerda.Text = $"{gastos.Count} gastos · {doAno.Count} em {anoAtual} ({Formatador.Total(doAno.Select(g => (Dominio.Compartilhado.Dinheiro?)g.Valor))})";
         _resumoDireita.Text = $"Total geral {Formatador.Total(gastos.Select(g => (Dominio.Compartilhado.Dinheiro?)g.Valor))}";
+        var emReais = doAno.Where(g => g.Valor.CodigoMoeda == "BRL").ToList();
+        var dedutivel = emReais.Sum(g => g.ValorDedutivel);
+        var reembolsado = emReais.Sum(g => g.ValorReembolsado ?? 0);
+        var meses = Math.Max(1, Hoje().Month);
+        _indicadores.Mostrar(
+            new Indicador($"Gasto em {anoAtual}", Formatador.Total(doAno.Select(g => (Dominio.Compartilhado.Dinheiro?)g.Valor)), $"{doAno.Count} gasto(s) · média {Formatador.Reais(emReais.Sum(g => g.Valor.Valor) / meses)}/mês"),
+            new Indicador("Dedutível no IRPF", Formatador.Valor(dedutivel, "BRL"), "consultas, exames, procedimentos e plano",
+                Dica: "Despesas médicas não têm limite de dedução na declaração completa; guarde o recibo com CPF/CNPJ do prestador. Remédios de farmácia não entram. O reembolso é descontado."),
+            new Indicador("Reembolsado", Formatador.Valor(reembolsado, "BRL"), "devolvido pelo convênio"));
 
         return gastos.Select(g => new GastoSaudeLinha(
             g.Id,

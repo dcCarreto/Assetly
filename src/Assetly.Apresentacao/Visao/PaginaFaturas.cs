@@ -28,6 +28,7 @@ internal sealed class PaginaFaturas : IPagina
     private readonly FiltroTabela<FaturaLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Cartões";
     public UIElement Conteudo { get; }
@@ -54,7 +55,7 @@ internal sealed class PaginaFaturas : IPagina
         ], []);
 
         Conteudo = TelaComTabela(Titulo, "Faturas dos cartões de crédito: o que fecha, o que vence e o que já foi pago.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => PaginaContas.AbrirFormulario(_contexto, null, TipoConta.CartaoCredito), () => Pagar(Selecionada()), null);
     }
 
@@ -73,6 +74,18 @@ internal sealed class PaginaFaturas : IPagina
         _resumoDireita.Text = comLimite.Count == 0 ? string.Empty
             : "Limite livre: " + string.Join(" · ", comLimite.Select(c => $"{c.Nome} {Formatador.Valor(c.Limite!.Value - devido[c.Id], c.Moeda)}"));
 
+        var vencidas = faturas.Count(f => f.Fatura.Status == StatusFatura.Vencida);
+        var limiteTotal = comLimite.Where(c => c.Moeda == ApoioFichas.MoedaPadrao).Sum(c => c.Limite!.Value);
+        var usado = comLimite.Where(c => c.Moeda == ApoioFichas.MoedaPadrao).Sum(c => Math.Max(0, devido[c.Id]));
+        var uso = limiteTotal > 0 ? usado / limiteTotal : (decimal?)null;
+        _indicadores.Mostrar(
+            new Indicador("Fechadas a pagar", Formatador.TotalComSinal(aPagar.Select(f => (f.Fatura.Restante, f.Cartao.Moeda))),
+                vencidas == 0 ? "nenhuma vencida" : $"{vencidas} vencida(s) — juros do rotativo", vencidas > 0 ? "StatusPerigo" : null),
+            new Indicador("Faturas abertas", Formatador.TotalComSinal(faturas.Where(f => f.Fatura.Status == StatusFatura.Aberta).Select(f => (f.Fatura.Total, f.Cartao.Moeda))), "ainda somando compras"),
+            new Indicador("Uso do limite", uso is null ? "—" : uso.Value.ToString("P0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR")),
+                uso is null ? "cadastre o limite dos cartões" : $"livre {Formatador.Valor(limiteTotal - usado, ApoioFichas.MoedaPadrao)}", uso > 0.8m ? "StatusAviso" : null,
+                Dica: "Quanto do limite total dos cartões está comprometido, somando faturas e parcelas futuras."));
+
         _filtro.AtualizarDados(faturas.Select(f =>
         {
             var (texto, classe, linha) = Status(f.Fatura.Status);
@@ -90,11 +103,11 @@ internal sealed class PaginaFaturas : IPagina
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Cartão", nameof(FaturaLinha.Cartao), Estrela(1.4), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(FaturaLinha.Status), nameof(FaturaLinha.StatusClasse), new DataGridLength(100)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Fecha em", nameof(FaturaLinha.Fechamento), new DataGridLength(100)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Vence em", nameof(FaturaLinha.Vencimento), new DataGridLength(100), nameof(FaturaLinha.VencimentoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Total", nameof(FaturaLinha.Total), new DataGridLength(124), nameof(FaturaLinha.TotalOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Pago", nameof(FaturaLinha.Pago), new DataGridLength(124)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Falta", nameof(FaturaLinha.Restante), new DataGridLength(124), nameof(FaturaLinha.RestanteOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Fecha em", nameof(FaturaLinha.Fechamento), new DataGridLength(100)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(FaturaLinha.Vencimento), new DataGridLength(100), nameof(FaturaLinha.VencimentoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Total", nameof(FaturaLinha.Total), new DataGridLength(124), nameof(FaturaLinha.TotalOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Pago", nameof(FaturaLinha.Pago), new DataGridLength(124)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Falta", nameof(FaturaLinha.Restante), new DataGridLength(124), nameof(FaturaLinha.RestanteOrdenacao)));
         TabelaApoio.ConfigurarLinhas<FaturaLinha>(_tabela, l => l.LinhaClasse, null, VerCompras);
     }
 

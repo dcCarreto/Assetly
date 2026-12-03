@@ -28,6 +28,7 @@ internal sealed class PaginaDespesas : IPagina
     private readonly FiltroTabela<DespesaLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo { get; }
     public UIElement Conteudo { get; }
@@ -68,7 +69,7 @@ internal sealed class PaginaDespesas : IPagina
             ("Excluir", () => Excluir(Selecionada()))
         ]);
 
-        Conteudo = TelaComTabela(titulo, descricao, direita, _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+        Conteudo = TelaComTabela(titulo, descricao, direita, _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null, null), () => AbrirDialogo(Selecionada().Origem, null), () => Excluir(Selecionada()));
     }
 
@@ -90,9 +91,9 @@ internal sealed class PaginaDespesas : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(DespesaLinha.Status), nameof(DespesaLinha.StatusClasse), new DataGridLength(112)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(DespesaLinha.Tipo), new DataGridLength(140)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(DespesaLinha.Descricao), Estrela(2), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Vencimento", nameof(DespesaLinha.Vencimento), new DataGridLength(110), nameof(DespesaLinha.VencimentoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Valor", nameof(DespesaLinha.Valor), new DataGridLength(124), nameof(DespesaLinha.ValorOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Paga em", nameof(DespesaLinha.PagaEm), new DataGridLength(104), nameof(DespesaLinha.PagaEmOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vencimento", nameof(DespesaLinha.Vencimento), new DataGridLength(110), nameof(DespesaLinha.VencimentoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(DespesaLinha.Valor), new DataGridLength(124), nameof(DespesaLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Paga em", nameof(DespesaLinha.PagaEm), new DataGridLength(104), nameof(DespesaLinha.PagaEmOrdenacao)));
         TabelaApoio.ConfigurarLinhas<DespesaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => AbrirDialogo(l.Origem, null));
     }
 
@@ -105,6 +106,14 @@ internal sealed class PaginaDespesas : IPagina
         var pagasNoAno = despesas.Where(d => d.PagaEm?.Year == hoje.Year);
         _resumoEsquerda.Text = $"{abertas.Count} em aberto · {vencidas} vencida{(vencidas == 1 ? "" : "s")} · em aberto {Formatador.Total(abertas.Select(d => (Dominio.Compartilhado.Dinheiro?)d.Valor))}";
         _resumoDireita.Text = $"Pago em {hoje.Year}: {Formatador.Total(pagasNoAno.Select(d => (Dominio.Compartilhado.Dinheiro?)d.Valor))}";
+        var vencidasLista = abertas.Where(d => d.StatusEm(hoje) == StatusDespesa.Vencida).ToList();
+        var aVencer = abertas.Where(d => d.Vencimento >= hoje && d.Vencimento <= hoje.AddDays(30)).ToList();
+        _indicadores.Mostrar(
+            new Indicador("Em aberto", Formatador.Total(abertas.Select(d => (Dominio.Compartilhado.Dinheiro?)d.Valor)), $"{abertas.Count} conta{(abertas.Count == 1 ? "" : "s")}"),
+            new Indicador("Vencidas", Formatador.Total(vencidasLista.Select(d => (Dominio.Compartilhado.Dinheiro?)d.Valor)),
+                vencidas == 0 ? "nenhuma" : $"{vencidas} conta{(vencidas == 1 ? "" : "s")} · multa e juros correndo", vencidas > 0 ? "StatusPerigo" : null),
+            new Indicador("Vencem em 30 dias", Formatador.Total(aVencer.Select(d => (Dominio.Compartilhado.Dinheiro?)d.Valor)), $"{aVencer.Count} conta{(aVencer.Count == 1 ? "" : "s")}"),
+            new Indicador($"Pago em {hoje.Year}", Formatador.Total(pagasNoAno.Select(d => (Dominio.Compartilhado.Dinheiro?)d.Valor)), $"{pagasNoAno.Count()} pagamento(s)"));
 
         var comComprovante = ComprovanteApoio.ComComprovante(_contexto, TipoVinculoDocumento.Despesa);
         return despesas.Select(d =>

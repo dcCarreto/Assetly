@@ -20,6 +20,7 @@ internal sealed class ModuloDocumentos : IModulo
     private readonly FiltroTabela<DocumentoLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
     public string Titulo => "Documentos";
@@ -60,7 +61,7 @@ internal sealed class ModuloDocumentos : IModulo
         ]);
 
         Conteudo = TelaComTabela("Documentos", "Notas fiscais, comprovantes e arquivos ligados aos bens.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoDocumento(null),
             () => AbrirDialogoDocumento(SelecionadoAtual().Origem), () => ExcluirDocumento(SelecionadoAtual()));
@@ -87,8 +88,8 @@ internal sealed class ModuloDocumentos : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaArquivo("Arquivo local", nameof(DocumentoLinha.ArquivoLocal), Estrela(1.3),
             contexto => AbrirDocumentoDaLinha((DocumentoLinha)contexto)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Nota eletrônica", nameof(DocumentoLinha.NotaEletronica), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Registrado", nameof(DocumentoLinha.Registrado), new DataGridLength(110), nameof(DocumentoLinha.RegistradoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Válido até", nameof(DocumentoLinha.Validade), new DataGridLength(104), nameof(DocumentoLinha.ValidadeOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Registrado", nameof(DocumentoLinha.Registrado), new DataGridLength(110), nameof(DocumentoLinha.RegistradoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Válido até", nameof(DocumentoLinha.Validade), new DataGridLength(104), nameof(DocumentoLinha.ValidadeOrdenacao)));
         TabelaApoio.ConfigurarLinhas<DocumentoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => ExecutarComTratamento(() => AbrirDocumento(l.Origem)));
     }
 
@@ -99,6 +100,14 @@ internal sealed class ModuloDocumentos : IModulo
         var ausentes = documentos.Count(d => d.Status == StatusDocumento.Ausente);
         _resumoEsquerda.Text = $"{documentos.Count} documentos · {disponiveis} disponíve{(disponiveis == 1 ? "l" : "is")} · {ausentes} ausente{(ausentes == 1 ? "" : "s")}";
         _resumoDireita.Text = $"Pasta {_contexto.DiretorioDocumentos}";
+        var hoje = Hoje();
+        var notas = documentos.Count(d => d.Tipo == TipoDocumento.NotaFiscal);
+        var vencendo = documentos.Count(d => d.ValidoAte is { } v && d.Status != StatusDocumento.Arquivado && v <= hoje.AddDays(Dominio.Compartilhado.Antecedencias.Atual.Documentos));
+        _indicadores.Mostrar(
+            new Indicador("Documentos", documentos.Count.ToString(), $"{disponiveis} disponíve{(disponiveis == 1 ? "l" : "is")} no computador"),
+            new Indicador("Notas fiscais", notas.ToString(), "comprovam compra, garantia e valor no IR"),
+            new Indicador("Arquivos ausentes", ausentes.ToString(), ausentes == 0 ? "todos encontrados" : "o arquivo sumiu da pasta", ausentes > 0 ? "StatusAviso" : null),
+            new Indicador("Validade a vencer", vencendo.ToString(), vencendo == 0 ? "nenhum" : "vencidos ou perto de vencer", vencendo > 0 ? "StatusAviso" : null));
 
         return documentos.Select(d => new DocumentoLinha(
             d.Id,

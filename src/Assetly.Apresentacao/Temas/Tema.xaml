@@ -1,5 +1,8 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:visao="clr-namespace:Assetly.Apresentacao.Visao">
+
+    <visao:AlinhamentoCabecalhoConverter x:Key="AlinhamentoCabecalho"/>
 
     <!-- Escala: raio 8 (controles) / 12 (cards) · altura 32 (botões e campos) · texto 12.5 (dados) / 13 (corpo) ·
          rótulos em caixa normal, peso SemiBold, cor TextLabel — nada de caixa-alta monoespaçada. -->
@@ -100,6 +103,13 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
             </DataTrigger>
         </Style.Triggers>
+    </Style>
+
+    <!-- Barra proporcional em texto (relatórios): na cor das séries de gráfico, não cinza de texto secundário. -->
+    <Style x:Key="CelulaBarraStyle" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Serie2}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="TextTrimming" Value="None"/>
     </Style>
 
     <!-- ============================================================
@@ -998,6 +1008,7 @@
                     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
                         <TextBlock Text="{TemplateBinding Content}" TextTrimming="CharacterEllipsis"
+                                   HorizontalAlignment="{Binding Column, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource AlinhamentoCabecalho}}"
                                    FontFamily="{DynamicResource FontUi}" FontSize="12" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextLabel}" VerticalAlignment="Center"/>
                     </Border>

@@ -22,6 +22,7 @@ internal sealed class PaginaContas : IPagina
     private readonly FiltroTabela<ContaLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Contas";
     public UIElement Conteudo { get; }
@@ -54,7 +55,7 @@ internal sealed class PaginaContas : IPagina
         ]);
 
         Conteudo = TelaComTabela(Titulo, "Onde o dinheiro está: contas, carteira, benefícios e cartões. O saldo segue os lançamentos pagos.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(_contexto, null, TipoConta.ContaCorrente),
             () => AbrirFormulario(_contexto, Selecionada().Origem, Selecionada().Origem.Tipo), () => Excluir(Selecionada().Origem));
     }
@@ -73,6 +74,14 @@ internal sealed class PaginaContas : IPagina
         _resumoEsquerda.Text = $"Nas contas: {Formatador.TotalComSinal(emUso.Where(s => !s.Conta.EhCartao).Select(s => (s.Atual, s.Conta.Moeda)))}"
             + $" · previsto no fim do mês: {Formatador.TotalComSinal(emUso.Where(s => !s.Conta.EhCartao).Select(s => (s.PrevistoFimDoMes, s.Conta.Moeda)))}";
         _resumoDireita.Text = $"Devido nos cartões: {Formatador.TotalComSinal(emUso.Where(s => s.Conta.EhCartao).Select(s => (-s.Atual, s.Conta.Moeda)))}";
+        var contasCorrentes = emUso.Where(s => !s.Conta.EhCartao).ToList();
+        var negativas = contasCorrentes.Count(s => s.Atual < 0);
+        _indicadores.Mostrar(
+            new Indicador("Saldo nas contas", Formatador.TotalComSinal(contasCorrentes.Select(s => (s.Atual, s.Conta.Moeda))),
+                negativas == 0 ? $"{contasCorrentes.Count} conta(s)" : $"{negativas} no negativo", negativas > 0 ? "StatusPerigo" : null),
+            new Indicador("Previsto no fim do mês", Formatador.TotalComSinal(contasCorrentes.Select(s => (s.PrevistoFimDoMes, s.Conta.Moeda))), "com o que ainda vai entrar e sair"),
+            new Indicador("Devido nos cartões", Formatador.TotalComSinal(emUso.Where(s => s.Conta.EhCartao).Select(s => (-s.Atual, s.Conta.Moeda))),
+                $"{emUso.Count(s => s.Conta.EhCartao)} cartão(ões)"));
 
         _filtro.AtualizarDados(saldos.Select(s =>
         {
@@ -97,8 +106,8 @@ internal sealed class PaginaContas : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(ContaLinha.Tipo), Estrela(1.4), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Instituição", nameof(ContaLinha.Instituicao), Estrela(1)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Pessoa", nameof(ContaLinha.Titular), new DataGridLength(110), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Saldo hoje", nameof(ContaLinha.Saldo), new DataGridLength(130), nameof(ContaLinha.SaldoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Fim do mês", nameof(ContaLinha.Previsto), new DataGridLength(130), nameof(ContaLinha.PrevistoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Saldo hoje", nameof(ContaLinha.Saldo), new DataGridLength(130), nameof(ContaLinha.SaldoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Fim do mês", nameof(ContaLinha.Previsto), new DataGridLength(130), nameof(ContaLinha.PrevistoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<ContaLinha>(_tabela, l => l.LinhaClasse, null, l => AbrirFormulario(_contexto, l.Origem, l.Origem.Tipo));
     }
 

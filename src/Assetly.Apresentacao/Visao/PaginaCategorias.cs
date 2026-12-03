@@ -99,7 +99,7 @@ internal sealed class PaginaCategorias : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Dentro de", nameof(CategoriaLinha.Principal), Estrela(1), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(CategoriaLinha.Status), nameof(CategoriaLinha.StatusClasse), new DataGridLength(96)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Criada por", nameof(CategoriaLinha.Criada), new DataGridLength(96), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("No ano", nameof(CategoriaLinha.NoAno), new DataGridLength(130), nameof(CategoriaLinha.NoAnoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("No ano", nameof(CategoriaLinha.NoAno), new DataGridLength(130), nameof(CategoriaLinha.NoAnoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<CategoriaLinha>(_tabela, _ => "linha-informativa", null, l => Renomear(l.Origem));
     }
 

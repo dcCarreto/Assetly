@@ -22,6 +22,7 @@ internal sealed class PaginaImoveis : IPagina
     private readonly FiltroTabela<ImovelLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Imóveis";
     public UIElement Conteudo { get; }
@@ -59,7 +60,7 @@ internal sealed class PaginaImoveis : IPagina
         ]);
 
         Conteudo = TelaComTabela("Imóveis", "Endereço, características, registro, seguro e locação.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null), () => AbrirDialogo(Selecionado().Origem), () => Excluir(Selecionado()));
     }
 
@@ -229,10 +230,10 @@ internal sealed class PaginaImoveis : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Uso", nameof(ImovelLinha.Uso), nameof(ImovelLinha.UsoClasse), new DataGridLength(140)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(ImovelLinha.Tipo), new DataGridLength(120)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Endereço", nameof(ImovelLinha.Endereco), Estrela(2.2), larguraMinima: 140, estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Área", nameof(ImovelLinha.Area), new DataGridLength(86), nameof(ImovelLinha.AreaOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Condomínio", nameof(ImovelLinha.Condominio), new DataGridLength(108), nameof(ImovelLinha.CondominioOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Aluguel", nameof(ImovelLinha.Aluguel), new DataGridLength(108), nameof(ImovelLinha.AluguelOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Seguro", nameof(ImovelLinha.Seguro), new DataGridLength(156), nameof(ImovelLinha.SeguroOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Área", nameof(ImovelLinha.Area), new DataGridLength(86), nameof(ImovelLinha.AreaOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Condomínio", nameof(ImovelLinha.Condominio), new DataGridLength(108), nameof(ImovelLinha.CondominioOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Aluguel", nameof(ImovelLinha.Aluguel), new DataGridLength(108), nameof(ImovelLinha.AluguelOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Seguro", nameof(ImovelLinha.Seguro), new DataGridLength(156), nameof(ImovelLinha.SeguroOrdenacao)));
         var colunas = _tabela.Columns;
         TabelaApoio.ColunasOpcionais(_tabela, colunas[5], colunas[3], colunas[7], colunas[6], colunas[2]); // área, tipo, aluguel, condomínio, uso
         TabelaApoio.ConfigurarLinhas<ImovelLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => MostrarFicha(l.Origem));
@@ -245,6 +246,16 @@ internal sealed class PaginaImoveis : IPagina
         var alugados = imoveis.Where(i => i.Alugado).ToList();
         _resumoEsquerda.Text = $"{imoveis.Count} imóve{(imoveis.Count == 1 ? "l" : "is")} · {alugados.Count} alugado{(alugados.Count == 1 ? "" : "s")}";
         _resumoDireita.Text = $"Aluguel mensal recebido {Formatador.Total(alugados.Select(i => i.ValorAluguel))} · condomínios {Formatador.Total(imoveis.Select(i => i.ValorCondominio))}";
+        var valores = _contexto.CalcularPatrimonio().Executar(hoje).Itens.ToDictionary(item => item.Bem.Id, item => item.ValorAtual);
+        var comRenda = alugados.Where(i => i.ValorAluguel?.CodigoMoeda == "BRL" && valores.GetValueOrDefault(i.BemId) > 0).ToList();
+        var rentabilidade = comRenda.Count == 0 ? (decimal?)null : comRenda.Sum(i => i.ValorAluguel!.Valor) * 12 / comRenda.Sum(i => valores[i.BemId]);
+        _indicadores.Mostrar(
+            new Indicador("Imóveis", imoveis.Count.ToString(), $"{alugados.Count} alugado{(alugados.Count == 1 ? "" : "s")} para terceiros"),
+            new Indicador("Aluguel por mês", Formatador.Total(alugados.Select(i => i.ValorAluguel)), "recebido dos inquilinos"),
+            new Indicador("Rentabilidade do aluguel", rentabilidade is null ? "—" : $"{rentabilidade:P1} a.a.",
+                rentabilidade is null ? "cadastre aluguel e valor do imóvel" : "bruta, sobre o valor estimado",
+                Dica: "Aluguel de 12 meses ÷ valor estimado dos imóveis alugados, antes de IR, condomínio e IPTU. Compare com a renda fixa (CDI) para saber se o imóvel rende bem."),
+            new Indicador("Condomínios por mês", Formatador.Total(imoveis.Select(i => i.ValorCondominio)), "de todos os imóveis"));
 
         var despesas = _contexto.ListarDespesas().Executar().ToLookup(d => d.BemId);
         return imoveis.Select(i =>

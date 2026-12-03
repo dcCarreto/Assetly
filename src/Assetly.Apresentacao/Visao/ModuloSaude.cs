@@ -16,6 +16,7 @@ internal sealed class ModuloSaude : IModulo
     private readonly FiltroTabela<SaudeLinha> _filtro;
     private readonly TextBlock _resumoEsquerda = new();
     private readonly TextBlock _resumoDireita = new();
+    private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
     public string Titulo => "Convênios";
@@ -52,7 +53,7 @@ internal sealed class ModuloSaude : IModulo
         ]);
 
         Conteudo = TelaComTabela("Convênios", "Planos de saúde, ortodontia e coberturas vigentes.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoSaude(null),
             () => AbrirDialogoSaude(SelecionadoAtual().Origem), () => ExcluirSaude(SelecionadoAtual()));
@@ -76,9 +77,9 @@ internal sealed class ModuloSaude : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(SaudeLinha.Status), nameof(SaudeLinha.StatusClasse), new DataGridLength(170)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(SaudeLinha.Tipo), new DataGridLength(120)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Fornecedor", nameof(SaudeLinha.Fornecedor), Estrela(1.4)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Início", nameof(SaudeLinha.Inicio), new DataGridLength(104), nameof(SaudeLinha.InicioOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Fim", nameof(SaudeLinha.Fim), new DataGridLength(104), nameof(SaudeLinha.FimOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Mensalidade", nameof(SaudeLinha.Mensalidade), new DataGridLength(120)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Início", nameof(SaudeLinha.Inicio), new DataGridLength(104), nameof(SaudeLinha.InicioOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Fim", nameof(SaudeLinha.Fim), new DataGridLength(104), nameof(SaudeLinha.FimOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Mensalidade", nameof(SaudeLinha.Mensalidade), new DataGridLength(120)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Contato", nameof(SaudeLinha.Contato), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
         TabelaApoio.ConfigurarLinhas<SaudeLinha>(_tabela, l => l.LinhaClasse, MenuContexto, AoDarDuploClique);
     }
@@ -92,6 +93,12 @@ internal sealed class ModuloSaude : IModulo
         var vigentes = registros.Count(s => s.StatusEm(hoje) is StatusSaude.Ativa or StatusSaude.PertoDoVencimento);
         _resumoEsquerda.Text = $"{registros.Count} convênios · {vencidos} vencido{(vencidos == 1 ? "" : "s")} · {proximos} vence{(proximos == 1 ? "" : "m")} em até 30 dias";
         _resumoDireita.Text = $"{vigentes} vigente{(vigentes == 1 ? "" : "s")} hoje";
+        var mensalidades = registros.Where(s => s.StatusEm(hoje) is StatusSaude.Ativa or StatusSaude.PertoDoVencimento).Select(s => s.Plano.Mensalidade).ToList();
+        _indicadores.Mostrar(
+            new Indicador("Vigentes", vigentes.ToString(), $"de {registros.Count} cadastrado(s)"),
+            new Indicador("Vencem em 30 dias", proximos.ToString(), proximos == 0 ? "nenhum" : "renove para não ficar sem cobertura", proximos > 0 ? "StatusAviso" : null),
+            new Indicador("Vencidos", vencidos.ToString(), vencidos == 0 ? "nenhum" : "sem cobertura", vencidos > 0 ? "StatusPerigo" : null),
+            new Indicador("Mensalidades", Formatador.Total(mensalidades), "por mês, dos vigentes", Dica: "Mensalidade de plano de saúde é dedutível no IRPF (declaração completa)."));
 
         return registros.Select(s =>
         {

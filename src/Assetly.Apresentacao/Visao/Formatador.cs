@@ -339,6 +339,19 @@ internal static partial class Formatador
 
     internal static string Inteiro(int? valor) => valor?.ToString(CulturaMonetaria) ?? ValorAusente;
 
+    /// <summary>Prazo relativo a hoje: "hoje", "amanhã", "em 12 dias", "há 3 dias".</summary>
+    internal static string Prazo(DateOnly data, DateOnly hoje) => (data.DayNumber - hoje.DayNumber) switch
+    {
+        0 => "hoje",
+        1 => "amanhã",
+        -1 => "ontem",
+        < 0 and var dias => $"há {-dias} dias",
+        var dias => $"em {dias} dias"
+    };
+
+    /// <summary>Valor em reais sem centavos, para indicadores: "R$ 693.236".</summary>
+    internal static string Reais(decimal valor) => valor.ToString("C0", CulturaMonetaria);
+
     /// <summary>Valor abreviado para leitura rápida em gráficos e resumos: "15,9 mil", "1,2 mi" (sem moeda).</summary>
     internal static string Compacto(decimal valor) => Math.Abs(valor) switch
     {

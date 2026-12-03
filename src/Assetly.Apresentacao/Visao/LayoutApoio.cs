@@ -59,10 +59,11 @@ internal static class LayoutApoio
     }
 
     /// <summary>Estrutura comum das telas de tabela: título/ações no topo, barra de filtros, e o
-    /// contêiner único da tabela (linhas, barra contextual de ações e resumo no rodapé).</summary>
+    /// contêiner único da tabela (linhas, barra contextual de ações e resumo no rodapé). Com <paramref name="indicadores"/>,
+    /// os números da área aparecem numa faixa entre o cabeçalho e os filtros.</summary>
     internal static UIElement TelaComTabela(
         string titulo, string descricao, FrameworkElement direitaCabecalho,
-        FrameworkElement barraFiltro, DataGrid tabela, Border barraContextual, Border barraResumo)
+        FrameworkElement barraFiltro, DataGrid tabela, Border barraContextual, Border barraResumo, FaixaResumo? indicadores = null)
     {
         var cabecalho = CabecalhoTela(titulo, descricao, direitaCabecalho);
         cabecalho.Margin = new Thickness(0, 0, 0, 16);
@@ -102,15 +103,22 @@ internal static class LayoutApoio
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(cabecalho, 0);
         Grid.SetRow(abas, 1);
-        Grid.SetRow(linhaFiltro, 2);
-        Grid.SetRow(moldura, 3);
+        Grid.SetRow(linhaFiltro, 3);
+        Grid.SetRow(moldura, 4);
         raiz.Children.Add(cabecalho);
         raiz.Children.Add(abas);
         raiz.Children.Add(linhaFiltro);
         raiz.Children.Add(moldura);
+        if (indicadores is not null)
+        {
+            Grid.SetRow(indicadores.Raiz, 2);
+            raiz.Children.Add(indicadores.Raiz);
+        }
+
         return raiz;
     }
 
@@ -145,6 +153,17 @@ internal static class LayoutApoio
         System.Windows.Automation.AutomationProperties.SetHelpText(busca, placeholder);
         var criar = AcoesApoio.BotaoPrimarioCriacao(textoNovo, acaoNovo);
         return (UiApoio.Linha(10, busca, criar), busca);
+    }
+
+    /// <summary>Acrescenta um controle às ações do cabeçalho (ao lado da busca) mantendo o mesmo espaço entre todos.</summary>
+    internal static void InserirNoCabecalho(FrameworkElement direita, int indice, FrameworkElement elemento)
+    {
+        var painel = (Panel)direita;
+        painel.Children.Insert(indice, elemento);
+        for (var i = 0; i < painel.Children.Count; i++)
+        {
+            ((FrameworkElement)painel.Children[i]).Margin = new Thickness(i == 0 ? 0 : 10, 0, 0, 0);
+        }
     }
 
     internal static Border BarraResumoTabela(TextBlock esquerda, TextBlock direita)

@@ -28,8 +28,8 @@ internal sealed class PaginaVisaoFinanceira : IPagina
     private const int MaximoLinhas = 12;
 
     private readonly ContextoAplicacao _contexto;
-    // 5 cards lado a lado; na janela estreita, 3 por linha (senão os valores são cortados).
-    private readonly System.Windows.Controls.Primitives.UniformGrid _cards = new() { Columns = 5, Margin = new Thickness(0, 0, -12, 2) };
+    // 4 cards lado a lado; na janela estreita, 2 por linha (senão os valores são cortados).
+    private readonly System.Windows.Controls.Primitives.UniformGrid _cards = new() { Columns = 4, Margin = new Thickness(0, 0, -12, 2) };
     private readonly StackPanel _proximos = new() { Margin = new Thickness(18, 6, 18, 14) };
     private readonly StackPanel _categorias = new() { Margin = new Thickness(18, 6, 18, 14) };
     private readonly TextBlock _contadorProximos = new();
@@ -44,7 +44,7 @@ internal sealed class PaginaVisaoFinanceira : IPagina
         var novo = AcoesApoio.BotaoPrimarioCriacao("Novo lançamento", () => lancamentos.AbrirFormulario(null));
         var cabecalho = CabecalhoTela(Titulo, "Como está o dinheiro neste mês, somando contas, cartões e os gastos dos outros módulos.", novo);
         cabecalho.Margin = new Thickness(0, 0, 0, 14);
-        _cards.SizeChanged += (_, e) => _cards.Columns = e.NewSize.Width >= 1350 ? 5 : e.NewSize.Width >= 900 ? 3 : 2;
+        _cards.SizeChanged += (_, e) => _cards.Columns = e.NewSize.Width >= 900 ? 4 : 2;
 
         var listas = new Grid();
         listas.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -91,14 +91,14 @@ internal sealed class PaginaVisaoFinanceira : IPagina
         _cards.Children.Clear();
         Card(0, "Saldo nas contas", Formatador.TotalComSinal(contas.Select(s => (s.Atual, s.Conta.Moeda))),
             $"fim do mês {Formatador.TotalComSinal(contas.Select(s => (s.PrevistoFimDoMes, s.Conta.Moeda)))}", contas.Sum(s => s.Atual) < 0 ? "StatusPerigo" : "StatusOk");
-        Card(1, "Receitas do mês", Formatador.Valor(receitas, ApoioFichas.MoedaPadrao), $"{doMes.Count(m => m.Tipo == TipoLancamento.Receita)} lançamento(s)", "StatusInfo");
-        Card(2, "Despesas do mês", Formatador.Valor(despesas, ApoioFichas.MoedaPadrao),
-            receitas - despesas >= 0 ? $"sobra {Formatador.Valor(receitas - despesas, ApoioFichas.MoedaPadrao)}" : $"falta {Formatador.Valor(despesas - receitas, ApoioFichas.MoedaPadrao)}",
-            receitas - despesas >= 0 ? "StatusOk" : "StatusAviso");
-        Card(3, "Faturas a pagar", Formatador.TotalComSinal(faturas.Select(f => (f.f.Restante, f.Moeda))),
+        var resultado = receitas - despesas;
+        Card(1, "Resultado do mês", (resultado > 0 ? "+" : "") + Formatador.Valor(resultado, ApoioFichas.MoedaPadrao),
+            $"entrou R$ {Formatador.Compacto(receitas)} · saiu R$ {Formatador.Compacto(despesas)}",
+            resultado >= 0 ? "StatusOk" : "StatusAviso");
+        Card(2, "Faturas a pagar", Formatador.TotalComSinal(faturas.Select(f => (f.f.Restante, f.Moeda))),
             vencidas > 0 ? $"{vencidas} vencida(s)" : $"{faturas.Count} fechada(s)", vencidas > 0 ? "StatusPerigo" : "StatusNeutro");
         var patrimonio = _contexto.PatrimonioConsolidado(hoje);
-        Card(4, "Patrimônio líquido", Formatador.Valor(patrimonio.Liquido, ApoioFichas.MoedaPadrao),
+        Card(3, "Patrimônio líquido", Formatador.Valor(patrimonio.Liquido, ApoioFichas.MoedaPadrao),
             patrimonio.TotalDividas > 0 ? $"dívidas {Formatador.Valor(patrimonio.TotalDividas, ApoioFichas.MoedaPadrao)}" : "sem dívidas",
             patrimonio.Liquido < 0 ? "StatusPerigo" : "StatusOk");
 
