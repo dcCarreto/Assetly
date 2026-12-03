@@ -187,6 +187,12 @@ public sealed class ExportarDados(FonteDados dados, TimeProvider? relogio = null
                 }).ToList();
         }
 
+        var fotos = _dados.Fotos?.Listar().Where(f => Do(f.Key)).OrderBy(f => f.Key.Valor).ToList() ?? [];
+        if (fotos.Count > 0)
+        {
+            conteudo["fotos"] = fotos.Select(f => new { bemId = f.Key.Valor, documentoId = f.Value.Valor }).ToList();
+        }
+
         // O financeiro não é ligado a um bem só: fica fora do conteúdo de um bem (lixeira).
         if (soDoBem is null && _dados.Financeiro is { } financeiro)
         {

@@ -84,6 +84,7 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
         public List<GastoSaude> GastosSaude { get; } = [];
         public List<Veiculo> Veiculos { get; } = [];
         public List<VinculoFipe> Fipe { get; } = [];
+        public List<(BemId Bem, DocumentoId Documento)> Fotos { get; } = [];
         public List<Abastecimento> Abastecimentos { get; } = [];
         public List<Imovel> Imoveis { get; } = [];
         public List<Despesa> Despesas { get; } = [];
@@ -141,6 +142,7 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
             new GastoSaudeId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoGastoSaude>(e, "tipo"), S(e, "descricao"),
             ExigirValor(D(e, "data"), "data"), Exigir(M(e, "valor"), "valor"), S(e, "prestador"), S(e, "documentoPrestador"),
             D(e, "reembolsoPedidoEm"), Dec(e, "valorReembolsado"))));
+        Cada(conteudo, "fotos", e => lote.Fotos.Add((new BemId(G(e, "bemId")), new DocumentoId(G(e, "documentoId")))));
         Cada(conteudo, "fipe", e => lote.Fipe.Add(new VinculoFipe(new BemId(G(e, "bemId")), E<Servico.TipoVeiculoFipe>(e, "tipo"),
             S(e, "codigo") ?? string.Empty, S(e, "ano") ?? string.Empty, S(e, "descricao") ?? string.Empty, Dec(e, "valor"),
             S(e, "mesReferencia") ?? string.Empty, D(e, "consultadoEm"))));
@@ -230,6 +232,15 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
             _dados.Documentos.Salvar(d.Documento);
         });
         GravarLigados(lote.Alertas, a => a.BemId, _dados.Alertas.Salvar);
+
+        if (_dados.Fotos is { } repositorioFotos)
+        {
+            // Depois dos documentos: a foto aponta para um deles.
+            foreach (var (bem, documento) in lote.Fotos.Where(f => Conhecido(f.Bem) && _dados.Documentos.BuscarPorId(f.Documento) is not null))
+            {
+                repositorioFotos.Definir(bem, documento);
+            }
+        }
         GravarLigados(lote.Convenios, s => s.BemId, _dados.Convenios.Salvar);
         GravarLigados(lote.GastosSaude, g => g.BemId, _dados.GastosSaude.Salvar);
         GravarLigados(lote.Abastecimentos, a => a.BemId, _dados.Abastecimentos.Salvar);

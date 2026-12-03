@@ -51,7 +51,7 @@ public sealed class BuscaGeral(FonteDados dados)
             {
                 var i = b.Inventario;
                 yield return (new ResultadoBusca(AreaBusca.Bem, b.Nome.Valor, Juntar(i.Marca, i.Modelo, i.Localizacao), b.Id, b.Id),
-                    $"{b.Nome.Valor} {i.Marca} {i.Modelo} {i.NumeroSerie} {i.Loja} {i.Localizacao} {b.Observacoes}");
+                    $"{b.Nome.Valor} {i.Marca} {i.Modelo} {i.NumeroSerie} {i.Loja} {i.Localizacao} {b.Observacoes} {Impressos.CodigoEtiqueta(b.Id)}");
             }
 
             foreach (var g in _dados.Garantias.Listar())

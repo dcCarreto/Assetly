@@ -49,7 +49,8 @@ internal sealed class PaginaImoveis : IPagina
             ("Ficha", () => MostrarFicha(Selecionado().Origem)),
             ("Editar", () => AbrirDialogo(Selecionado().Origem)),
             ("Nova conta", () => _contas.AbrirDialogo(null, Selecionado().Id)),
-            ("Aluguel no financeiro", () => ProgramarAluguel(Selecionado().Origem))
+            ("Aluguel no financeiro", () => ProgramarAluguel(Selecionado().Origem)),
+            ("Recibo de aluguel", () => EmitirRecibo(Selecionado().Origem))
         ],
         [
             ("Excluir", () => Excluir(Selecionado()))
@@ -58,6 +59,43 @@ internal sealed class PaginaImoveis : IPagina
         Conteudo = TelaComTabela("Imóveis", "Endereço, características, registro, seguro e locação.", direita,
             _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null), () => AbrirDialogo(Selecionado().Origem), () => Excluir(Selecionado()));
+    }
+
+    /// <summary>Recibo de aluguel para o inquilino (imprimir ou salvar em PDF), com o valor por extenso.</summary>
+    private void EmitirRecibo(Imovel imovel)
+    {
+        var dono = _contexto.BuscarBem().Executar(imovel.BemId)?.ResponsavelId is { } r ? _contexto.BuscarBem().Executar(r)?.Nome.Valor : null;
+        var locador = CampoTexto("Nome de quem recebe (locador)", dono ?? string.Empty);
+        var inquilino = CampoTexto("Nome do inquilino", imovel.Inquilino);
+        var valor = CampoTexto("Valor", TextoValor(imovel.ValorAluguel?.Valor));
+        var hoje = Hoje();
+        var referencia = DataPicker(new DateOnly(hoje.Year, hoje.Month, 1));
+        var pagoEm = DataPicker(hoje);
+        var cidade = CampoTexto("Cidade", imovel.Cidade);
+        var grade = GradeFormulario();
+        AdicionarCampo(grade, 0, 0, "Locador *", locador);
+        AdicionarCampo(grade, 0, 1, "Inquilino *", inquilino);
+        AdicionarCampo(grade, 1, 0, "Valor recebido *", valor);
+        AdicionarCampo(grade, 1, 1, "Mês de referência *", referencia);
+        AdicionarCampo(grade, 2, 0, "Recebido em *", pagoEm);
+        AdicionarCampo(grade, 2, 1, "Cidade", cidade);
+        Aplicacao.CasoDeUso.ReciboAluguel? recibo = null;
+        if (!MostrarFormulario($"Recibo de aluguel: {NomeBem(_contexto, imovel.BemId)}", grade, () =>
+            {
+                if (string.IsNullOrWhiteSpace(locador.Text) || string.IsNullOrWhiteSpace(inquilino.Text))
+                {
+                    throw new ArgumentException("informe o locador e o inquilino.");
+                }
+
+                recibo = new Aplicacao.CasoDeUso.ReciboAluguel(locador.Text.Trim(), inquilino.Text.Trim(), imovel.EnderecoCompleto,
+                    DecimalOpcional(valor.Text) is > 0 and var v ? v : throw new ArgumentException("informe o valor recebido."),
+                    DataObrigatoria(referencia, "referência"), DataObrigatoria(pagoEm, "recebimento"), cidade.Text.Trim());
+            }, 560) || recibo is null)
+        {
+            return;
+        }
+
+        ImpressaoApoio.Imprimir(ImpressaoApoio.Recibo(recibo), "Recibo de aluguel");
     }
 
     /// <summary>Imóvel alugado: o aluguel passa a ser uma receita mensal prevista em Finanças (pagar gera a do mês seguinte).</summary>

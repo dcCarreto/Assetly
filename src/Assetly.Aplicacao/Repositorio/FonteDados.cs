@@ -15,4 +15,5 @@ public sealed record FonteDados(
     IRepositorioImovel Imoveis,
     IRepositorioDespesa Despesas,
     Financeiro.DadosFinanceiros? Financeiro = null,
-    IRepositorioFipe? Fipe = null);
+    IRepositorioFipe? Fipe = null,
+    IRepositorioFotosBens? Fotos = null);

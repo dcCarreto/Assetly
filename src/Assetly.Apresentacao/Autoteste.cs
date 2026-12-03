@@ -111,6 +111,7 @@ internal static class Autoteste
                     : throw new InvalidOperationException($"valores incoerentes: compra {resumo.ValorCompra}, atual {resumo.ValorAtual}");
             });
 
+            Etapa("Documentos impressos (inventário, ficha, etiquetas, recibo)", () => DesenharImpressos(contexto, Subpasta(pastaTelas, "impressos")));
             Etapa("Backup criptografado (gerar, senha errada, restaurar)", () => TestarBackup(contexto, pasta));
 
             if (argumentos.FirstOrDefault(a => a.StartsWith(AutotesteVolume.Argumento, StringComparison.OrdinalIgnoreCase)) is { } volume)
@@ -251,6 +252,56 @@ internal static class Autoteste
         var arquivo = string.Concat(nome.Split(Path.GetInvalidFileNameChars())).Replace(' ', '-');
         using var fluxo = File.Create(Path.Combine(pastaTelas, arquivo + ".png"));
         codificador.Save(fluxo);
+    }
+
+    /// <summary>Pagina os documentos para imprimir e, com --telas, salva a primeira página de cada um.</summary>
+    private static string DesenharImpressos(ContextoAplicacao contexto, string? pastaTelas)
+    {
+        var hoje = DateOnly.FromDateTime(DateTime.Today);
+        var impressos = contexto.Impressos();
+        var inventario = impressos.Inventario(hoje);
+        var primeiro = inventario.Comodos.SelectMany(c => c.Itens).First();
+        var documentos = new (string Nome, System.Windows.Documents.FlowDocument Documento)[]
+        {
+            ("inventario", ImpressaoApoio.Inventario(inventario)),
+            ("ficha", ImpressaoApoio.Ficha(impressos.Ficha(primeiro.Id, hoje))),
+            ("etiquetas", ImpressaoApoio.Etiquetas(inventario.Comodos.SelectMany(c => c.Itens).Take(9).ToList())),
+            ("recibo", ImpressaoApoio.Recibo(new Aplicacao.CasoDeUso.ReciboAluguel("Ana Souza", "João Lima", "Rua das Flores, 100 — Centro, São Paulo/SP",
+                2750.5m, hoje, hoje, "São Paulo")))
+        };
+        if (pastaTelas is not null)
+        {
+            Directory.CreateDirectory(pastaTelas);
+        }
+
+        var paginas = 0;
+        foreach (var (nome, documento) in documentos)
+        {
+            var paginador = ((System.Windows.Documents.IDocumentPaginatorSource)documento).DocumentPaginator;
+            paginador.ComputePageCount();
+            paginas += paginador.PageCount;
+            if (pastaTelas is null)
+            {
+                continue;
+            }
+
+            var pagina = paginador.GetPage(0);
+            var bitmap = new RenderTargetBitmap((int)pagina.Size.Width, (int)pagina.Size.Height, 96, 96, PixelFormats.Pbgra32);
+            var fundo = new DrawingVisual();
+            using (var desenho = fundo.RenderOpen())
+            {
+                desenho.DrawRectangle(Brushes.White, null, new Rect(pagina.Size));
+            }
+
+            bitmap.Render(fundo);
+            bitmap.Render(pagina.Visual);
+            var codificador = new PngBitmapEncoder();
+            codificador.Frames.Add(BitmapFrame.Create(bitmap));
+            using var fluxo = File.Create(Path.Combine(pastaTelas, nome + ".png"));
+            codificador.Save(fluxo);
+        }
+
+        return $"{documentos.Length} documentos, {paginas} página(s)";
     }
 
     private static void Desenhar(UIElement raiz, string? pastaTelas, string nome, int largura, int altura)

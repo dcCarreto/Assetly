@@ -302,6 +302,24 @@ internal static class TabelaApoio
         };
     }
 
+    /// <summary>Coluna com uma imagem pequena (foto do bem), sem ordenação.</summary>
+    internal static DataGridTemplateColumn ColunaImagem(string titulo, string caminho, double largura)
+    {
+        var fabrica = new FrameworkElementFactory(typeof(System.Windows.Controls.Image));
+        fabrica.SetBinding(System.Windows.Controls.Image.SourceProperty, new Binding(caminho));
+        fabrica.SetValue(FrameworkElement.WidthProperty, largura - 14);
+        fabrica.SetValue(FrameworkElement.HeightProperty, largura - 14);
+        fabrica.SetValue(System.Windows.Controls.Image.StretchProperty, System.Windows.Media.Stretch.UniformToFill);
+        fabrica.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        return new DataGridTemplateColumn
+        {
+            Header = titulo,
+            CellTemplate = new DataTemplate { VisualTree = fabrica },
+            Width = new DataGridLength(largura),
+            CanUserSort = false
+        };
+    }
+
     /// <summary>Coluna de dado monoespaçado alinhado à direita — datas e valores monetários.</summary>
     internal static DataGridTemplateColumn ColunaTextoMono(string titulo, string caminho, DataGridLength largura, string? ordenarPor = null)
     {

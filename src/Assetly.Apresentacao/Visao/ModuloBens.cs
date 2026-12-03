@@ -35,10 +35,11 @@ internal sealed class ModuloBens : IModulo
         var direita = UiApoio.Linha(10,
             BotaoSecundario("Importar planilha…", () => ImportacaoApoio.ImportarCsvBens(_contexto)),
             BotaoSecundario("Lixeira", () => LixeiraDialogo.Mostrar(_contexto)),
+            BotaoSecundario("Imprimir…", AbrirMenuImpressao),
             criacao);
 
         _filtro = new FiltroTabela<BemLinha>(_tabela, l => l.Id, l => $"{l.Nome} {l.Tipo} {l.Responsavel} {l.Observacoes} {l.Origem.Inventario.Marca} {l.Origem.Inventario.Modelo} " +
-            $"{l.Origem.Inventario.NumeroSerie} {l.Origem.Inventario.Loja} {l.Origem.Inventario.Localizacao}",
+            $"{l.Origem.Inventario.NumeroSerie} {l.Origem.Inventario.Loja} {l.Origem.Inventario.Localizacao} {Aplicacao.CasoDeUso.Impressos.CodigoEtiqueta(l.Id)}",
         [
             // As pessoas da família (tipo "Pessoa") ficam no filtro próprio: não são itens do inventário.
             new("Bens", l => !EhPessoa(l)),
@@ -54,6 +55,7 @@ internal sealed class ModuloBens : IModulo
         [
             ("Detalhes", MostrarDetalhesBem),
             ("Editar", () => AbrirDialogoBem(SelecionadoAtual().Origem)),
+            ("Ficha", () => ImprimirFicha(SelecionadoAtual().Origem)),
             ("Ativar", () => AlterarStatusBem(StatusBem.Ativo)),
             ("Manutenção", () => AlterarStatusBem(StatusBem.EmManutencao))
         ],
@@ -85,6 +87,7 @@ internal sealed class ModuloBens : IModulo
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
+        _tabela.Columns.Add(TabelaApoio.ColunaImagem("Foto", nameof(BemLinha.Foto), 54));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Nome", nameof(BemLinha.Nome), Estrela(1.9), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(BemLinha.Status), nameof(BemLinha.StatusClasse), new DataGridLength(134)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(BemLinha.Tipo), new DataGridLength(150)));
@@ -104,6 +107,7 @@ internal sealed class ModuloBens : IModulo
         _resumoEsquerda.Text = $"{itens.Count} bens · {ativos} ativos · {emManutencao} em manutenção";
         _resumoDireita.Text = $"Valor dos bens em uso {Formatador.Total(emUso.Select(b => b.PrecoCompra))}";
         var nomes = bens.ToDictionary(b => b.Id, b => b.Nome.Valor);
+        var fotos = _contexto.Impressos().Fotos();
 
         return bens.Select(bem => new BemLinha(
             bem.Id,
@@ -116,7 +120,7 @@ internal sealed class ModuloBens : IModulo
             Formatador.Dinheiro(bem.PrecoCompra),
             bem.ResponsavelId is { } responsavel && nomes.TryGetValue(responsavel, out var nomeResponsavel) ? nomeResponsavel : string.Empty,
             bem.Observacoes,
-            bem)).ToList();
+            bem) { Foto = MiniaturaApoio.Carregar(fotos.GetValueOrDefault(bem.Id)) }).ToList();
     }
 
     private static bool EhPessoa(BemLinha linha) => linha.Origem.Tipo == TipoBem.Pessoa;
@@ -135,6 +139,8 @@ internal sealed class ModuloBens : IModulo
         var menu = new ContextMenu();
         menu.Items.Add(ItemMenu("Editar", () => AbrirDialogoBem(bem)));
         menu.Items.Add(ItemMenu("Detalhes", () => MostrarDetalhesBem(bem)));
+        menu.Items.Add(ItemMenu("Imprimir ficha (seguro, boletim de ocorrência)…", () => ImprimirFicha(bem), bem.Tipo != TipoBem.Pessoa));
+        menu.Items.Add(ItemMenu("Imprimir etiqueta com QR…", () => ImprimirEtiquetas([bem.Id]), bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(new Separator());
         menu.Items.Add(ItemMenu(bem.Status == StatusBem.Arquivado ? "Desarquivar (ativar)" : "Ativar", () => AlterarStatusBem(bem, StatusBem.Ativo),
             bem.Status is not (StatusBem.Ativo or StatusBem.Descartado)));
@@ -148,12 +154,44 @@ internal sealed class ModuloBens : IModulo
         return menu;
     }
 
+    private void AbrirMenuImpressao()
+    {
+        var menu = new ContextMenu();
+        menu.Items.Add(ItemMenu("Inventário para o seguro (por cômodo)…", () =>
+            ImpressaoApoio.Imprimir(ImpressaoApoio.Inventario(_contexto.Impressos().Inventario(ContextoApoio.Hoje())), "Inventário")));
+        menu.Items.Add(ItemMenu("Etiquetas com QR dos bens em uso…", () => ImprimirEtiquetas(null)));
+        var selecionado = _tabela.SelectedItem as BemLinha;
+        menu.Items.Add(ItemMenu("Ficha do bem selecionado…", () => ImprimirFicha(selecionado!.Origem), selecionado is not null && !EhPessoa(selecionado)));
+        menu.PlacementTarget = Conteudo;
+        menu.IsOpen = true;
+    }
+
+    private void ImprimirFicha(Bem bem) =>
+        ImpressaoApoio.Imprimir(ImpressaoApoio.Ficha(_contexto.Impressos().Ficha(bem.Id, ContextoApoio.Hoje())), $"Ficha — {bem.Nome.Valor}");
+
+    /// <summary>Etiquetas dos bens dados, ou de todos os em uso (ativos e em manutenção).</summary>
+    private void ImprimirEtiquetas(IReadOnlyCollection<BemId>? bens)
+    {
+        var emUso = _contexto.ListarBens().Executar().Where(b => b.Status is StatusBem.Ativo or StatusBem.EmManutencao).Select(b => b.Id).ToHashSet();
+        var itens = _contexto.Impressos().Inventario(ContextoApoio.Hoje()).Comodos.SelectMany(c => c.Itens)
+            .Where(i => bens?.Contains(i.Id) ?? emUso.Contains(i.Id)).OrderBy(i => i.Nome, StringComparer.CurrentCulture).ToList();
+        if (itens.Count == 0)
+        {
+            throw new InvalidOperationException("nenhum bem para etiquetar.");
+        }
+
+        ImpressaoApoio.Imprimir(ImpressaoApoio.Etiquetas(itens), "Etiquetas");
+    }
+
     private static MenuItem ItemMenu(string texto, Action acao, bool habilitado = true)
     {
         var item = new MenuItem { Header = texto, IsEnabled = habilitado };
         item.Click += (_, _) => ExecutarComTratamento(acao);
         return item;
     }
+
+    /// <summary>Garantia legal de produto durável (CDC, art. 26, II).</summary>
+    private const int GarantiaLegalDias = 90;
 
     internal void AbrirDialogoBem(Bem? bem)
     {
@@ -213,6 +251,9 @@ internal sealed class ModuloBens : IModulo
 
             situacaoNota.Text = LeitorNotaImagem.Descrever(leitura) + " A imagem será anexada como nota fiscal ao salvar.";
         });
+        var garantiaLegal = CaixaMarcacao($"Registrar a garantia legal de {GarantiaLegalDias} dias (Código de Defesa do Consumidor) a partir da compra", true);
+        garantiaLegal.ToolTip = "Todo produto durável tem 90 dias de garantia legal, mesmo sem garantia do fabricante. Só vale com a data de compra.";
+        garantiaLegal.Visibility = bem is null ? Visibility.Visible : Visibility.Collapsed;
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Nome *", nome, ocupaLinhaToda: true);
         AdicionarCampo(grade, 1, 0, "Tipo *", tipo);
@@ -226,7 +267,7 @@ internal sealed class ModuloBens : IModulo
         AdicionarCampo(grade, 5, 1, "Preço de compra", preco);
         AdicionarCampo(grade, 6, 0, "Moeda", moeda);
         AdicionarCampo(grade, 6, 1, "Loja", loja);
-        AdicionarCampo(grade, 7, 0, "Nota fiscal", UiApoio.Coluna(6, lerNota, situacaoNota), ocupaLinhaToda: true);
+        AdicionarCampo(grade, 7, 0, "Nota fiscal", UiApoio.Coluna(6, lerNota, situacaoNota, garantiaLegal), ocupaLinhaToda: true);
         AdicionarSecao(grade, 8, "Valor atual (opcional)");
         AdicionarCampo(grade, 9, 0, "Valor atual informado", valorAtual);
         AdicionarCampo(grade, 9, 1, "Avaliado em (vazio = hoje)", avaliadoEm);
@@ -248,6 +289,12 @@ internal sealed class ModuloBens : IModulo
                     observacoes.Text, responsavelValor, inventarioValor, valorAtualValor, ValorData(avaliadoEm), taxaValor))
                 : _contexto.EditarBem().Executar(new EditarBemComando(bem.Id, nome.Text, ValorEnum<TipoBem>(tipo), compradoEmValor, precoValor, moedaValor,
                     observacoes.Text, responsavelValor, inventarioValor, valorAtualValor, ValorData(avaliadoEm), taxaValor));
+            if (bem is null && garantiaLegal.IsChecked == true && compradoEmValor is { } compra && salvo.Tipo is not (TipoBem.Pessoa or TipoBem.Imovel))
+            {
+                _contexto.RegistrarGarantia().Executar(new RegistrarGarantiaComando(salvo.Id, Dominio.Garantia.TipoGarantia.Legal,
+                    loja.Text.Length > 0 ? loja.Text : "Código de Defesa do Consumidor", compra, compra.AddDays(GarantiaLegalDias), "Procon ou a loja"));
+            }
+
             if (imagemNota is not null)
             {
                 _contexto.RegistrarDocumento().Executar(new RegistrarDocumentoComando(salvo.Id, Dominio.Documento.TipoDocumento.NotaFiscal,

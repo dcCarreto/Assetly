@@ -28,6 +28,21 @@ internal static class RelatorioIrpfApoio
             return;
         }
 
+        var relatorio = contexto.GerarRelatorioIrpf().Executar(escolhido);
+        var financeiro = contexto.Investimentos().ResumoIr(escolhido);
+        var forma = MostrarEscolha("Relatório para o Imposto de Renda", "Como você quer o relatório?", "Imprimir ou salvar em PDF", "Salvar como texto", "Cancelar");
+        if (forma == 0)
+        {
+            ImpressaoApoio.Imprimir(ImpressaoApoio.Texto($"Apoio à declaração do IR — ano-calendário {escolhido}", relatorio.ParaTexto() + financeiro.ParaTexto()),
+                $"IRPF {escolhido}");
+            return;
+        }
+
+        if (forma != 1)
+        {
+            return;
+        }
+
         var dialogo = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Salvar relatório para o Imposto de Renda",
@@ -41,8 +56,6 @@ internal static class RelatorioIrpfApoio
             return;
         }
 
-        var relatorio = contexto.GerarRelatorioIrpf().Executar(escolhido);
-        var financeiro = contexto.Investimentos().ResumoIr(escolhido);
         File.WriteAllText(dialogo.FileName, relatorio.ParaTexto() + financeiro.ParaTexto(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
         if (MostrarConfirmacao("Relatório salvo",
                 $"{relatorio.Pagamentos.Count} prestador(es) de saúde · total dedutível {Formatador.Dinheiro(Dominio.Compartilhado.Dinheiro.De(relatorio.TotalDedutivel, "BRL"))} · {relatorio.Bens.Count} bem(ns) · {financeiro.Bens.Count} investimento(s) e conta(s).\n\n{dialogo.FileName}\n\nDeseja abrir o relatório agora?",

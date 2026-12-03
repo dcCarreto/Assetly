@@ -124,6 +124,7 @@ internal static partial class Formatador
         TipoGarantia.Estendida => "Estendida",
         TipoGarantia.Loja => "Loja",
         TipoGarantia.Servico => "Serviço",
+        TipoGarantia.Legal => "Legal (CDC)",
         _ => "Outra"
     };
 

@@ -137,6 +137,8 @@ internal sealed class ModuloDocumentos : IModulo
         menu.Items.Add(ItemMenu("Mostrar na pasta", () => MostrarNaPasta(documento), documento.Status != StatusDocumento.Ausente));
         menu.Items.Add(ItemMenu("Editar", () => AbrirDialogoDocumento(documento)));
         menu.Items.Add(ItemMenu("Consultar nota na Sefaz", () => ConsultarNota(documento), !string.IsNullOrEmpty(documento.ChaveAcesso)));
+        menu.Items.Add(ItemMenu("Usar como foto do bem", () => UsarComoFoto(documento),
+            documento.Status != StatusDocumento.Ausente && Aplicacao.CasoDeUso.Impressos.EhImagem(documento.CaminhoLocal.Valor)));
         menu.Items.Add(new Separator());
         menu.Items.Add(ItemMenu("Marcar ausente", () => MarcarDocumentoAusente(documento), documento.Status != StatusDocumento.Ausente));
         menu.Items.Add(ItemMenu("Arquivar", () => ArquivarDocumento(documento), documento.Status != StatusDocumento.Arquivado));
@@ -342,6 +344,13 @@ internal sealed class ModuloDocumentos : IModulo
         {
             throw new InvalidOperationException($"não foi possível abrir o documento (verifique se há um programa instalado para este tipo de arquivo): {arquivo}", excecao);
         }
+    }
+
+    /// <summary>A imagem passa a ser a foto do bem: miniatura na tabela de Bens, no inventário e na ficha impressos.</summary>
+    private void UsarComoFoto(Documento documento)
+    {
+        _contexto.Impressos().DefinirFoto(documento.BemId, documento.Id);
+        _contexto.NotificarAlteracao();
     }
 
     private static void MostrarNaPasta(Documento documento)

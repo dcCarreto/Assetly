@@ -69,6 +69,8 @@ public sealed class ContextoAplicacao
 
     public IRepositorioLixeira RepositorioLixeira { get; }
 
+    public IRepositorioFotosBens RepositorioFotosBens { get; }
+
     /// <summary>Um por programa aberto: guarda qual exclusão está em andamento.</summary>
     public IRegistroExclusoes RegistroExclusoes { get; }
 
@@ -158,6 +160,7 @@ public sealed class ContextoAplicacao
         RepositorioConfiguracaoSincronizacao = new RepositorioConfiguracaoSincronizacaoSqlite(fabricaConexao);
         RepositorioLixeira = new RepositorioLixeiraSqlite(fabricaConexao);
         RegistroExclusoes = new RegistroExclusoesSqlite(fabricaConexao);
+        RepositorioFotosBens = new RepositorioFotosBensSqlite(fabricaConexao);
         RepositorioContaFinanceira = new RepositorioContaFinanceiraSqlite(fabricaConexao);
         RepositorioCategoria = new RepositorioCategoriaSqlite(fabricaConexao);
         RepositorioLancamento = new RepositorioLancamentoSqlite(fabricaConexao);
@@ -218,7 +221,9 @@ public sealed class ContextoAplicacao
         new(RepositorioBem, RepositorioGarantia, RepositorioManutencao, RepositorioDocumento, RepositorioAlerta, RepositorioSaude,
             RepositorioGastoSaude, RepositorioVeiculo, RepositorioAbastecimento, RepositorioImovel, RepositorioDespesa,
             new DadosFinanceiros(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta, RepositorioEmprestimo, RepositorioRegraCategorizacao),
-            RepositorioFipe);
+            RepositorioFipe, RepositorioFotosBens);
+
+    public Impressos Impressos() => new(FonteDados(), RepositorioFotosBens);
 
     public ExportarDados ExportarDados() => new(FonteDados(), Relogio);
 

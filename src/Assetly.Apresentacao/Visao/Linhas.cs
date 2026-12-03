@@ -15,6 +15,8 @@ internal sealed record BemLinha(
     BemId Id, string Nome, string Tipo, string Status, string StatusClasse, string LinhaClasse,
     string Compra, string Valor, string Responsavel, string Observacoes, Bem Origem)
 {
+    public System.Windows.Media.ImageSource? Foto { get; init; }
+
     public DateOnly? CompraOrdenacao => Origem.CompradoEm;
     public decimal? ValorOrdenacao => Origem.PrecoCompra?.Valor;
 }
