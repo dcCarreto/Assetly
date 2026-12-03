@@ -19,6 +19,16 @@ public sealed class BloqueioPin(string arquivo)
 
     public bool Ativo => File.Exists(Arquivo);
 
+    /// <summary>Desbloquear também com o Windows Hello (rosto, digital ou PIN do Windows). Só vale com um PIN definido, que continua
+    /// funcionando se o Hello falhar ou for cancelado.</summary>
+    public bool WindowsHello => Ler() is { WindowsHello: true };
+
+    public void DefinirWindowsHello(bool usar)
+    {
+        var registro = Ler() ?? throw new InvalidOperationException("defina primeiro um PIN.");
+        Gravar(registro with { WindowsHello = usar });
+    }
+
     public void Definir(string? pin, string? confirmacao)
     {
         if (string.IsNullOrEmpty(pin) || pin.Length < TamanhoMinimo)
@@ -32,11 +42,28 @@ public sealed class BloqueioPin(string arquivo)
         }
 
         var sal = RandomNumberGenerator.GetBytes(16);
-        var registro = new Registro(1, Convert.ToBase64String(sal), Iteracoes, Convert.ToBase64String(Resumo(pin, sal, Iteracoes)));
+        // Trocar o PIN mantém a escolha do Windows Hello.
+        Gravar(new Registro(1, Convert.ToBase64String(sal), Iteracoes, Convert.ToBase64String(Resumo(pin, sal, Iteracoes)), Ler() is { WindowsHello: true }));
+    }
+
+    private void Gravar(Registro registro)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(Arquivo))!);
         var temporario = Arquivo + ".novo";
         File.WriteAllText(temporario, JsonSerializer.Serialize(registro));
         File.Move(temporario, Arquivo, overwrite: true);
+    }
+
+    private Registro? Ler()
+    {
+        try
+        {
+            return Ativo ? JsonSerializer.Deserialize<Registro>(File.ReadAllText(Arquivo)) : null;
+        }
+        catch (Exception excecao) when (excecao is JsonException or IOException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Confere o PIN. Arquivo ilegível nunca desbloqueia.</summary>
@@ -75,5 +102,5 @@ public sealed class BloqueioPin(string arquivo)
     private static byte[] Resumo(string pin, byte[] sal, int iteracoes) =>
         Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(pin), sal, iteracoes, HashAlgorithmName.SHA256, 32);
 
-    private sealed record Registro(int Versao, string Sal, int Iteracoes, string Resumo);
+    private sealed record Registro(int Versao, string Sal, int Iteracoes, string Resumo, bool WindowsHello = false);
 }

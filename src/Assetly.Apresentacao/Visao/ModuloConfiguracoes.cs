@@ -355,6 +355,20 @@ internal sealed class ModuloConfiguracoes : IModulo
 
         var estadoPin = UiApoio.Texto(string.Empty, 12, FontWeights.Normal, (Brush)recursos["TextSecondary"]);
         estadoPin.TextWrapping = TextWrapping.Wrap;
+        var helloDisponivel = !_contexto.AmbienteTeste && WindowsHelloApoio.Disponivel();
+        var hello = CaixaMarcacao("Desbloquear também com o Windows Hello (rosto, digital ou PIN do Windows) — o PIN continua valendo", _contexto.Bloqueio.WindowsHello);
+        hello.ToolTip = helloDisponivel ? "Quem confere é o Windows; nada sai do computador." : "O Windows Hello não está configurado neste computador.";
+        hello.Click += (_, _) => ExecutarComTratamento(() =>
+        {
+            var usar = hello.IsChecked == true;
+            if (usar && !WindowsHelloApoio.Verificar("Confirme para usar o Windows Hello no Assetly"))
+            {
+                hello.IsChecked = false;
+                return;
+            }
+
+            _contexto.Bloqueio.DefinirWindowsHello(usar);
+        });
         var definir = BotaoSecundario("Definir PIN…", () => { });
         var remover = BotaoSecundario("Remover PIN…", () => { });
         void Atualizar()
@@ -362,6 +376,8 @@ internal sealed class ModuloConfiguracoes : IModulo
             var ativo = _contexto.Bloqueio.Ativo;
             definir.Content = ativo ? "Trocar PIN…" : "Definir PIN…";
             remover.Visibility = ativo ? Visibility.Visible : Visibility.Collapsed;
+            hello.IsEnabled = ativo && helloDisponivel;
+            hello.IsChecked = ativo && _contexto.Bloqueio.WindowsHello;
             estadoPin.Text = ativo
                 ? "PIN ativo: pedido ao abrir o Assetly e ao trazê-lo da bandeja."
                 : "Sem PIN: qualquer pessoa com acesso a esta conta do Windows abre o Assetly.";
@@ -391,7 +407,7 @@ internal sealed class ModuloConfiguracoes : IModulo
         nota.TextWrapping = TextWrapping.Wrap;
         var botoes = UiApoio.Linha(8, definir, remover);
         botoes.HorizontalAlignment = HorizontalAlignment.Left;
-        return CardConfiguracao("Segundo plano e privacidade", UiApoio.Coluna(10, bandeja, estadoPin, botoes, nota));
+        return CardConfiguracao("Segundo plano e privacidade", UiApoio.Coluna(10, bandeja, estadoPin, botoes, hello, nota));
     }
 
     /// <summary>Onde os dados deste ambiente ficam no disco — para o usuário saber o que proteger,

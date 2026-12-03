@@ -64,7 +64,11 @@ O foco do projeto é simples:
 - Alertas automáticos que **se resolvem sozinhos** quando a pendência é corrigida (garantia renovada, manutenção concluída, nota fiscal anexada...).
 - Painel com indicadores, alertas pendentes, prioridades clicáveis e **lembrete de backup** (nunca feito, antigo ou falhando).
 - **Notificações do Windows** com o Assetly na bandeja, aberto junto com o Windows (opcional).
-- **PIN de abertura** opcional.
+- **PIN de abertura** opcional, com **Windows Hello** (rosto, digital ou PIN do Windows) se quiser.
+- **Agenda**: todos os vencimentos e compromissos por data (garantias, documentos, manutenções, contas, faturas, licenciamento, seguros, DARF...), com **exportação para o calendário** do celular (.ics, lembrete na véspera).
+- **Avisos configuráveis**: quantos dias antes cada tipo de vencimento vira aviso.
+- **Documentos com validade** (CNH, passaporte, apólice, laudo, alvará) e **manutenções que se repetem** a cada tantos meses.
+- **Serviços online, todos opcionais**: endereço pelo CEP, nome da empresa pelo CNPJ, **tabela FIPE** como valor atual do veículo, **câmbio** para bens, contas e investimentos em outra moeda entrarem nos totais em reais, feriados nacionais nos dias úteis, cotações e índices. Cada um tem o botão onde é usado e a opção de buscar sozinho em Configurações, desligada por padrão e com aviso do que é enviado e a quem antes da primeira vez.
 - **Patrimônio**: valor de compra x valor estimado hoje (depreciação linear por tipo de bem, taxa própria por bem ou **valor atual informado** — avaliação, tabela FIPE), **patrimônio líquido** consolidado (bens + contas + investimentos − financiamentos, empréstimos e cartões), distribuição por tipo e por responsável, evolução ano a ano e bens de maior valor.
 - **Modo família**: cada bem pode ter um responsável (uma pessoa cadastrada), com coluna, busca e totais por pessoa no Patrimônio.
 - Backup manual e automático (diário, semanal ou mensal), **protegido por senha** (AES-256, arquivo único `.assetly`) se você quiser, **teste do backup sem restaurar** e restauração com cópia de segurança do estado anterior.
@@ -450,6 +454,10 @@ O módulo `Patrimônio` mostra quanto os bens em uso custaram, quanto valem hoje
 `Relatório para o IR…` (aqui e em `Gastos de saúde`) gera um arquivo de texto com, para o ano escolhido: os gastos de saúde dedutíveis (consultas, exames e procedimentos) somados por prestador e paciente, com o CPF/CNPJ do prestador — informe-o no cadastro de cada gasto, a Receita exige —, e a lista para a ficha "Bens e Direitos" com o valor de aquisição em 31/12 do ano anterior e do ano. Farmácia não é dedutível e aparece só como total à parte. Confira sempre com os recibos.
 
 ### 15. Personalizar
+
+- **Avisos de vencimento**: com quantos dias de antecedência garantias, manutenções, contas, licenciamento, revisão, seguro, contrato de aluguel, convênios, documentos e contas das Finanças passam a aparecer em `O que fazer agora`, em Alertas e nas notificações.
+- **Serviços online**: tudo o que o Assetly pode buscar na internet, num lugar só — cotações e índices (Yahoo Finance, Banco Central), câmbio (Banco Central), tabela FIPE (Parallelum), feriados (BrasilAPI), CEP (ViaCEP) e CNPJ (BrasilAPI). Cada um mostra o que é enviado e a quem, a última consulta, `Obter agora` e a opção de buscar sozinho (liga e desliga a qualquer momento). Tudo desligado por padrão: sem clicar num botão de consulta ou ligar a opção, o Assetly não acessa a internet (fora as atualizações do programa, que têm a própria opção). O botão de cada serviço também fica onde ele é usado: `Buscar` ao lado do CEP (imóveis) e do CNPJ (gastos de saúde, investimentos), `Tabela FIPE` em Automóveis › Veículos e `Atualizar câmbio` em Patrimônio.
+- **Windows Hello**: com um PIN definido, `Desbloquear também com o Windows Hello` pede o rosto, a digital ou o PIN do Windows ao abrir o Assetly; cancelando, o PIN do Assetly continua valendo.
 
 Em `Configurações` você escolhe tema (escuro ou claro), cor de destaque, densidade das tabelas, ordem e visibilidade dos módulos na barra lateral, o módulo que abre ao iniciar e o intervalo de atualização automática. O card `Dados locais` mostra onde ficam o banco, os documentos e o registro de erros, com botões para abrir cada pasta. Ali também ficam `Exportar todos os dados (JSON)…` e `Importar dados (JSON)…` — a importação cria os registros novos e atualiza os que já existem (pelo identificador de cada um), sem apagar nada, e guarda antes uma cópia do estado atual na pasta de segurança; o JSON não traz os arquivos dos documentos (os que não estiverem neste computador ficam como ausentes). Toda tabela tem o botão `Exportar CSV` (exporta exatamente as linhas visíveis, com o filtro e a busca atuais).
 

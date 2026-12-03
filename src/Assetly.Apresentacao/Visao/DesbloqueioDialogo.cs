@@ -15,6 +15,12 @@ internal static class DesbloqueioDialogo
             return true;
         }
 
+        // Windows Hello primeiro, se o usuário ligou; cancelado ou indisponível, vale o PIN.
+        if (bloqueio.WindowsHello && WindowsHelloApoio.Verificar("Desbloquear o Assetly"))
+        {
+            return true;
+        }
+
         var pin = CampoSenha();
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "PIN *", pin, ocupaLinhaToda: true);
