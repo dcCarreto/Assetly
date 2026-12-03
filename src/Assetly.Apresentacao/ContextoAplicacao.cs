@@ -71,6 +71,8 @@ public sealed class ContextoAplicacao
 
     public IRepositorioFotosBens RepositorioFotosBens { get; }
 
+    public IRepositorioTextoDocumentos RepositorioTextoDocumentos { get; }
+
     /// <summary>Um por programa aberto: guarda qual exclusão está em andamento.</summary>
     public IRegistroExclusoes RegistroExclusoes { get; }
 
@@ -161,6 +163,7 @@ public sealed class ContextoAplicacao
         RepositorioLixeira = new RepositorioLixeiraSqlite(fabricaConexao);
         RegistroExclusoes = new RegistroExclusoesSqlite(fabricaConexao);
         RepositorioFotosBens = new RepositorioFotosBensSqlite(fabricaConexao);
+        RepositorioTextoDocumentos = new RepositorioTextoDocumentosSqlite(fabricaConexao);
         RepositorioContaFinanceira = new RepositorioContaFinanceiraSqlite(fabricaConexao);
         RepositorioCategoria = new RepositorioCategoriaSqlite(fabricaConexao);
         RepositorioLancamento = new RepositorioLancamentoSqlite(fabricaConexao);
@@ -221,7 +224,10 @@ public sealed class ContextoAplicacao
         new(RepositorioBem, RepositorioGarantia, RepositorioManutencao, RepositorioDocumento, RepositorioAlerta, RepositorioSaude,
             RepositorioGastoSaude, RepositorioVeiculo, RepositorioAbastecimento, RepositorioImovel, RepositorioDespesa,
             new DadosFinanceiros(FonteFinanceira(), RepositorioOrcamento, RepositorioMeta, RepositorioEmprestimo, RepositorioRegraCategorizacao),
-            RepositorioFipe, RepositorioFotosBens);
+            RepositorioFipe, RepositorioFotosBens, RepositorioTextoDocumentos);
+
+    /// <summary>Lê o texto de dentro dos documentos (OCR do Windows em imagens e PDFs) para a busca geral.</summary>
+    public IndiceDocumentos IndiceDocumentos() => new(RepositorioDocumento, RepositorioTextoDocumentos, Leitura.ExtratorTextoDocumento.Extrair);
 
     public Impressos Impressos() => new(FonteDados(), RepositorioFotosBens);
 
@@ -393,6 +399,8 @@ public sealed class ContextoAplicacao
     public ListarManutencoesDoBem ListarManutencoesDoBem() => new(RepositorioBem, RepositorioManutencao);
 
     public RegistrarDocumento RegistrarDocumento() => new(RepositorioBem, RepositorioDocumento, _armazenamentoDocumento);
+
+    public ImportarNotaFiscalXml ImportarNotaFiscalXml() => new(CadastrarBem(), RegistrarDocumento(), RepositorioDocumento);
 
     public EditarDocumento EditarDocumento() => new(RepositorioDocumento, _armazenamentoDocumento);
 

@@ -44,6 +44,15 @@ internal sealed class PaginaLancamentos : IPagina
         var importar = BotaoSecundario("Importar extrato", () => ImportacaoExtratoDialogo.Mostrar(_contexto));
         importar.ToolTip = "Lê o extrato do banco ou do cartão (OFX ou CSV), mostra o que é novo e sugere as categorias. Importar de novo não duplica.";
         ((Panel)direita).Children.Insert(1, importar);
+        var codigo = BotaoSecundario("Boleto ou Pix", () =>
+        {
+            if (CodigoPagamentoDialogo.Pedir() is { } sugestao)
+            {
+                AbrirFormulario(null, sugestao);
+            }
+        });
+        codigo.ToolTip = "Cola a linha digitável do boleto ou o Pix copia e cola (ou lê da foto) e já preenche valor, vencimento e descrição.";
+        ((Panel)direita).Children.Insert(2, codigo);
 
         _filtro = new FiltroTabela<LancamentoLinha>(_tabela, l => l.Id, l => $"{l.Descricao} {l.Categoria} {l.Conta} {l.Titular} {l.Origem}",
         [
@@ -142,6 +151,10 @@ internal sealed class PaginaLancamentos : IPagina
         menu.Items.Add(ItemMenu("Desfazer pagamento", () => DesfazerPagamento(m), pagavel && m.PagoEm is not null));
         menu.Items.Add(ItemMenu(m.Origem == OrigemMovimento.Lancamento ? "Editar" : "Conta, categoria e pessoa…", () => Editar(m),
             m.Origem != OrigemMovimento.Investimento));
+        var vinculo = new Dominio.Documento.VinculoDocumento(Dominio.Documento.TipoVinculoDocumento.Lancamento, m.Id);
+        menu.Items.Add(ItemMenu("Anexar comprovante…", () => ComprovanteApoio.Anexar(_contexto, m.Bem ?? m.Titular, vinculo, m.Descricao),
+            m.Origem == OrigemMovimento.Lancamento));
+        menu.Items.Add(ItemMenu("Ver comprovante", () => ComprovanteApoio.Abrir(_contexto, vinculo), m.Origem == OrigemMovimento.Lancamento));
         menu.Items.Add(new Separator());
         menu.Items.Add(ItemMenu("Excluir…", () => Excluir(m), m.Origem == OrigemMovimento.Lancamento));
         return menu;
@@ -171,22 +184,23 @@ internal sealed class PaginaLancamentos : IPagina
         }
     }
 
-    internal void AbrirFormulario(Lancamento? lancamento)
+    internal void AbrirFormulario(Lancamento? lancamento, SugestaoLancamento? sugestao = null)
     {
         var tipoInicial = lancamento?.Tipo ?? TipoLancamento.Despesa;
         var tipo = Combo(tipoInicial);
         var conta = ComboContas(_contexto, lancamento?.ContaId ?? _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao);
         var destino = ComboContas(_contexto, lancamento?.ContaDestinoId, "(escolha, para transferência)");
-        var valor = CampoTexto("Valor (ex.: 1.234,56)", TextoValor(lancamento?.Valor.Valor));
-        var data = DataPicker(lancamento?.Data ?? Hoje());
-        var pagoEm = DataPicker(lancamento is null ? Hoje() : lancamento.PagoEm);
-        var descricao = CampoTexto("Descrição", lancamento?.Descricao);
+        var valor = CampoTexto("Valor (ex.: 1.234,56)", TextoValor(lancamento?.Valor.Valor ?? sugestao?.Valor));
+        var data = DataPicker(lancamento?.Data ?? sugestao?.Data ?? Hoje());
+        // Boleto ou Pix: entra em aberto (a pagar), não como já pago.
+        var pagoEm = DataPicker(lancamento is null ? (sugestao is null ? Hoje() : null) : lancamento.PagoEm);
+        var descricao = CampoTexto("Descrição", lancamento?.Descricao ?? sugestao?.Descricao);
         var categoria = ComboCategorias(_contexto, TipoCategoria(tipoInicial), lancamento?.CategoriaId);
         var titular = ComboTitulares(_contexto, lancamento?.TitularId);
         var parcelas = CampoTexto("1 = à vista", "1");
         var valorDaParcela = CaixaMarcacao("O valor informado é o de cada parcela (sem marcar: é o total, dividido)", false);
         var recorrente = CaixaMarcacao("Mensal sem fim (salário, aluguel, assinatura): ao pagar, gera o do mês seguinte", lancamento?.Recorrente ?? false);
-        var observacoes = AreaTexto(lancamento?.Observacoes);
+        var observacoes = AreaTexto(lancamento?.Observacoes ?? sugestao?.Observacoes);
 
         void AjustarTipo()
         {

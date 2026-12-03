@@ -246,6 +246,7 @@ internal sealed class TelaPrincipal
             Backup?.ExecutarTarefasPeriodicas();
             CotacoesApoio.ObterSeDevida(_contexto);
             ServicosOnlineApoio.ObterDevidos(_contexto);
+            IndexarDocumentos();
             _falhaAtualizacaoNotificada = false;
         }
         catch (Exception excecao) when (excecao is not OutOfMemoryException)
@@ -309,6 +310,31 @@ internal sealed class TelaPrincipal
             _tempoDesfazer.Start();
         };
         return _avisoDesfazer;
+    }
+
+    private bool _indexando;
+
+    /// <summary>Aos poucos (alguns documentos por ciclo, em segundo plano), lê o texto de dentro dos documentos para a busca.</summary>
+    private void IndexarDocumentos()
+    {
+        if (_indexando || OperacaoEmSegundoPlano.EmAndamento)
+        {
+            return;
+        }
+
+        _indexando = true;
+        var indice = _contexto.IndiceDocumentos();
+        OperacaoEmSegundoPlano.Silenciosa(() =>
+        {
+            try
+            {
+                return indice.IndexarProximos(5);
+            }
+            finally
+            {
+                _indexando = false; // mesmo se a leitura falhar, o próximo ciclo tenta de novo
+            }
+        }, _ => { });
     }
 
     private void DesfazerUltimaExclusao()

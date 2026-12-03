@@ -66,10 +66,12 @@ public sealed class BuscaGeral(FonteDados dados)
                     $"manutencao {m.Descricao} {Nome(m.BemId)}");
             }
 
+            // O texto de dentro do arquivo (OCR, PDF) também conta: "geladeira" acha a nota da geladeira.
+            var conteudos = _dados.TextosDocumentos?.Textos() ?? new Dictionary<Dominio.Documento.DocumentoId, string>();
             foreach (var d in _dados.Documentos.Listar())
             {
                 yield return (new ResultadoBusca(AreaBusca.Documento, d.Nome.Valor, $"{Nome(d.BemId)} · documento", d.Id, d.BemId),
-                    $"documento {d.Nome.Valor} {d.ChaveAcesso} {Path.GetFileName(d.CaminhoLocal.Valor)} {Nome(d.BemId)}");
+                    $"documento {d.Nome.Valor} {d.ChaveAcesso} {Path.GetFileName(d.CaminhoLocal.Valor)} {Nome(d.BemId)} {conteudos.GetValueOrDefault(d.Id)}");
             }
 
             foreach (var a in _dados.Alertas.Listar())

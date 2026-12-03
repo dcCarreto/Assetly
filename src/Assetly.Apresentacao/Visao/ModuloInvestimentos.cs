@@ -268,7 +268,12 @@ internal sealed class PaginaOperacoes : IPagina
         ]) { TextoSemRegistros = "Nenhuma operação. Registre as compras (com a posição que já tinha, numa compra com a data e o preço médio), vendas e proventos." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela, [("Editar", () => AbrirFormulario(Selecionada().Origem, null))], [("Excluir", () => Excluir(Selecionada()))]);
+        var contextual = BarraContextual(_tabela,
+        [
+            ("Editar", () => AbrirFormulario(Selecionada().Origem, null)),
+            ("Anexar nota de corretagem", () => AnexarNota(Selecionada().Origem)),
+            ("Ver nota", () => ComprovanteApoio.Abrir(_contexto, VinculoOperacao(Selecionada().Origem)))
+        ], [("Excluir", () => Excluir(Selecionada()))]);
         Conteudo = TelaComTabela(Titulo, "Compras, vendas, dividendos, JCP, rendimentos e amortizações.", direita,
             _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null, null), () => AbrirFormulario(Selecionada().Origem, null), () => Excluir(Selecionada()));
@@ -306,6 +311,17 @@ internal sealed class PaginaOperacoes : IPagina
     }
 
     private OperacaoLinha Selecionada() => Selecionado<OperacaoLinha>(_tabela, "Selecione uma operação.");
+
+    private static Dominio.Documento.VinculoDocumento VinculoOperacao(OperacaoInvestimento operacao) =>
+        new(Dominio.Documento.TipoVinculoDocumento.OperacaoInvestimento, operacao.Id.Valor);
+
+    /// <summary>A nota de corretagem (ou o informe) da operação, guardada com o titular do investimento.</summary>
+    private void AnexarNota(OperacaoInvestimento operacao)
+    {
+        var ativo = _contexto.RepositorioAtivo.Listar().FirstOrDefault(a => a.Id == operacao.AtivoId);
+        ComprovanteApoio.Anexar(_contexto, ativo?.TitularId, VinculoOperacao(operacao),
+            $"{Formatador.TextoEnum(operacao.Tipo)} {ativo?.Codigo ?? ativo?.Nome} {Formatador.Data(operacao.Data)}");
+    }
 
     private void ConfigurarTabela()
     {

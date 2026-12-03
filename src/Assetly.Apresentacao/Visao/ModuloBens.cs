@@ -33,7 +33,7 @@ internal sealed class ModuloBens : IModulo
 
         var (criacao, busca) = CabecalhoBuscaCriacao("Buscar por nome, tipo, marca, nº de série, local ou observações", "Novo bem", () => AbrirDialogoBem(null));
         var direita = UiApoio.Linha(10,
-            BotaoSecundario("Importar planilha…", () => ImportacaoApoio.ImportarCsvBens(_contexto)),
+            BotaoSecundario("Importar…", AbrirMenuImportacao),
             BotaoSecundario("Lixeira", () => LixeiraDialogo.Mostrar(_contexto)),
             BotaoSecundario("Imprimir…", AbrirMenuImpressao),
             criacao);
@@ -152,6 +152,15 @@ internal sealed class ModuloBens : IModulo
         menu.Items.Add(ItemMenu("Descartar", () => AlterarStatusBem(bem, StatusBem.Descartado), bem.Status != StatusBem.Descartado && bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(ItemMenu("Excluir…", () => ExcluirBem(bem)));
         return menu;
+    }
+
+    private void AbrirMenuImportacao()
+    {
+        var menu = new ContextMenu();
+        menu.Items.Add(ItemMenu("Nota fiscal eletrônica (XML do e-mail da loja)…", () => ImportacaoApoio.ImportarNotaXml(_contexto)));
+        menu.Items.Add(ItemMenu("Planilha de bens (CSV)…", () => ImportacaoApoio.ImportarCsvBens(_contexto)));
+        menu.PlacementTarget = Conteudo;
+        menu.IsOpen = true;
     }
 
     private void AbrirMenuImpressao()

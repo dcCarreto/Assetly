@@ -4,7 +4,10 @@ public enum TipoVinculoDocumento
 {
     Manutencao,
     Despesa,
-    Abastecimento
+    Abastecimento,
+    Lancamento,
+    GastoSaude,
+    OperacaoInvestimento
 }
 
 /// <summary>Registro do bem a que o documento é o comprovante (a revisão, o IPVA, o abastecimento). O documento

@@ -47,7 +47,9 @@ internal sealed class ModuloGastosSaude : IModulo
 
         var contextual = BarraContextual(_tabela,
         [
-            ("Editar", () => AbrirDialogoGastoSaude(SelecionadoAtual().Origem))
+            ("Editar", () => AbrirDialogoGastoSaude(SelecionadoAtual().Origem)),
+            ("Anexar recibo", () => AnexarRecibo(SelecionadoAtual().Origem)),
+            ("Ver recibo", () => ComprovanteApoio.Abrir(_contexto, Vinculo(SelecionadoAtual().Origem)))
         ],
         [
             ("Excluir", () => ExcluirGasto(SelecionadoAtual()))
@@ -86,6 +88,7 @@ internal sealed class ModuloGastosSaude : IModulo
     private IReadOnlyList<GastoSaudeLinha> ConstruirLinhas(IReadOnlyList<GastoSaude> gastos)
     {
         var nomeBem = NomesBens(_contexto);
+        var comRecibo = ComprovanteApoio.ComComprovante(_contexto, Dominio.Documento.TipoVinculoDocumento.GastoSaude);
         var anoAtual = Hoje().Year;
         var doAno = gastos.Where(g => g.Data.Year == anoAtual).ToList();
         _resumoEsquerda.Text = $"{gastos.Count} gastos · {doAno.Count} em {anoAtual} ({Formatador.Total(doAno.Select(g => (Dominio.Compartilhado.Dinheiro?)g.Valor))})";
@@ -95,7 +98,7 @@ internal sealed class ModuloGastosSaude : IModulo
             g.Id,
             nomeBem(g.BemId),
             Formatador.TextoEnum(g.Tipo),
-            g.Descricao,
+            g.Descricao + (comRecibo.Contains(g.Id.Valor) ? ComprovanteApoio.Marca : string.Empty),
             Formatador.Data(g.Data),
             Formatador.Dinheiro(g.Valor),
             g)).ToList();
@@ -104,11 +107,14 @@ internal sealed class ModuloGastosSaude : IModulo
     private ContextMenu MenuContexto(GastoSaudeLinha linha)
     {
         var menu = new ContextMenu();
+        var anexar = new MenuItem { Header = "Anexar recibo…" };
+        anexar.Click += (_, _) => ExecutarComTratamento(() => AnexarRecibo(linha.Origem));
         var editar = new MenuItem { Header = "Editar" };
         editar.Click += (_, _) => ExecutarComTratamento(() => AbrirDialogoGastoSaude(linha.Origem));
         var excluir = new MenuItem { Header = "Excluir…" };
         excluir.Click += (_, _) => ExecutarComTratamento(() => ExcluirGasto(linha));
         menu.Items.Add(editar);
+        menu.Items.Add(anexar);
         menu.Items.Add(new Separator());
         menu.Items.Add(excluir);
         return menu;
@@ -176,6 +182,11 @@ internal sealed class ModuloGastosSaude : IModulo
             _contexto.NotificarAlteracao();
         }
     }
+
+    private static Dominio.Documento.VinculoDocumento Vinculo(GastoSaude gasto) => new(Dominio.Documento.TipoVinculoDocumento.GastoSaude, gasto.Id.Valor);
+
+    /// <summary>O recibo ou a nota do médico, clínica ou laboratório — o que a Receita pede para comprovar a dedução.</summary>
+    private void AnexarRecibo(GastoSaude gasto) => ComprovanteApoio.Anexar(_contexto, gasto.BemId, Vinculo(gasto), gasto.Descricao);
 
     private void ExcluirGasto(GastoSaudeLinha linha)
     {

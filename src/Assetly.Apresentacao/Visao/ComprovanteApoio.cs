@@ -14,6 +14,26 @@ internal static class ComprovanteApoio
     internal static HashSet<Guid> ComComprovante(ContextoAplicacao contexto, TipoVinculoDocumento tipo) =>
         contexto.ListarDocumentos().Executar().Where(d => d.Vinculo?.Tipo == tipo).Select(d => d.Vinculo!.Id).ToHashSet();
 
+    /// <summary>Comprovante de um registro que não é de um bem (lançamento, operação): o documento fica com a pessoa ou o bem
+    /// indicado; sem nenhum, pergunta com quem guardar.</summary>
+    internal static void Anexar(ContextoAplicacao contexto, BemId? sugerido, VinculoDocumento vinculo, string descricao)
+    {
+        if (sugerido is { } bem)
+        {
+            Anexar(contexto, bem, vinculo, descricao);
+            return;
+        }
+
+        var combo = DialogoApoio.ComboBens(contexto, null);
+        var grade = DialogoApoio.GradeFormulario();
+        DialogoApoio.AdicionarCampo(grade, 0, 0, "Guardar com (pessoa ou bem) *", combo, ocupaLinhaToda: true);
+        BemId? escolhido = null;
+        if (DialogoApoio.MostrarFormulario("Anexar comprovante", grade, () => escolhido = DialogoApoio.ExigirBemSelecionado(combo).Id, 520) && escolhido is { } id)
+        {
+            Anexar(contexto, id, vinculo, descricao);
+        }
+    }
+
     internal static void Anexar(ContextoAplicacao contexto, BemId bemId, VinculoDocumento vinculo, string descricao)
     {
         var arquivo = DialogoApoio.SelecionarArquivo("Comprovante (nota, recibo, foto)", null);
