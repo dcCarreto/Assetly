@@ -222,6 +222,18 @@ Objetivo: completar as funcionalidades planejadas para uso diário e profissiona
 
 Situação: implementado.
 
+## Etapa 14 - Finanças, Investimentos, Serviços Online e Agenda
+
+Objetivo: transformar o Assetly numa suíte financeira da casa, sem perder a prioridade local.
+
+- Finanças: contas, cartões com faturas, lançamentos à vista, parcelados e recorrentes, categorias, orçamento por pessoa, metas, empréstimos (Price e SAC), relatórios e importação de extratos OFX/CSV com regras; contas de bens, manutenções, abastecimentos e gastos de saúde entram sozinhas no livro-caixa (migrações V016 a V020).
+- Investimentos: carteira, operações, preço médio, proventos, renda fixa por indexador e apuração mensal do imposto de renda com DARF.
+- Serviços online opcionais (cotações, câmbio, FIPE, feriados, CEP, CNPJ): botão onde são usados, busca automática desligada por padrão e aviso do que é enviado antes da primeira vez (V021).
+- Avisos com antecedência configurável, documentos com validade, manutenções recorrentes (V022), Agenda com exportação `.ics`, aluguel como receita e desbloqueio com Windows Hello.
+- Testes: os bancos criados pelas versões publicadas são atualizados nos testes a cada build.
+
+Situação: implementado.
+
 ## Funcionalidades Futuras
 
 - Assinatura digital do instalador (o workflow já está pronto; falta o certificado de assinatura de código).

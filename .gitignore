@@ -47,6 +47,8 @@ secrets/
 *.db
 *.sqlite
 *.sqlite3
+# Bancos fictícios criados pelas versões publicadas: testam a atualização do banco.
+!testes/Assetly.Testes/Bancos/*.sqlite3
 /dados/
 /banco/local/
 
