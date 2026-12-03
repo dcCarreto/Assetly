@@ -5,7 +5,7 @@ namespace Assetly.Dominio.Garantia;
 
 public sealed class Garantia
 {
-    public const int DiasPadraoPertoDoVencimento = 30;
+    public static int DiasPadraoPertoDoVencimento => Compartilhado.Antecedencias.Atual.Garantias;
 
     public GarantiaId Id { get; }
     public BemId BemId { get; }

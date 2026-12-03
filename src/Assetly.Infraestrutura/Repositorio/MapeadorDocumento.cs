@@ -6,8 +6,9 @@ namespace Assetly.Infraestrutura.Repositorio;
 
 internal static class MapeadorDocumento
 {
-    internal static Documento Mapear(SqliteDataReader leitor) =>
-        Documento.Restaurar(
+    internal static Documento Mapear(SqliteDataReader leitor)
+    {
+        var documento = Documento.Restaurar(
             new DocumentoId(Guid.Parse(leitor.GetString(leitor.GetOrdinal("id")))),
             new BemId(Guid.Parse(leitor.GetString(leitor.GetOrdinal("bem_id")))),
             ConversorSqlite.EnumDeTexto<TipoDocumento>(leitor.GetString(leitor.GetOrdinal("tipo"))),
@@ -20,4 +21,7 @@ internal static class MapeadorDocumento
             ConversorSqlite.TextoColuna(leitor, "vinculo_tipo") is { Length: > 0 } tipoVinculo
                 ? new VinculoDocumento(ConversorSqlite.EnumDeTexto<TipoVinculoDocumento>(tipoVinculo), Guid.Parse(leitor.GetString(leitor.GetOrdinal("vinculo_id"))))
                 : null);
+        documento.DefinirValidade(ConversorSqlite.Data(leitor, "valido_ate"));
+        return documento;
+    }
 }

@@ -33,7 +33,7 @@ public sealed record PendenciaFinanceira(string Chave, string Titulo, string Men
 public sealed class PlanejamentoFinanceiro(FonteFinanceira fonte, IRepositorioOrcamento orcamentos, IRepositorioMeta metas)
 {
     public const decimal PercentualAtencao = 0.8m;
-    public const int DiasAvisoVencimento = 3;
+    public static int DiasAvisoVencimento => Dominio.Compartilhado.Antecedencias.Atual.Financeiro;
     private const string MoedaOrcamento = "BRL";
     private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
 

@@ -257,6 +257,7 @@ internal sealed class ModuloPainel : IModulo
         TipoAlerta.ManutencaoProxima or TipoAlerta.ManutencaoAtrasada => "Manutenção",
         TipoAlerta.ConvenioVencendo or TipoAlerta.ConvenioVencido => "Convênio",
         TipoAlerta.DocumentoAusente => "Nota fiscal",
+        TipoAlerta.DocumentoVencendo or TipoAlerta.DocumentoVencido => "Documento",
         TipoAlerta.LicenciamentoVencendo or TipoAlerta.LicenciamentoVencido => "Licenciamento",
         TipoAlerta.SeguroVencendo or TipoAlerta.SeguroVencido => "Seguro",
         TipoAlerta.RevisaoVeiculo => "Revisão",

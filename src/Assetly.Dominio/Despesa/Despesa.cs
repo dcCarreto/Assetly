@@ -7,7 +7,7 @@ namespace Assetly.Dominio.Despesa;
 /// registro de pagamento.</summary>
 public sealed class Despesa
 {
-    public const int DiasAvisoVencimento = 7;
+    public static int DiasAvisoVencimento => Antecedencias.Atual.ContasDeBens;
     public const int TamanhoMaximoDescricao = 160;
 
     public DespesaId Id { get; }

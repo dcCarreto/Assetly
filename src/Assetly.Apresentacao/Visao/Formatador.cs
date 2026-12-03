@@ -168,6 +168,8 @@ internal static partial class Formatador
         TipoAlerta.ContaVencendo => "Conta a vencer",
         TipoAlerta.ContaVencida => "Conta vencida",
         TipoAlerta.ContratoAluguel => "Contrato de aluguel",
+        TipoAlerta.DocumentoVencendo => "Documento vencendo",
+        TipoAlerta.DocumentoVencido => "Documento vencido",
         _ => "Nota fiscal ausente"
     };
 
@@ -196,6 +198,9 @@ internal static partial class Formatador
         TipoDocumento.Contrato => "Contrato",
         TipoDocumento.DocumentoVeiculo => "Documento do veículo (CRLV)",
         TipoDocumento.Apolice => "Apólice de seguro",
+        TipoDocumento.DocumentoPessoal => "Documento pessoal (RG, CNH, passaporte)",
+        TipoDocumento.Laudo => "Laudo ou vistoria",
+        TipoDocumento.Licenca => "Licença ou alvará",
         _ => "Outro"
     };
 

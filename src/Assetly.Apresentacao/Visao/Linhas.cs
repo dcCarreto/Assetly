@@ -41,6 +41,8 @@ internal sealed record DocumentoLinha(
     string Status, string StatusClasse, string LinhaClasse, string NotaEletronica, Documento Origem)
 {
     public DateOnly RegistradoOrdenacao => Origem.RegistradoEm;
+    public string Validade => Formatador.Data(Origem.ValidoAte);
+    public DateOnly ValidadeOrdenacao => Origem.ValidoAte ?? DateOnly.MaxValue;
 }
 
 internal sealed record AlertaLinha(

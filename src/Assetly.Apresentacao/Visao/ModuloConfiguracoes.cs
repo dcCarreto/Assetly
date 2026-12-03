@@ -85,7 +85,7 @@ internal sealed class ModuloConfiguracoes : IModulo
         var cabecalho = CabecalhoTela("Configurações", "Personalize aparência, navegação e comportamento do Assetly.", null);
         cabecalho.Margin = new Thickness(0, 0, 0, 14);
 
-        var cartoes = UiApoio.Coluna(14, CardVersao(preferenciasIniciais.AtualizarAutomaticamente), cardAparencia, cardModulos, cardAtualizacao, CardServicosOnline(), CardSegundoPlanoPrivacidade(), CardDadosLocais());
+        var cartoes = UiApoio.Coluna(14, CardVersao(preferenciasIniciais.AtualizarAutomaticamente), cardAparencia, cardModulos, cardAtualizacao, CardAvisos(), CardServicosOnline(), CardSegundoPlanoPrivacidade(), CardDadosLocais());
 
         var rolagem = new ScrollViewer { Content = cartoes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var raiz = new Grid { Margin = new Thickness(18, 16, 20, 18) };
@@ -189,6 +189,57 @@ internal sealed class ModuloConfiguracoes : IModulo
     /// buscar sozinho (liga e desliga a qualquer momento; desligada por padrão) e o botão para buscar agora. As atualizações do
     /// programa ficam no card "Versão e atualizações".
     /// </summary>
+    /// <summary>Com quantos dias de antecedência cada vencimento vira aviso (no Painel, em Alertas e nas notificações).</summary>
+    private Border CardAvisos()
+    {
+        var recursos = Application.Current.Resources;
+        var atual = Dominio.Compartilhado.Antecedencias.Atual;
+        var campos = new (string Rotulo, TextBox Campo)[]
+        {
+            ("Garantias", CampoDias(atual.Garantias)),
+            ("Manutenções agendadas", CampoDias(atual.Manutencoes)),
+            ("Contas de veículos e imóveis", CampoDias(atual.ContasDeBens)),
+            ("Licenciamento e seguro do veículo", CampoDias(atual.LicenciamentoESeguroVeiculo)),
+            ("Revisão do veículo", CampoDias(atual.RevisaoVeiculo)),
+            ("Seguro do imóvel", CampoDias(atual.SeguroImovel)),
+            ("Fim do contrato de aluguel", CampoDias(atual.ContratoAluguel)),
+            ("Convênios de saúde", CampoDias(atual.Convenios)),
+            ("Documentos com validade", CampoDias(atual.Documentos)),
+            ("Contas e faturas (Finanças)", CampoDias(atual.Financeiro))
+        };
+        var grade = GradeFormulario();
+        for (var i = 0; i < campos.Length; i++)
+        {
+            AdicionarCampo(grade, i / 2, i % 2, $"{campos[i].Rotulo} (dias)", campos[i].Campo);
+        }
+
+        int Dias(int indice) => InteiroOpcional(campos[indice].Campo.Text, campos[indice].Rotulo) ?? throw new ArgumentException($"informe os dias de \"{campos[indice].Rotulo}\".");
+        var salvar = BotaoSecundario("Salvar avisos", () =>
+        {
+            _contexto.DefinirAntecedencias().Executar(new Dominio.Compartilhado.AntecedenciaAvisos(Dias(0), Dias(1), Dias(2), Dias(3), Dias(4), Dias(5), Dias(6), Dias(7), Dias(8), Dias(9)));
+            _contexto.NotificarAlteracao();
+            MostrarInformacao("Avisos", "Antecedências salvas. Os alertas foram refeitos com elas.");
+        });
+        var padrao = BotaoSecundario("Voltar ao padrão", () =>
+        {
+            var inicial = new Dominio.Compartilhado.AntecedenciaAvisos();
+            var valores = new[] { inicial.Garantias, inicial.Manutencoes, inicial.ContasDeBens, inicial.LicenciamentoESeguroVeiculo, inicial.RevisaoVeiculo,
+                inicial.SeguroImovel, inicial.ContratoAluguel, inicial.Convenios, inicial.Documentos, inicial.Financeiro };
+            for (var i = 0; i < campos.Length; i++)
+            {
+                campos[i].Campo.Text = valores[i].ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+        });
+        var botoes = UiApoio.Linha(8, salvar, padrao);
+        botoes.HorizontalAlignment = HorizontalAlignment.Left;
+        var nota = UiApoio.Texto("Quantos dias antes de vencer cada item passa a aparecer em \"O que fazer agora\", em Alertas e nas notificações. 0 = só quando vencer.",
+            11.5, FontWeights.Normal, (Brush)recursos["TextMuted"]);
+        nota.TextWrapping = TextWrapping.Wrap;
+        return CardConfiguracao("Avisos de vencimento", UiApoio.Coluna(10, nota, grade, botoes));
+    }
+
+    private static TextBox CampoDias(int dias) => CampoTexto("dias", dias.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
     private Border CardServicosOnline()
     {
         var recursos = Application.Current.Resources;

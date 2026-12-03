@@ -22,7 +22,7 @@ namespace Assetly.Aplicacao.CasoDeUso;
 /// </summary>
 public sealed class GerarAlertasAutomaticos
 {
-    private const int DiasManutencaoProxima = 7;
+    private static int DiasManutencaoProxima => Dominio.Compartilhado.Antecedencias.Atual.Manutencoes;
 
     /// <summary>Por quantos dias um alerta automático resolvido (e sem situação atual) fica no histórico.</summary>
     public const int DiasRetencaoResolvidos = 90;
@@ -101,6 +101,30 @@ public sealed class GerarAlertasAutomaticos
         foreach (var bemId in bensQueExigemNotaFiscal.Where(id => !bensComNotaFiscal.Contains(id)))
         {
             execucao.Exigir(bemId, TipoAlerta.DocumentoAusente, SeveridadeAlerta.Aviso, "Nota fiscal ausente.", null);
+        }
+
+        // Documentos com validade (CNH, passaporte, apólice, laudo...). Um mais novo do mesmo tipo e bem, válido por mais
+        // tempo, é a renovação: o antigo não avisa mais.
+        var comValidade = _repositorioDocumento.Listar()
+            .Where(d => d.ValidoAte is not null && d.Status != StatusDocumento.Arquivado && bensMonitorados.Contains(d.BemId)).ToList();
+        foreach (var documento in comValidade)
+        {
+            var validade = documento.ValidoAte!.Value;
+            if (comValidade.Any(outro => outro.BemId.Equals(documento.BemId) && outro.Tipo == documento.Tipo && outro.ValidoAte > validade))
+            {
+                continue;
+            }
+
+            if (validade < dataReferencia)
+            {
+                execucao.Exigir(documento.BemId, TipoAlerta.DocumentoVencido, SeveridadeAlerta.Critico,
+                    $"{documento.Nome.Valor} venceu em {FormatarData(validade)}.", validade, documento.Id.Valor);
+            }
+            else if (validade <= dataReferencia.AddDays(Dominio.Compartilhado.Antecedencias.Atual.Documentos))
+            {
+                execucao.Exigir(documento.BemId, TipoAlerta.DocumentoVencendo, SeveridadeAlerta.Aviso,
+                    $"{documento.Nome.Valor} vence em {FormatarData(validade)}.", validade, documento.Id.Valor);
+            }
         }
 
         if (_repositorioSaude is not null)

@@ -100,9 +100,14 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
         Cada(conteudo, "garantias", e => lote.Garantias.Add(Garantia.Restaurar(
             new GarantiaId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoGarantia>(e, "tipo"), S(e, "fornecedor"),
             ExigirValor(D(e, "iniciaEm"), "iniciaEm"), ExigirValor(D(e, "terminaEm"), "terminaEm"), S(e, "contatoSuporte"))));
-        Cada(conteudo, "manutencoes", e => lote.Manutencoes.Add(Manutencao.Restaurar(
-            new ManutencaoId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoManutencao>(e, "tipo"), S(e, "descricao"),
-            ExigirValor(D(e, "agendadaPara"), "agendadaPara"), D(e, "concluidaEm"), M(e, "custo"), E<StatusManutencao>(e, "status"))));
+        Cada(conteudo, "manutencoes", e =>
+        {
+            var manutencao = Manutencao.Restaurar(
+                new ManutencaoId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoManutencao>(e, "tipo"), S(e, "descricao"),
+                ExigirValor(D(e, "agendadaPara"), "agendadaPara"), D(e, "concluidaEm"), M(e, "custo"), E<StatusManutencao>(e, "status"));
+            manutencao.DefinirRecorrencia(I(e, "repetirACadaMeses"));
+            lote.Manutencoes.Add(manutencao);
+        });
         Cada(conteudo, "documentos", e =>
         {
             var registrado = S(e, "arquivo") ?? string.Empty;
@@ -111,9 +116,11 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
                 ? new VinculoDocumento(Enum.Parse<TipoVinculoDocumento>(tipoVinculo), G(e, "vinculoId"))
                 : null;
             var status = encontrado is null ? StatusDocumento.Ausente : E<StatusDocumento>(e, "status");
-            lote.Documentos.Add((Documento.Restaurar(new DocumentoId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoDocumento>(e, "tipo"),
+            var documento = Documento.Restaurar(new DocumentoId(G(e, "id")), new BemId(G(e, "bemId")), E<TipoDocumento>(e, "tipo"),
                 new NomeDocumento(S(e, "nome")), CaminhoDocumentoLocal.De(encontrado ?? (registrado.Length > 0 ? registrado : "arquivo-ausente")),
-                ExigirValor(D(e, "registradoEm"), "registradoEm"), status, S(e, "chaveAcesso"), S(e, "urlConsulta"), vinculo), encontrado is not null));
+                ExigirValor(D(e, "registradoEm"), "registradoEm"), status, S(e, "chaveAcesso"), S(e, "urlConsulta"), vinculo);
+            documento.DefinirValidade(D(e, "validoAte"));
+            lote.Documentos.Add((documento, encontrado is not null));
         });
         Cada(conteudo, "alertas", e =>
         {

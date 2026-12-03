@@ -35,8 +35,8 @@ public sealed record DadosImovel(
 /// </summary>
 public sealed class Imovel
 {
-    public const int DiasAvisoSeguro = 30;
-    public const int DiasAvisoContrato = 60;
+    public static int DiasAvisoSeguro => Compartilhado.Antecedencias.Atual.SeguroImovel;
+    public static int DiasAvisoContrato => Compartilhado.Antecedencias.Atual.ContratoAluguel;
 
     private static readonly HashSet<string> UfsValidas =
     [

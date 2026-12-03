@@ -14,6 +14,13 @@ public sealed class ConcluirManutencao(IRepositorioManutencao repositorioManuten
         var manutencao = ApoioCasosUso.ExigirManutencao(_repositorioManutencao, comando.Id);
         manutencao.Concluir(comando.ConcluidaEm, ApoioCasosUso.DinheiroOpcional(comando.Custo, comando.CodigoMoeda));
         _repositorioManutencao.Salvar(manutencao);
+        // Recorrente: agenda a próxima (se ainda não houver uma igual agendada depois desta).
+        if (manutencao.ProximaRecorrencia() is { } proxima && !_repositorioManutencao.ListarPorBem(manutencao.BemId).Any(m =>
+                m.Status == StatusManutencao.Agendada && m.Tipo == proxima.Tipo && m.Descricao == proxima.Descricao && m.AgendadaPara > comando.ConcluidaEm))
+        {
+            _repositorioManutencao.Salvar(proxima);
+        }
+
         return manutencao;
     }
 }

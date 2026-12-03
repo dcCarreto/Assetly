@@ -11,7 +11,7 @@ internal static class ModuloDoAlerta
         TipoAlerta.GarantiaVencendo or TipoAlerta.GarantiaVencida => "Garantias",
         TipoAlerta.ManutencaoProxima or TipoAlerta.ManutencaoAtrasada => "Manutenções",
         TipoAlerta.ConvenioVencendo or TipoAlerta.ConvenioVencido => "Convênios",
-        TipoAlerta.DocumentoAusente => "Documentos",
+        TipoAlerta.DocumentoAusente or TipoAlerta.DocumentoVencendo or TipoAlerta.DocumentoVencido => "Documentos",
         TipoAlerta.LicenciamentoVencendo or TipoAlerta.LicenciamentoVencido or TipoAlerta.RevisaoVeiculo => ModulosVeiculoImovel.TituloAutomoveis,
         TipoAlerta.ContratoAluguel => ModulosVeiculoImovel.TituloImoveis,
         TipoAlerta.SeguroVencendo or TipoAlerta.SeguroVencido or TipoAlerta.ContaVencendo or TipoAlerta.ContaVencida

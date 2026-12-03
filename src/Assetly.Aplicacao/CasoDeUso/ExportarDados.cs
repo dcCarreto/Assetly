@@ -91,10 +91,15 @@ public sealed class ExportarDados(FonteDados dados)
                 id = g.Id.Valor, bemId = g.BemId.Valor, tipo = g.Tipo.ToString(), fornecedor = g.Fornecedor,
                 iniciaEm = g.Periodo.IniciaEm, terminaEm = g.Periodo.TerminaEm, contatoSuporte = g.ContatoSuporte
             }),
-            ["manutencoes"] = _dados.Manutencoes.Listar().Where(x => Do(x.BemId)).OrderBy(m => m.Id.Valor).Select(m => new
+            ["manutencoes"] = _dados.Manutencoes.Listar().Where(x => Do(x.BemId)).OrderBy(m => m.Id.Valor).Select(m =>
             {
-                id = m.Id.Valor, bemId = m.BemId.Valor, tipo = m.Tipo.ToString(), descricao = m.Descricao,
-                agendadaPara = m.AgendadaPara, concluidaEm = m.ConcluidaEm, custo = D(m.Custo), status = m.Status.ToString()
+                var manutencao = new Dictionary<string, object?>
+                {
+                    ["id"] = m.Id.Valor, ["bemId"] = m.BemId.Valor, ["tipo"] = m.Tipo.ToString(), ["descricao"] = m.Descricao,
+                    ["agendadaPara"] = m.AgendadaPara, ["concluidaEm"] = m.ConcluidaEm, ["custo"] = D(m.Custo), ["status"] = m.Status.ToString()
+                };
+                Opcional(manutencao, "repetirACadaMeses", m.RepetirACadaMeses);
+                return manutencao;
             }),
             ["documentos"] = _dados.Documentos.Listar().Where(x => Do(x.BemId)).OrderBy(d => d.Id.Valor).Select(d =>
             {
@@ -106,6 +111,7 @@ public sealed class ExportarDados(FonteDados dados)
                 };
                 Opcional(documento, "vinculoTipo", d.Vinculo?.Tipo.ToString());
                 Opcional(documento, "vinculoId", d.Vinculo?.Id);
+                Opcional(documento, "validoAte", d.ValidoAte);
                 return documento;
             }),
             ["alertas"] = _dados.Alertas.Listar().Where(a => Do(a.BemId) && (!paraComparacao || !a.Automatico)).OrderBy(a => a.Id.Valor).Select(a => new

@@ -21,6 +21,11 @@ public sealed class Documento
     /// <summary>Manutenção, despesa ou abastecimento de que este documento é o comprovante (nulo = só do bem).</summary>
     public VinculoDocumento? Vinculo { get; private set; }
 
+    /// <summary>Até quando o documento vale (CNH, passaporte, apólice, laudo, alvará); nulo = não vence. Gera aviso antes de vencer.</summary>
+    public DateOnly? ValidoAte { get; private set; }
+
+    public void DefinirValidade(DateOnly? validoAte) => ValidoAte = validoAte;
+
     private Documento(
         DocumentoId id,
         BemId bemId,

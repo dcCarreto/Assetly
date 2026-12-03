@@ -101,6 +101,8 @@ public sealed class ContextoAplicacao
 
     public IRepositorioFipe RepositorioFipe { get; }
 
+    public IRepositorioAntecedencias RepositorioAntecedencias { get; }
+
     /// <summary>Última falha do backup automático nesta sessão (nula se o último deu certo) — mostrada no módulo Backup e no painel.</summary>
     public string? FalhaBackupAutomatico { get; set; }
 
@@ -151,6 +153,8 @@ public sealed class ContextoAplicacao
         RepositorioFeriados = new RepositorioFeriadosSqlite(fabricaConexao);
         RepositorioFipe = new RepositorioFipeSqlite(fabricaConexao);
         CarregarFeriados();
+        RepositorioAntecedencias = new RepositorioAntecedenciasSqlite(fabricaConexao);
+        Dominio.Compartilhado.Antecedencias.Definir(RepositorioAntecedencias.Obter());
         GerenciarCategorias().GarantirPadrao();
         SincronizacaoAutomatica = new SincronizacaoAutomatica(SincronizarDados, RepositorioConfiguracaoSincronizacao);
         RotuloAmbiente = rotuloAmbiente ?? throw new ArgumentNullException(nameof(rotuloAmbiente), "rótulo do ambiente é obrigatório");
@@ -292,6 +296,12 @@ public sealed class ContextoAplicacao
     public EditarManutencao EditarManutencao() => new(RepositorioManutencao);
 
     public ConcluirManutencao ConcluirManutencao() => new(RepositorioManutencao);
+
+    public DefinirRecorrenciaManutencao DefinirRecorrenciaManutencao() => new(RepositorioManutencao);
+
+    public DefinirValidadeDocumento DefinirValidadeDocumento() => new(RepositorioDocumento);
+
+    public DefinirAntecedencias DefinirAntecedencias() => new(RepositorioAntecedencias);
 
     public CancelarManutencao CancelarManutencao() => new(RepositorioManutencao);
 

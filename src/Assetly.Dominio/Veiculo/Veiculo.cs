@@ -30,9 +30,9 @@ public sealed record DadosVeiculo(
 /// </summary>
 public sealed partial class Veiculo
 {
-    public const int DiasAvisoVencimento = 30;
+    public static int DiasAvisoVencimento => Compartilhado.Antecedencias.Atual.LicenciamentoESeguroVeiculo;
     public const int KmAvisoRevisao = 1000;
-    public const int DiasAvisoRevisao = 15;
+    public static int DiasAvisoRevisao => Compartilhado.Antecedencias.Atual.RevisaoVeiculo;
 
     public BemId BemId { get; }
     public string Placa { get; private set; } = string.Empty;

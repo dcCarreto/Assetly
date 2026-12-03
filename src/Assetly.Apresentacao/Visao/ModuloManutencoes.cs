@@ -177,17 +177,23 @@ internal sealed class ModuloManutencoes : IModulo
         AdicionarCampo(grade, 0, 1, "Tipo *", tipo);
         AdicionarCampo(grade, 1, 0, "Descrição *", descricao, ocupaLinhaToda: true);
         AdicionarCampo(grade, 2, 0, "Agendada para *", data);
+        var repetir = CampoTexto("Vazio = não repete", TextoInteiro(manutencao?.RepetirACadaMeses));
+        repetir.ToolTip = "Troca de óleo, filtro, dedetização, limpeza do ar-condicionado: ao concluir, a próxima é agendada sozinha.";
+        AdicionarCampo(grade, 2, 1, "Repetir a cada (meses)", repetir);
 
         var salvou = MostrarFormulario(manutencao is null ? "Nova manutenção" : "Editar manutenção", grade, () =>
         {
             var agendadaPara = DataObrigatoria(data, "agendamento");
+            var meses = InteiroOpcional(repetir.Text, "repetir a cada");
             if (manutencao is null)
             {
-                _contexto.AgendarManutencao().Executar(new AgendarManutencaoComando(ExigirBemSelecionado(bem).Id, ValorEnum<TipoManutencao>(tipo), descricao.Text, agendadaPara));
+                var nova = _contexto.AgendarManutencao().Executar(new AgendarManutencaoComando(ExigirBemSelecionado(bem).Id, ValorEnum<TipoManutencao>(tipo), descricao.Text, agendadaPara));
+                _contexto.DefinirRecorrenciaManutencao().Executar(nova.Id, meses);
             }
             else
             {
                 _contexto.EditarManutencao().Executar(new EditarManutencaoComando(manutencao.Id, ValorEnum<TipoManutencao>(tipo), descricao.Text, agendadaPara));
+                _contexto.DefinirRecorrenciaManutencao().Executar(manutencao.Id, meses);
             }
         });
 

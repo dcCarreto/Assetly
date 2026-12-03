@@ -11,5 +11,8 @@ public enum TipoDocumento
     Contrato,
     DocumentoVeiculo,
     Apolice,
+    DocumentoPessoal,
+    Laudo,
+    Licenca,
     Outro
 }

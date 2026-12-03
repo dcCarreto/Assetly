@@ -14,6 +14,35 @@ public sealed class Manutencao
     public Dinheiro? Custo { get; private set; }
     public StatusManutencao Status { get; private set; }
 
+    public const int MaximoMesesRecorrencia = 120;
+
+    /// <summary>Repetir a cada tantos meses (troca de óleo, filtro, dedetização, limpeza do ar-condicionado): concluir agenda a
+    /// próxima. Nulo = não se repete.</summary>
+    public int? RepetirACadaMeses { get; private set; }
+
+    public void DefinirRecorrencia(int? meses)
+    {
+        if (meses is < 1 or > MaximoMesesRecorrencia)
+        {
+            throw new ArgumentException($"a repetição deve ser de 1 a {MaximoMesesRecorrencia} meses.");
+        }
+
+        RepetirACadaMeses = meses;
+    }
+
+    /// <summary>A próxima manutenção da série, a partir da data em que esta foi concluída (nula se não se repete ou não foi concluída).</summary>
+    public Manutencao? ProximaRecorrencia()
+    {
+        if (RepetirACadaMeses is not { } meses || Status != StatusManutencao.Concluida || ConcluidaEm is not { } concluida)
+        {
+            return null;
+        }
+
+        var proxima = Agendar(BemId, Tipo, Descricao, concluida.AddMonths(meses));
+        proxima.RepetirACadaMeses = meses;
+        return proxima;
+    }
+
     private Manutencao(
         ManutencaoId id,
         BemId bemId,

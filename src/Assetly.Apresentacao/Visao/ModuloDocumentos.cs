@@ -40,7 +40,9 @@ internal sealed class ModuloDocumentos : IModulo
             new("Todos", _ => true),
             new("Disponíveis", l => l.Origem.Status == StatusDocumento.Disponivel),
             new("Ausentes", l => l.StatusClasse == "etiqueta-ausente"),
-            new("Arquivados", l => l.StatusClasse == "etiqueta-arquivado")
+            new("Arquivados", l => l.StatusClasse == "etiqueta-arquivado"),
+            new("Vencendo ou vencidos", l => l.Origem.ValidoAte is { } v && l.Origem.Status != StatusDocumento.Arquivado
+                && v <= Hoje().AddDays(Dominio.Compartilhado.Antecedencias.Atual.Documentos))
         ]) { TextoSemRegistros = "Nenhum documento. Anexe notas fiscais, manuais e comprovantes aos seus bens — eles entram no backup." };
         _filtro.ConectarBusca(busca);
 
@@ -86,6 +88,7 @@ internal sealed class ModuloDocumentos : IModulo
             contexto => AbrirDocumentoDaLinha((DocumentoLinha)contexto)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Nota eletrônica", nameof(DocumentoLinha.NotaEletronica), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Registrado", nameof(DocumentoLinha.Registrado), new DataGridLength(110), nameof(DocumentoLinha.RegistradoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTextoMono("Válido até", nameof(DocumentoLinha.Validade), new DataGridLength(104), nameof(DocumentoLinha.ValidadeOrdenacao)));
         TabelaApoio.ConfigurarLinhas<DocumentoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => ExecutarComTratamento(() => AbrirDocumento(l.Origem)));
     }
 
@@ -164,6 +167,9 @@ internal sealed class ModuloDocumentos : IModulo
         AdicionarCampo(grade, 1, 0, "Nome *", nome);
         AdicionarCampo(grade, 1, 1, "Registrado em *", registradoEm);
         AdicionarCampo(grade, 2, 0, "Arquivo *", SeletorArquivo(caminho, nome, documento is null ? "Selecionar…" : "Substituir…"), ocupaLinhaToda: true);
+        var validade = DataPicker(documento?.ValidoAte);
+        validade.ToolTip = "CNH, passaporte, apólice, laudo, alvará: o Assetly avisa antes de vencer. Vazio = não vence.";
+        AdicionarCampo(grade, 3, 0, "Válido até (se vencer)", validade);
 
         var chave = CampoTexto("44 dígitos (opcional)", ChaveAcessoNfe.TentarCriar(documento?.ChaveAcesso)?.Formatada ?? string.Empty);
         var url = CampoTexto("Link do QR Code (opcional)", documento?.UrlConsulta ?? string.Empty);
@@ -219,17 +225,17 @@ internal sealed class ModuloDocumentos : IModulo
             situacao.Text = LeitorNotaImagem.Descrever(leitura);
         });
         lerQr.HorizontalAlignment = HorizontalAlignment.Left;
-        AdicionarSecao(grade, 3, "Nota fiscal eletrônica");
-        AdicionarCampo(grade, 4, 0, "Chave de acesso", chave);
-        AdicionarCampo(grade, 4, 1, "Link de consulta", url);
-        AdicionarCampo(grade, 5, 0, "Leitura automática", UiApoio.Coluna(6, lerQr, situacao), ocupaLinhaToda: true);
+        AdicionarSecao(grade, 4, "Nota fiscal eletrônica");
+        AdicionarCampo(grade, 5, 0, "Chave de acesso", chave);
+        AdicionarCampo(grade, 5, 1, "Link de consulta", url);
+        AdicionarCampo(grade, 6, 0, "Leitura automática", UiApoio.Coluna(6, lerQr, situacao), ocupaLinhaToda: true);
 
         var nota = UiApoio.Texto("O arquivo escolhido é copiado para a pasta privada do Assetly — o original pode ser movido ou apagado depois.",
             11.5, FontWeights.Normal, (System.Windows.Media.Brush)Application.Current.Resources["TextMuted"]);
         nota.Margin = new Thickness(0, 10, 0, 0);
-        Grid.SetRow(nota, 6);
+        Grid.SetRow(nota, 7);
         Grid.SetColumnSpan(nota, 2);
-        while (grade.RowDefinitions.Count < 7)
+        while (grade.RowDefinitions.Count < 8)
         {
             grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
@@ -246,13 +252,15 @@ internal sealed class ModuloDocumentos : IModulo
 
             if (documento is null)
             {
-                _contexto.RegistrarDocumento().Executar(new RegistrarDocumentoComando(ExigirBemSelecionado(bem).Id, ValorEnum<TipoDocumento>(tipo), nome.Text, caminho.Text.Trim(), registro,
+                var novo = _contexto.RegistrarDocumento().Executar(new RegistrarDocumentoComando(ExigirBemSelecionado(bem).Id, ValorEnum<TipoDocumento>(tipo), nome.Text, caminho.Text.Trim(), registro,
                     TextoOpcional(chave.Text), TextoOpcional(url.Text)));
+                _contexto.DefinirValidadeDocumento().Executar(novo.Id, ValorData(validade));
             }
             else
             {
                 _contexto.EditarDocumento().Executar(new EditarDocumentoComando(documento.Id, ValorEnum<TipoDocumento>(tipo), nome.Text, caminho.Text.Trim(), registro,
                     TextoOpcional(chave.Text), TextoOpcional(url.Text)));
+                _contexto.DefinirValidadeDocumento().Executar(documento.Id, ValorData(validade));
             }
         });
 

@@ -16,5 +16,7 @@ public enum TipoAlerta
     RevisaoVeiculo,
     ContaVencendo,
     ContaVencida,
-    ContratoAluguel
+    ContratoAluguel,
+    DocumentoVencendo,
+    DocumentoVencido
 }

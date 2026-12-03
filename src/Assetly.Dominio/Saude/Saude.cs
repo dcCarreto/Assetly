@@ -5,7 +5,7 @@ namespace Assetly.Dominio.Saude;
 
 public sealed class Saude
 {
-    public const int DiasPadraoPertoDoVencimento = 30;
+    public static int DiasPadraoPertoDoVencimento => Compartilhado.Antecedencias.Atual.Convenios;
 
     public SaudeId Id { get; }
     public BemId BemId { get; }

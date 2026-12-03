@@ -24,8 +24,8 @@ public sealed class RepositorioManutencaoSqlite(FabricaConexaoSqlite fabricaCone
     public void Salvar(Manutencao manutencao)
     {
         const string sql = """
-            INSERT INTO manutencoes (id, bem_id, tipo, descricao, agendada_para, concluida_em, custo, moeda, status)
-            VALUES ($id, $bemId, $tipo, $descricao, $agendadaPara, $concluidaEm, $custo, $moeda, $status)
+            INSERT INTO manutencoes (id, bem_id, tipo, descricao, agendada_para, concluida_em, custo, moeda, status, repetir_meses)
+            VALUES ($id, $bemId, $tipo, $descricao, $agendadaPara, $concluidaEm, $custo, $moeda, $status, $repetir)
             ON CONFLICT(id) DO UPDATE SET
                 bem_id = excluded.bem_id,
                 tipo = excluded.tipo,
@@ -34,7 +34,8 @@ public sealed class RepositorioManutencaoSqlite(FabricaConexaoSqlite fabricaCone
                 concluida_em = excluded.concluida_em,
                 custo = excluded.custo,
                 moeda = excluded.moeda,
-                status = excluded.status
+                status = excluded.status,
+                repetir_meses = excluded.repetir_meses
             """;
         var custo = manutencao.Custo;
         _executor.Executar(sql, "Não foi possível salvar manutenção",
@@ -46,7 +47,8 @@ public sealed class RepositorioManutencaoSqlite(FabricaConexaoSqlite fabricaCone
             ("$concluidaEm", ConversorSqlite.Nulo(ConversorSqlite.Texto(manutencao.ConcluidaEm))),
             ("$custo", ConversorSqlite.Nulo(ConversorSqlite.Valor(custo))),
             ("$moeda", ConversorSqlite.Nulo(ConversorSqlite.Moeda(custo))),
-            ("$status", ConversorSqlite.EnumParaTexto(manutencao.Status)));
+            ("$status", ConversorSqlite.EnumParaTexto(manutencao.Status)),
+            ("$repetir", ConversorSqlite.Nulo(manutencao.RepetirACadaMeses)));
     }
 
     public void Excluir(ManutencaoId id) =>
