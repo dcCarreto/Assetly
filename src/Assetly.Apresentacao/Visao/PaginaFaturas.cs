@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using Assetly.Aplicacao.Financeiro;
 using Assetly.Dominio.Financeiro;
