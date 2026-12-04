@@ -61,7 +61,7 @@ internal static class AssistentePrimeiroUso
     private static void Conta(ContextoAplicacao contexto)
     {
         var nome = CampoTexto("Ex.: Nubank, Itaú, carteira", string.Empty);
-        var saldo = CampoTexto("Saldo de hoje (ex.: 1.234,56)", string.Empty);
+        var saldo = CampoTexto("Saldo de hoje (ex.: 1.234,56)", string.Empty, Entrada.DinheiroComSinal);
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Passo 2 de 4 — conta principal", nome);
         AdicionarCampo(grade, 0, 1, "Saldo de hoje", saldo);

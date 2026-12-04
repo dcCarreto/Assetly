@@ -123,7 +123,7 @@ internal sealed class PaginaOrcamento : IPagina
     {
         var categoria = ComboCategorias(_contexto, TipoCategoria.Despesa, orcamento?.CategoriaId);
         var titular = ComboTitulares(_contexto, orcamento?.TitularId);
-        var limite = CampoTexto("Por mês, em reais", TextoValor(orcamento?.LimiteMensal));
+        var limite = CampoTexto("Por mês, em reais", TextoValor(orcamento?.LimiteMensal), Entrada.Dinheiro);
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Categoria * (inclui as subcategorias)", categoria, ocupaLinhaToda: true);
         AdicionarCampo(grade, 1, 0, "De quem (vazio = família toda)", titular);

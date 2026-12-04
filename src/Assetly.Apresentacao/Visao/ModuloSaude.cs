@@ -167,12 +167,12 @@ internal sealed class ModuloSaude : IModulo
         var iniciaEm = DataPicker(saude?.Periodo.IniciaEm ?? Hoje());
         var terminaEm = DataPicker(saude?.Periodo.TerminaEm ?? Hoje().AddYears(1));
         var plano = saude?.Plano ?? Dominio.Saude.PlanoConvenio.Vazio;
-        var mensalidade = CampoTexto("Vazio = não lançar mensalidades", TextoValor(plano.Mensalidade?.Valor));
+        var mensalidade = CampoTexto("Vazio = não lançar mensalidades", TextoValor(plano.Mensalidade?.Valor), Entrada.Dinheiro);
         mensalidade.ToolTip = "Cada mensalidade vencida vira um gasto de saúde do tipo plano de saúde (dedutível no IR) e entra nas Finanças.";
-        var dia = CampoTexto("1 a 31", TextoInteiro(plano.Mensalidade is null ? null : plano.DiaVencimento));
+        var dia = CampoTexto("1 a 31", TextoInteiro(plano.Mensalidade is null ? null : plano.DiaVencimento), Entrada.Dia);
         var desde = DataPicker(plano.Desde ?? new DateOnly(Hoje().Year, Hoje().Month, 1));
         desde.ToolTip = "Primeiro mês a lançar (pode ser no passado, para o IR do ano). Depois do primeiro lançamento, mudar aqui não refaz os meses.";
-        var cnpj = CampoTexto("CNPJ da operadora (a Receita pede)", plano.CnpjOperadora.Length == 0 ? string.Empty : Dominio.Compartilhado.CpfCnpj.Formatar(plano.CnpjOperadora));
+        var cnpj = CampoTexto("CNPJ da operadora (a Receita pede)", plano.CnpjOperadora.Length == 0 ? string.Empty : Dominio.Compartilhado.CpfCnpj.Formatar(plano.CnpjOperadora), Entrada.CpfCnpj);
         var beneficiarios = CampoTexto("Quem está coberto (titular e dependentes)", plano.Beneficiarios);
         var carencias = CampoTexto("Ex.: parto até 03/2027; cirurgias até 09/2026", plano.Carencias);
         var grade = GradeFormulario();

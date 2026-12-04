@@ -98,9 +98,9 @@ internal sealed class PaginaEmprestimos : IPagina
         var tipo = Combo(emprestimo?.Tipo ?? TipoEmprestimo.Financiamento);
         var credor = CampoTexto("Banco ou financeira", emprestimo?.Credor);
         var sistema = Combo(emprestimo?.Sistema ?? SistemaAmortizacao.Price);
-        var valor = CampoTexto("Valor emprestado ou financiado", TextoValor(emprestimo?.ValorFinanciado));
-        var taxa = CampoTexto("% ao mês (ex.: 1,49)", TextoValor(emprestimo?.TaxaMensal));
-        var parcelas = CampoTexto("Quantidade", TextoInteiro(emprestimo?.Parcelas));
+        var valor = CampoTexto("Valor emprestado ou financiado", TextoValor(emprestimo?.ValorFinanciado), Entrada.Dinheiro);
+        var taxa = CampoTexto("% ao mês (ex.: 1,49)", TextoValor(emprestimo?.TaxaMensal), Entrada.Numero);
+        var parcelas = CampoTexto("Quantidade", TextoInteiro(emprestimo?.Parcelas), Entrada.Inteiro);
         var primeiro = DataPicker(emprestimo?.PrimeiroVencimento ?? Hoje().AddMonths(1));
         var conta = ComboContas(_contexto, emprestimo?.ContaId ?? _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao, filtro: c => !c.EhCartao);
         var titular = ComboTitulares(_contexto, emprestimo?.TitularId);

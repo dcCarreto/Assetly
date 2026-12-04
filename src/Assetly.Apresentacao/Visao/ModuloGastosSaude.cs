@@ -149,14 +149,14 @@ internal sealed class ModuloGastosSaude : IModulo
         var tipo = Combo(gasto?.Tipo ?? TipoGastoSaude.Farmacia);
         var descricao = CampoTexto("Descrição", gasto?.Descricao ?? string.Empty);
         var data = DataPicker(gasto?.Data ?? Hoje());
-        var valor = CampoTexto("Valor (ex.: 89,90)", TextoValor(gasto?.Valor.Valor));
+        var valor = CampoTexto("Valor (ex.: 89,90)", TextoValor(gasto?.Valor.Valor), Entrada.Dinheiro);
         var moeda = ComboMoeda(gasto?.Valor.CodigoMoeda);
         var prestador = CampoTexto("Médico, clínica, laboratório...", gasto?.Prestador ?? string.Empty);
         var documentoPrestador = CampoTexto("CPF ou CNPJ de quem recebeu (está no recibo ou na nota)",
-            gasto is null || gasto.DocumentoPrestador.Length == 0 ? string.Empty : Dominio.Compartilhado.CpfCnpj.Formatar(gasto.DocumentoPrestador));
+            gasto is null || gasto.DocumentoPrestador.Length == 0 ? string.Empty : Dominio.Compartilhado.CpfCnpj.Formatar(gasto.DocumentoPrestador), Entrada.CpfCnpj);
         var reembolsoPedido = DataPicker(gasto?.ReembolsoPedidoEm);
         reembolsoPedido.ToolTip = "Quando o reembolso foi pedido ao plano (vazio = não foi pedido).";
-        var reembolsado = CampoTexto("Vazio = sem resposta · 0 = negado", TextoValor(gasto?.ValorReembolsado));
+        var reembolsado = CampoTexto("Vazio = sem resposta · 0 = negado", TextoValor(gasto?.ValorReembolsado), Entrada.Dinheiro);
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Titular *", bem);
         AdicionarCampo(grade, 0, 1, "Tipo *", tipo);

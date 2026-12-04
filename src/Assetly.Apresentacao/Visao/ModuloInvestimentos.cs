@@ -132,16 +132,16 @@ internal sealed class PaginaCarteira : IPagina
     {
         var classe = Combo(ativo?.Classe ?? ClasseAtivo.Acao);
         var nome = CampoTexto("Ex.: Petrobras PN, CDB Banco X 110% CDI", ativo?.Nome);
-        var codigo = CampoTexto("PETR4, HGLG11, IVVB11, BTC — vazio na renda fixa", ativo?.Codigo);
+        var codigo = CampoTexto("PETR4, HGLG11, IVVB11, BTC — vazio na renda fixa", ativo?.Codigo, Entrada.Codigo);
         var moeda = ComboMoeda(ativo?.Moeda);
         var conta = ComboContas(contexto, ativo?.ContaId, "(nenhuma — não mexe em conta)", c => !c.EhCartao);
         var titular = ComboTitulares(contexto, ativo?.TitularId);
         var indexador = ComboItens(Enum.GetValues<Indexador>().Select(i => new ItemValor<Indexador?>(i, Formatador.TextoEnum(i)))
             .Prepend(new ItemValor<Indexador?>(null, "(sem cálculo — cotação informada)")).ToList(), ativo?.Indexador);
-        var taxa = CampoTexto("% a.a. ou % do índice (110)", TextoValor(ativo?.Taxa));
+        var taxa = CampoTexto("% a.a. ou % do índice (110)", TextoValor(ativo?.Taxa), Entrada.Numero);
         var vencimento = DataPicker(ativo?.Vencimento);
         var isento = CaixaMarcacao("Isento de IR (LCI, LCA, CRI, CRA, poupança, debênture incentivada)", ativo?.IsentoIr ?? false);
-        var cnpj = CampoTexto("Do emissor, fundo ou corretora (vai para o IRPF)", ativo?.Cnpj);
+        var cnpj = CampoTexto("Do emissor, fundo ou corretora (vai para o IRPF)", ativo?.Cnpj, Entrada.CpfCnpj);
 
         void AjustarClasse()
         {
@@ -223,7 +223,7 @@ internal sealed class PaginaCarteira : IPagina
 
     private void InformarCotacao(Ativo ativo)
     {
-        var preco = CampoTexto("Vazio = voltar ao cálculo automático", TextoValor(ativo.Cotacao));
+        var preco = CampoTexto("Vazio = voltar ao cálculo automático", TextoValor(ativo.Cotacao), Entrada.Numero);
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, ativo.UsaIndexador ? "Valor de cada unidade hoje (como no extrato)" : "Preço de cada cota/ação hoje", preco, ocupaLinhaToda: true);
         if (MostrarFormulario($"Cotação: {ativo.Nome}", grade,
@@ -428,10 +428,10 @@ internal sealed class PaginaOperacoes : IPagina
         var ativo = ApoioFichas.ComboItens(ativos, id => id == alvo);
         var tipo = Combo(operacao?.Tipo ?? TipoOperacao.Compra);
         var data = DataPicker(operacao?.Data ?? Hoje());
-        var quantidade = CampoTexto("Ex.: 100 ou 0,005", operacao is { MexeNaQuantidade: true } ? ModuloInvestimentos.Quantidade(operacao.Quantidade) : null);
-        var valor = CampoTexto("Total (quantidade × preço) ou valor recebido", TextoValor(operacao?.Valor));
-        var custos = CampoTexto("Corretagem, emolumentos, taxas", TextoValor(operacao?.Custos ?? 0));
-        var imposto = CampoTexto("JCP 15%, IR da renda fixa, dedo-duro", TextoValor(operacao?.ImpostoRetido ?? 0));
+        var quantidade = CampoTexto("Ex.: 100 ou 0,005", operacao is { MexeNaQuantidade: true } ? ModuloInvestimentos.Quantidade(operacao.Quantidade) : null, Entrada.Numero);
+        var valor = CampoTexto("Total (quantidade × preço) ou valor recebido", TextoValor(operacao?.Valor), Entrada.Dinheiro);
+        var custos = CampoTexto("Corretagem, emolumentos, taxas", TextoValor(operacao?.Custos ?? 0), Entrada.Dinheiro);
+        var imposto = CampoTexto("JCP 15%, IR da renda fixa, dedo-duro", TextoValor(operacao?.ImpostoRetido ?? 0), Entrada.Dinheiro);
         var dayTrade = CaixaMarcacao("Day trade (comprou e vendeu no mesmo dia)", operacao?.DayTrade ?? false);
         var observacao = CampoTexto("Opcional", operacao?.Observacao);
 

@@ -105,7 +105,7 @@ internal sealed class PaginaFaturas : IPagina
         }
 
         var origem = ComboContas(_contexto, linha.Conta.ContaPagamentoId, filtro: c => !c.EhCartao && c.Moeda == linha.Conta.Moeda);
-        var valor = CampoTexto("Valor pago", TextoValor(linha.Origem.Restante));
+        var valor = CampoTexto("Valor pago", TextoValor(linha.Origem.Restante), Entrada.Dinheiro);
         var data = DataPicker(Hoje());
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Pagar com a conta *", origem, ocupaLinhaToda: true);

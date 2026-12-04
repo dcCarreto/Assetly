@@ -500,7 +500,7 @@ Nas telas com tabela:
 | `Ctrl+K` | Buscar em tudo (em qualquer tela) |
 | `Enter` ou clique | Abrir a ficha do registro |
 
-Nos formulários, `Enter` salva e `Esc` cancela. Clique no cabeçalho de uma coluna para ordenar a tabela; arraste a borda do cabeçalho para mudar a largura e clique com o botão direito nele para escolher quais colunas aparecem (`Restaurar colunas e larguras` volta ao padrão). Essas escolhas ficam guardadas neste computador.
+Nos formulários, `Enter` salva e `Esc` cancela. Cada campo só aceita o que é dele: valores, quantidades e quilometragem só números; CPF/CNPJ, CEP, placa, chassi, RENAVAM, UF e chave da nota no próprio formato. Datas são digitadas só com os números (as barras entram sozinhas). Ao sair do campo, o valor aparece como foi entendido (`1234,5` vira `1.234,50`) ou, se não conferir, o campo fica vermelho e o motivo aparece logo embaixo. A dica de cada campo fica escrita dentro dele enquanto está vazio, ou embaixo quando é longa. Clique no cabeçalho de uma coluna para ordenar a tabela; arraste a borda do cabeçalho para mudar a largura e clique com o botão direito nele para escolher quais colunas aparecem (`Restaurar colunas e larguras` volta ao padrão). Essas escolhas ficam guardadas neste computador.
 
 ## Ambiente de Teste Completo
 

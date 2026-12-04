@@ -23,7 +23,7 @@ internal static class TabelaFipeDialogo
         var atual = contexto.RepositorioFipe.Listar().FirstOrDefault(v => v.Bem == bem);
         var recursos = Application.Current.Resources;
         var tipo = Combo(atual?.Tipo ?? TipoVeiculoFipe.Carro);
-        var codigo = CampoTexto("Ex.: 001004-9", atual?.CodigoFipe);
+        var codigo = CampoTexto("Ex.: 001004-9", atual?.CodigoFipe, Entrada.CodigoFipe);
         var marca = Lista();
         var modelo = Lista();
         var ano = Lista();

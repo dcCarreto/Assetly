@@ -699,7 +699,7 @@
                             <DatePickerTextBox x:Name="PART_TextBox" Grid.Column="0" Margin="{TemplateBinding Padding}"
                                                Foreground="{TemplateBinding Foreground}" VerticalContentAlignment="Center"/>
                             <Button x:Name="PART_Button" Grid.Column="1" Focusable="False" Cursor="Hand" Width="32"
-                                    ToolTip="Abrir calendário" Foreground="{DynamicResource TextSecondary}">
+                                    AutomationProperties.Name="Abrir calendário" Foreground="{DynamicResource TextSecondary}">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="area" Background="Transparent" CornerRadius="0,7,7,0">

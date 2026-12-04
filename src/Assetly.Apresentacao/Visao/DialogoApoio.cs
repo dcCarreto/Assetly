@@ -278,13 +278,20 @@ internal static class DialogoApoio
     internal static TEnum ValorEnum<TEnum>(ComboBox combo) where TEnum : struct, Enum =>
         ((ItemEnum<TEnum>)combo.SelectedItem!).Valor;
 
-    internal static TextBox CampoTexto(string prompt, string? valor) => new()
+    /// <summary>Campo de texto com a dica escrita dentro enquanto está vazio (dica longa vai para a linha embaixo, ver
+    /// AdicionarCampo) e, conforme <paramref name="entrada"/>, só aceitando os caracteres daquele formato.</summary>
+    internal static TextBox CampoTexto(string prompt, string? valor, Entrada entrada = Entrada.Texto)
     {
-        Text = valor ?? string.Empty,
-        Style = (Style)Application.Current.Resources["CampoTextoDialogoStyle"],
-        ToolTip = prompt,
-        HorizontalAlignment = HorizontalAlignment.Stretch
-    };
+        var campo = new TextBox
+        {
+            Text = valor ?? string.Empty,
+            Style = (Style)Application.Current.Resources["CampoTextoDialogoStyle"],
+            Tag = prompt,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        EntradaCampo.Aplicar(campo, entrada);
+        return campo;
+    }
 
     internal static TextBox AreaTexto(string? valor) => new()
     {
@@ -293,12 +300,17 @@ internal static class DialogoApoio
         HorizontalAlignment = HorizontalAlignment.Stretch
     };
 
-    internal static DatePicker DataPicker(DateOnly? valor) => new()
+    internal static DatePicker DataPicker(DateOnly? valor)
     {
-        Style = (Style)Application.Current.Resources["DatePickerDialogoStyle"],
-        SelectedDate = valor?.ToDateTime(TimeOnly.MinValue),
-        HorizontalAlignment = HorizontalAlignment.Stretch
-    };
+        var seletor = new DatePicker
+        {
+            Style = (Style)Application.Current.Resources["DatePickerDialogoStyle"],
+            SelectedDate = valor?.ToDateTime(TimeOnly.MinValue),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        EntradaCampo.AplicarData(seletor);
+        return seletor;
+    }
 
     internal static DateOnly? ValorData(DatePicker campo) =>
         campo.SelectedDate is null ? null : DateOnly.FromDateTime(campo.SelectedDate.Value);
@@ -345,6 +357,12 @@ internal static class DialogoApoio
         }
 
         var bloco = UiApoio.Coluna(0, rotuloLabel, campo);
+        var ajuda = LinhaAjuda(campo, nomeAcessivel);
+        bloco.Children.Add(ajuda);
+        if ((campo as TextBox ?? (campo as Panel)?.Children.OfType<TextBox>().FirstOrDefault()) is { } caixa)
+        {
+            EntradaCampo.RegistrarAjuda(caixa, ajuda);
+        }
 
         var topo = linha == 0 ? 0 : 16;
         bloco.Margin = new Thickness(coluna == 1 && !ocupaLinhaToda ? 18 : 0, topo, 0, 0);
@@ -361,6 +379,57 @@ internal static class DialogoApoio
         }
 
         grade.Children.Add(bloco);
+    }
+
+    /// <summary>Dica que mora no campo maior que cabe dentro dele (ou explicação que antes ficava num ToolTip): vai para uma
+    /// linha discreta embaixo, sempre visível. A mesma linha mostra o aviso quando o valor digitado não confere.</summary>
+    private const int DicaMaximaDentroDoCampo = 34;
+
+    private static TextBlock LinhaAjuda(FrameworkElement campo, string rotulo)
+    {
+        var textos = new List<string>();
+        if (campo is TextBox { Tag: string dica } caixa)
+        {
+            // "Placa (ABC-1234 ou ABC1D23)" embaixo do rótulo "Placa": fica só o que está entre parênteses.
+            if (dica.StartsWith(rotulo + " (", StringComparison.OrdinalIgnoreCase) && dica.EndsWith(')'))
+            {
+                var resto = dica[(rotulo.Length + 2)..^1];
+                dica = char.ToUpper(resto[0], CultureInfo.CurrentCulture) + resto[1..];
+                caixa.Tag = dica;
+            }
+
+            if (string.Equals(dica.Trim(), rotulo, StringComparison.OrdinalIgnoreCase))
+            {
+                caixa.Tag = null; // repetir o rótulo dentro do campo só polui
+            }
+            else if (dica.Length > DicaMaximaDentroDoCampo)
+            {
+                caixa.Tag = null;
+                textos.Add(dica);
+            }
+        }
+
+        // ToolTip de campo some: a explicação fica escrita embaixo.
+        IEnumerable<FrameworkElement> elementos = campo is Panel painel ? painel.Children.OfType<CheckBox>().Prepend(campo) : [campo];
+        foreach (var elemento in elementos)
+        {
+            if (elemento.ToolTip is string explicacao)
+            {
+                textos.Add(explicacao);
+                elemento.ToolTip = null;
+            }
+        }
+
+        var texto = string.Join(" ", textos);
+        return new TextBlock
+        {
+            Text = texto,
+            FontSize = 11.5,
+            Foreground = (Brush)Application.Current.Resources["TextSecondary"],
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 5, 0, 0),
+            Visibility = texto.Length == 0 ? Visibility.Collapsed : Visibility.Visible
+        };
     }
 
     internal static string DiretorioInicial(string? caminhoAtual)

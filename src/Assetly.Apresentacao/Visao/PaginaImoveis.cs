@@ -145,7 +145,7 @@ internal sealed class PaginaImoveis : IPagina
         var dono = _contexto.BuscarBem().Executar(imovel.BemId)?.ResponsavelId is { } r ? _contexto.BuscarBem().Executar(r)?.Nome.Valor : null;
         var locador = CampoTexto("Nome de quem recebe (locador)", dono ?? string.Empty);
         var inquilino = CampoTexto("Nome do inquilino", imovel.Inquilino);
-        var valor = CampoTexto("Valor", TextoValor(imovel.ValorAluguel?.Valor));
+        var valor = CampoTexto("Valor", TextoValor(imovel.ValorAluguel?.Valor), Entrada.Dinheiro);
         var hoje = Hoje();
         var referencia = DataPicker(new DateOnly(hoje.Year, hoje.Month, 1));
         var pagoEm = DataPicker(hoje);
@@ -180,7 +180,7 @@ internal sealed class PaginaImoveis : IPagina
     private void ProgramarAluguel(Imovel imovel)
     {
         var conta = FinancasApoio.ComboContas(_contexto, _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao, filtro: c => !c.EhCartao);
-        var valor = CampoTexto("Valor mensal", TextoValor(imovel.ValorAluguel?.Valor));
+        var valor = CampoTexto("Valor mensal", TextoValor(imovel.ValorAluguel?.Valor), Entrada.Dinheiro);
         var hoje = Hoje();
         var vencimento = DataPicker(new DateOnly(hoje.Year, hoje.Month, 1).AddMonths(1).AddDays(4));
         var grade = GradeFormulario();
@@ -288,7 +288,7 @@ internal sealed class PaginaImoveis : IPagina
         var vinculo = ApoioFichas.ComboVinculo(_contexto, TipoBem.Imovel, comFicha, "Cadastrar novo bem junto com o imóvel");
         var nome = CampoTexto("Nome do bem (vazio = endereço)", string.Empty);
         var compradoEm = DataPicker(null);
-        var preco = CampoTexto("Valor de compra", string.Empty);
+        var preco = CampoTexto("Valor de compra", string.Empty, Entrada.Dinheiro);
         var d = imovel?.Dados();
         var tipo = Combo(d?.Tipo ?? TipoImovel.Apartamento);
         var situacao = Combo(d?.Situacao ?? SituacaoImovel.MoradiaPropria);
@@ -297,20 +297,20 @@ internal sealed class PaginaImoveis : IPagina
         var complemento = CampoTexto("Apartamento, bloco, casa...", d?.Complemento);
         var bairro = CampoTexto("Bairro", d?.Bairro);
         var cidade = CampoTexto("Cidade", d?.Cidade);
-        var uf = CampoTexto("Sigla do estado (SP, RJ...)", d?.Uf);
-        var cep = CampoTexto("CEP (00000-000)", imovel?.CepFormatado);
-        var area = CampoTexto("Área em m²", d?.AreaM2?.ToString("0.##", CultureInfo.GetCultureInfo("pt-BR")));
-        var quartos = CampoTexto("Quartos", TextoInteiro(d?.Quartos));
-        var banheiros = CampoTexto("Banheiros", TextoInteiro(d?.Banheiros));
-        var vagas = CampoTexto("Vagas de garagem", TextoInteiro(d?.Vagas));
+        var uf = CampoTexto("Sigla do estado (SP, RJ...)", d?.Uf, Entrada.Uf);
+        var cep = CampoTexto("CEP (00000-000)", imovel?.CepFormatado, Entrada.Cep);
+        var area = CampoTexto("Área em m²", d?.AreaM2?.ToString("0.##", CultureInfo.GetCultureInfo("pt-BR")), Entrada.Numero);
+        var quartos = CampoTexto("Quartos", TextoInteiro(d?.Quartos), Entrada.Inteiro);
+        var banheiros = CampoTexto("Banheiros", TextoInteiro(d?.Banheiros), Entrada.Inteiro);
+        var vagas = CampoTexto("Vagas de garagem", TextoInteiro(d?.Vagas), Entrada.Inteiro);
         var matricula = CampoTexto("Número da matrícula no cartório de registro de imóveis", d?.Matricula);
         var iptu = CampoTexto("Inscrição imobiliária (IPTU)", d?.InscricaoIptu);
-        var condominio = CampoTexto("Valor mensal do condomínio", TextoValor(d?.ValorCondominio?.Valor));
+        var condominio = CampoTexto("Valor mensal do condomínio", TextoValor(d?.ValorCondominio?.Valor), Entrada.Dinheiro);
         var seguradora = CampoTexto("Seguradora", d?.Seguradora);
         var apolice = CampoTexto("Número da apólice", d?.Apolice);
         var vencimentoSeguro = DataPicker(d?.VencimentoSeguro);
         var inquilino = CampoTexto("Nome do inquilino", d?.Inquilino);
-        var aluguel = CampoTexto("Valor mensal do aluguel", TextoValor(d?.ValorAluguel?.Valor));
+        var aluguel = CampoTexto("Valor mensal do aluguel", TextoValor(d?.ValorAluguel?.Valor), Entrada.Dinheiro);
         var fimContrato = DataPicker(d?.FimContratoAluguel);
 
         var grade = GradeFormulario();

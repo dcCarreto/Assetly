@@ -209,14 +209,14 @@ internal sealed class PaginaLancamentos : IPagina
         var tipo = Combo(tipoInicial);
         var conta = ComboContas(_contexto, lancamento?.ContaId ?? _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao);
         var destino = ComboContas(_contexto, lancamento?.ContaDestinoId, "(escolha, para transferência)");
-        var valor = CampoTexto("Valor (ex.: 1.234,56)", TextoValor(lancamento?.Valor.Valor ?? sugestao?.Valor));
+        var valor = CampoTexto("Valor (ex.: 1.234,56)", TextoValor(lancamento?.Valor.Valor ?? sugestao?.Valor), Entrada.Dinheiro);
         var data = DataPicker(lancamento?.Data ?? sugestao?.Data ?? Hoje());
         // Boleto ou Pix: entra em aberto (a pagar), não como já pago.
         var pagoEm = DataPicker(lancamento is null ? (sugestao is null ? Hoje() : null) : lancamento.PagoEm);
         var descricao = CampoTexto("Descrição", lancamento?.Descricao ?? sugestao?.Descricao);
         var categoria = ComboCategorias(_contexto, TipoCategoria(tipoInicial), lancamento?.CategoriaId);
         var titular = ComboTitulares(_contexto, lancamento?.TitularId);
-        var parcelas = CampoTexto("1 = à vista", "1");
+        var parcelas = CampoTexto("1 = à vista", "1", Entrada.Inteiro);
         var valorDaParcela = CaixaMarcacao("O valor informado é o de cada parcela (sem marcar: é o total, dividido)", false);
         var recorrente = CaixaMarcacao("Mensal sem fim (salário, aluguel, assinatura): ao pagar, gera o do mês seguinte", lancamento?.Recorrente ?? false);
         var observacoes = AreaTexto(lancamento?.Observacoes ?? sugestao?.Observacoes);

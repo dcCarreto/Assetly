@@ -177,7 +177,7 @@ internal sealed class ModuloManutencoes : IModulo
         AdicionarCampo(grade, 0, 1, "Tipo *", tipo);
         AdicionarCampo(grade, 1, 0, "Descrição *", descricao, ocupaLinhaToda: true);
         AdicionarCampo(grade, 2, 0, "Agendada para *", data);
-        var repetir = CampoTexto("Vazio = não repete", TextoInteiro(manutencao?.RepetirACadaMeses));
+        var repetir = CampoTexto("Vazio = não repete", TextoInteiro(manutencao?.RepetirACadaMeses), Entrada.Inteiro);
         repetir.ToolTip = "Troca de óleo, filtro, dedetização, limpeza do ar-condicionado: ao concluir, a próxima é agendada sozinha.";
         AdicionarCampo(grade, 2, 1, "Repetir a cada (meses)", repetir);
 
@@ -211,7 +211,7 @@ internal sealed class ModuloManutencoes : IModulo
         }
 
         var concluidaEm = DataPicker(Hoje());
-        var custo = CampoTexto("Custo (ex.: 150,00)", string.Empty);
+        var custo = CampoTexto("Custo (ex.: 150,00)", string.Empty, Entrada.Dinheiro);
         var moeda = ComboMoeda("BRL");
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Concluída em *", concluidaEm);

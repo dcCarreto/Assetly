@@ -94,10 +94,10 @@ internal sealed class PaginaMetas : IPagina
     private void AbrirFormulario(Meta? meta)
     {
         var nome = CampoTexto("Ex.: Reserva de emergência", meta?.Nome);
-        var alvo = CampoTexto("Valor a juntar", TextoValor(meta?.ValorAlvo));
+        var alvo = CampoTexto("Valor a juntar", TextoValor(meta?.ValorAlvo), Entrada.Dinheiro);
         var prazo = DataPicker(meta?.Prazo);
         var conta = ComboContas(_contexto, meta?.ContaId, "(nenhuma — informo o valor guardado)", c => !c.EhCartao);
-        var guardado = CampoTexto("Quanto já tem", TextoValor(meta?.Guardado ?? 0));
+        var guardado = CampoTexto("Quanto já tem", TextoValor(meta?.Guardado ?? 0), Entrada.Dinheiro);
         conta.SelectionChanged += (_, _) => guardado.IsEnabled = ContaEscolhida(conta) is null;
         guardado.IsEnabled = ContaEscolhida(conta) is null;
 

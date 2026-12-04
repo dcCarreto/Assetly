@@ -163,7 +163,7 @@ internal sealed class ModuloBens : IModulo
     private void RegistrarVenda(Bem bem)
     {
         var data = DataPicker(ContextoApoio.Hoje());
-        var valor = CampoTexto("Valor recebido", string.Empty);
+        var valor = CampoTexto("Valor recebido", string.Empty, Entrada.Dinheiro);
         var conta = FinancasApoio.ComboContas(_contexto, _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao, "(não lançar nas Finanças)", c => !c.EhCartao);
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Vendido em *", data);
@@ -225,7 +225,7 @@ internal sealed class ModuloBens : IModulo
         var nome = CampoTexto("Nome", bem?.Nome.Valor ?? string.Empty);
         var tipo = Combo(bem?.Tipo ?? TipoBem.Eletronico);
         var compradoEm = DataPicker(bem?.CompradoEm);
-        var preco = CampoTexto("Preço (ex.: 1.234,56)", TextoValor(bem?.PrecoCompra?.Valor));
+        var preco = CampoTexto("Preço (ex.: 1.234,56)", TextoValor(bem?.PrecoCompra?.Valor), Entrada.Dinheiro);
         var moeda = ComboMoeda(bem?.PrecoCompra?.CodigoMoeda ?? bem?.ValorInformado?.CodigoMoeda);
         var observacoes = AreaTexto(bem?.Observacoes ?? string.Empty);
         var responsavel = ComboResponsavel(bem);
@@ -235,9 +235,9 @@ internal sealed class ModuloBens : IModulo
         var numeroSerie = CampoTexto("Número de série (etiqueta do produto ou nota)", inventario.NumeroSerie);
         var localizacao = CampoTexto("Onde fica (cômodo, endereço, garagem...)", inventario.Localizacao);
         var loja = CampoTexto("Loja onde foi comprado", inventario.Loja);
-        var valorAtual = CampoTexto("Valor de hoje (avaliação, tabela FIPE...). Vazio = estimar pela depreciação", TextoValor(bem?.ValorInformado?.Valor));
+        var valorAtual = CampoTexto("Valor de hoje (avaliação, tabela FIPE...). Vazio = estimar pela depreciação", TextoValor(bem?.ValorInformado?.Valor), Entrada.Dinheiro);
         var avaliadoEm = DataPicker(bem?.ValorInformado is null ? null : bem.ValorInformadoEm);
-        var taxa = CampoTexto("Depreciação própria em % ao ano. Vazio = a padrão do tipo", TextoValor(bem?.TaxaDepreciacao * 100));
+        var taxa = CampoTexto("Depreciação própria em % ao ano. Vazio = a padrão do tipo", TextoValor(bem?.TaxaDepreciacao * 100), Entrada.Numero);
         string? imagemNota = null;
         DadosNotaFiscal? dadosNota = null;
         var situacaoNota = UiApoio.Texto("Foto ou imagem escaneada da nota: lê o QR Code da NFC-e e o texto impresso (OCR do Windows, sem internet) e preenche data e valor.",
@@ -279,7 +279,7 @@ internal sealed class ModuloBens : IModulo
             situacaoNota.Text = LeitorNotaImagem.Descrever(leitura) + " A imagem será anexada como nota fiscal ao salvar.";
         });
         var dadosPessoa = bem is null ? null : _contexto.Familia().Dados(bem.Id);
-        var cpf = CampoTexto("CPF (para o IR de dependentes e de saúde)", dadosPessoa?.Cpf is { Length: 11 } c ? Dominio.Compartilhado.CpfCnpj.Formatar(c) : string.Empty);
+        var cpf = CampoTexto("CPF (para o IR de dependentes e de saúde)", dadosPessoa?.Cpf is { Length: 11 } c ? Dominio.Compartilhado.CpfCnpj.Formatar(c) : string.Empty, Entrada.CpfCnpj);
         var nascimento = DataPicker(dadosPessoa?.Nascimento);
         var parentesco = CampoTexto("Titular, cônjuge, filho(a), pai, mãe...", dadosPessoa?.Parentesco);
         var dependente = CaixaMarcacao("Dependente no Imposto de Renda", dadosPessoa?.DependenteIr ?? false);

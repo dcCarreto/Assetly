@@ -181,9 +181,9 @@ internal sealed class PaginaDespesas : IPagina
         var tipo = ComboValores(_tipos, despesa?.Tipo ?? _tipos[0]);
         var descricao = CampoTexto("Descrição", despesa?.Descricao ?? string.Empty);
         var vencimento = DataPicker(despesa?.Vencimento ?? Hoje());
-        var valor = CampoTexto("Valor (ex.: 1.234,56)", TextoValor(despesa?.Valor.Valor));
+        var valor = CampoTexto("Valor (ex.: 1.234,56)", TextoValor(despesa?.Valor.Valor), Entrada.Dinheiro);
         var pagaEm = DataPicker(despesa?.PagaEm);
-        var repeticoes = CampoTexto("Quantidade de parcelas (IPVA, IPTU, financiamento)", "1");
+        var repeticoes = CampoTexto("Quantidade de parcelas (IPVA, IPTU, financiamento)", "1", Entrada.Inteiro);
         var recorrente = CaixaMarcacao("Conta mensal sem fim (condomínio, energia...): ao pagar, gera a do mês seguinte", despesa?.Recorrente ?? false);
 
         var grade = GradeFormulario();

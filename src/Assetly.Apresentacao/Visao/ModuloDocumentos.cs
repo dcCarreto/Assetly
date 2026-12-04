@@ -190,7 +190,7 @@ internal sealed class ModuloDocumentos : IModulo
         validade.ToolTip = "CNH, passaporte, apólice, laudo, alvará: o Assetly avisa antes de vencer. Vazio = não vence.";
         AdicionarCampo(grade, 3, 0, "Válido até (se vencer)", validade);
 
-        var chave = CampoTexto("44 dígitos (opcional)", ChaveAcessoNfe.TentarCriar(documento?.ChaveAcesso)?.Formatada ?? string.Empty);
+        var chave = CampoTexto("44 dígitos (opcional)", ChaveAcessoNfe.TentarCriar(documento?.ChaveAcesso)?.Formatada ?? string.Empty, Entrada.ChaveNfe);
         var url = CampoTexto("Link do QR Code (opcional)", documento?.UrlConsulta ?? string.Empty);
         var situacao = UiApoio.Texto("Nota fiscal eletrônica (NF-e/NFC-e): informe a chave de acesso ou leia o QR Code de uma foto da nota.",
             11.5, FontWeights.Normal, (System.Windows.Media.Brush)Application.Current.Resources["TextMuted"]);

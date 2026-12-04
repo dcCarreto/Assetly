@@ -101,10 +101,10 @@ internal sealed class PaginaContas : IPagina
         var nome = CampoTexto("Ex.: Nubank, Itaú conta-salário, Carteira", conta?.Nome);
         var instituicao = CampoTexto("Banco ou emissor", conta?.Instituicao);
         var moeda = ComboMoeda(conta?.Moeda);
-        var saldo = CampoTexto("Pode ser negativo (cheque especial)", TextoValor(conta?.SaldoInicial ?? 0));
+        var saldo = CampoTexto("Pode ser negativo (cheque especial)", TextoValor(conta?.SaldoInicial ?? 0), Entrada.DinheiroComSinal);
         var saldoEm = DataPicker(conta?.SaldoInicialEm ?? Hoje());
         var titular = ComboTitulares(contexto, conta?.TitularId);
-        var limite = CampoTexto("Limite do cartão", TextoValor(conta?.Limite));
+        var limite = CampoTexto("Limite do cartão", TextoValor(conta?.Limite), Entrada.Dinheiro);
         var fechamento = ComboDia(conta?.DiaFechamento);
         var vencimento = ComboDia(conta?.DiaVencimento);
         var pagamento = ComboContas(contexto, conta?.ContaPagamentoId, "(escolher ao pagar)", c => !c.EhCartao && c.Id != conta?.Id);

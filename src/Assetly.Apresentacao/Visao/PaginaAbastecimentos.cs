@@ -155,10 +155,10 @@ internal sealed class PaginaAbastecimentos : IPagina
         veiculo.IsEnabled = abastecimento is null;
         var atual = ApoioFichas.ValorItem<Veiculo>(veiculo, "selecione o veículo");
         var data = DataPicker(abastecimento?.Data ?? Hoje());
-        var km = CampoTexto("Hodômetro (km)", TextoInteiro(abastecimento?.Quilometragem ?? atual.Quilometragem));
+        var km = CampoTexto("Hodômetro (km)", TextoInteiro(abastecimento?.Quilometragem ?? atual.Quilometragem), Entrada.Inteiro);
         var combustivel = Combo(abastecimento?.Combustivel ?? CombustivelSugerido(atual.Combustivel));
-        var litros = CampoTexto("Litros (ou kWh)", abastecimento?.Litros.ToString("0.###", CultureInfo.GetCultureInfo("pt-BR")) ?? string.Empty);
-        var valor = CampoTexto("Valor total pago", TextoValor(abastecimento?.Valor.Valor));
+        var litros = CampoTexto("Litros (ou kWh)", abastecimento?.Litros.ToString("0.###", CultureInfo.GetCultureInfo("pt-BR")) ?? string.Empty, Entrada.Numero);
+        var valor = CampoTexto("Valor total pago", TextoValor(abastecimento?.Valor.Valor), Entrada.Dinheiro);
         var cheio = CaixaMarcacao("Completei o tanque (necessário para calcular o consumo)", abastecimento?.TanqueCheio ?? true);
         var posto = CampoTexto("Posto", abastecimento?.Posto ?? string.Empty);
 

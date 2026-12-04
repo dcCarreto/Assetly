@@ -185,20 +185,20 @@ internal sealed class PaginaVeiculos : IPagina
         var vinculo = ApoioFichas.ComboVinculo(_contexto, TipoBem.Veiculo, comFicha, "Cadastrar novo bem junto com o veículo");
         var nome = CampoTexto("Nome do bem (vazio = marca e modelo)", string.Empty);
         var compradoEm = DataPicker(null);
-        var preco = CampoTexto("Valor de compra", string.Empty);
+        var preco = CampoTexto("Valor de compra", string.Empty, Entrada.Dinheiro);
         var dados = veiculo?.Dados();
         var marca = CampoTexto("Marca", dados?.Marca);
         var modelo = CampoTexto("Modelo / versão", dados?.Modelo);
-        var anoFabricacao = CampoTexto("Ano de fabricação", TextoInteiro(dados?.AnoFabricacao));
-        var anoModelo = CampoTexto("Ano do modelo", TextoInteiro(dados?.AnoModelo));
+        var anoFabricacao = CampoTexto("Ano de fabricação", TextoInteiro(dados?.AnoFabricacao), Entrada.Ano);
+        var anoModelo = CampoTexto("Ano do modelo", TextoInteiro(dados?.AnoModelo), Entrada.Ano);
         var cor = CampoTexto("Cor", dados?.Cor);
         var combustivel = Combo(dados?.Combustivel ?? TipoCombustivel.Flex);
-        var placa = CampoTexto("Placa (ABC-1234 ou ABC1D23)", veiculo?.PlacaFormatada);
-        var km = CampoTexto("Quilometragem atual", TextoInteiro(dados?.Quilometragem ?? 0));
-        var renavam = CampoTexto("RENAVAM (9 a 11 dígitos)", dados?.Renavam);
-        var chassi = CampoTexto("Chassi (17 caracteres)", dados?.Chassi);
+        var placa = CampoTexto("Placa (ABC-1234 ou ABC1D23)", veiculo?.PlacaFormatada, Entrada.Placa);
+        var km = CampoTexto("Quilometragem atual", TextoInteiro(dados?.Quilometragem ?? 0), Entrada.Inteiro);
+        var renavam = CampoTexto("RENAVAM (9 a 11 dígitos)", dados?.Renavam, Entrada.Renavam);
+        var chassi = CampoTexto("Chassi (17 caracteres)", dados?.Chassi, Entrada.Chassi);
         var licenciamento = DataPicker(dados?.VencimentoLicenciamento);
-        var revisaoKm = CampoTexto("Próxima revisão (km)", TextoInteiro(dados?.ProximaRevisaoKm));
+        var revisaoKm = CampoTexto("Próxima revisão (km)", TextoInteiro(dados?.ProximaRevisaoKm), Entrada.Inteiro);
         var revisaoData = DataPicker(dados?.ProximaRevisaoEm);
         var seguradora = CampoTexto("Seguradora", dados?.Seguradora);
         var apolice = CampoTexto("Número da apólice", dados?.Apolice);
@@ -279,7 +279,7 @@ internal sealed class PaginaVeiculos : IPagina
 
     private void AtualizarKm(Veiculo veiculo)
     {
-        var km = CampoTexto("Quilometragem atual", TextoInteiro(veiculo.Quilometragem));
+        var km = CampoTexto("Quilometragem atual", TextoInteiro(veiculo.Quilometragem), Entrada.Inteiro);
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Quilometragem no hodômetro *", km, ocupaLinhaToda: true);
         if (MostrarFormulario($"Atualizar quilometragem — {NomeBem(_contexto, veiculo.BemId)}", grade,
