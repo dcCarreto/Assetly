@@ -122,8 +122,8 @@ internal sealed class PaginaContas : IPagina
         var saldoEm = DataPicker(conta?.SaldoInicialEm ?? Hoje());
         var titular = ComboTitulares(contexto, conta?.TitularId);
         var limite = CampoTexto("Limite do cartão", TextoValor(conta?.Limite));
-        var fechamento = CampoTexto("Dia (1 a 31)", TextoInteiro(conta?.DiaFechamento));
-        var vencimento = CampoTexto("Dia (1 a 31)", TextoInteiro(conta?.DiaVencimento));
+        var fechamento = ComboDia(conta?.DiaFechamento);
+        var vencimento = ComboDia(conta?.DiaVencimento);
         var pagamento = ComboContas(contexto, conta?.ContaPagamentoId, "(escolher ao pagar)", c => !c.EhCartao && c.Id != conta?.Id);
 
         void AjustarTipo()
@@ -146,7 +146,7 @@ internal sealed class PaginaContas : IPagina
         AdicionarCampo(grade, 2, 0, "Saldo inicial", saldo);
         AdicionarCampo(grade, 2, 1, "Saldo em (data) *", saldoEm);
         AdicionarCampo(grade, 3, 0, "Moeda *", moeda);
-        AdicionarSecao(grade, 4, "Cartão de crédito");
+        AdicionarSecao(grade, 4, "Cartão de crédito · fecha e vence nesses dias todo mês");
         AdicionarCampo(grade, 5, 0, "Dia do fechamento *", fechamento);
         AdicionarCampo(grade, 5, 1, "Dia do vencimento *", vencimento);
         AdicionarCampo(grade, 6, 0, "Limite", limite);
@@ -158,8 +158,8 @@ internal sealed class PaginaContas : IPagina
             var comando = new ContaComando(nome.Text, ValorEnum<TipoConta>(tipo), instituicao.Text, MoedaEscolhida(moeda),
                 DecimalOpcional(saldo.Text) ?? 0, DataObrigatoria(saldoEm, "data do saldo"), TitularEscolhido(titular),
                 cartao ? DecimalOpcional(limite.Text) : null,
-                cartao ? InteiroOpcional(fechamento.Text, "dia do fechamento") ?? throw new ArgumentException("informe o dia do fechamento da fatura.") : null,
-                cartao ? InteiroOpcional(vencimento.Text, "dia do vencimento") ?? throw new ArgumentException("informe o dia do vencimento da fatura.") : null,
+                cartao ? ApoioFichas.ValorItem<int?>(fechamento, "") ?? throw new ArgumentException("escolha o dia do fechamento da fatura.") : null,
+                cartao ? ApoioFichas.ValorItem<int?>(vencimento, "") ?? throw new ArgumentException("escolha o dia do vencimento da fatura.") : null,
                 cartao ? ContaEscolhida(pagamento) : null);
             if (conta is null)
             {
@@ -176,6 +176,11 @@ internal sealed class PaginaContas : IPagina
             contexto.NotificarAlteracao();
         }
     }
+
+    // Lista de dias em vez de texto livre: o campo pedia um dia do mês e era fácil digitar uma data inteira.
+    private static ComboBox ComboDia(int? atual) => ApoioFichas.ComboItens(
+        [new ItemValor<int?>(null, "Escolher o dia"), .. Enumerable.Range(1, 31).Select(d => new ItemValor<int?>(d, $"Dia {d}"))],
+        d => d == atual);
 
     private void DefinirPadrao(ContaFinanceira conta)
     {
