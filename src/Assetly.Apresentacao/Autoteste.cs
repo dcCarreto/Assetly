@@ -76,9 +76,8 @@ internal static class Autoteste
             Etapa("Telas (todos os módulos e abas)", () => DesenharTelas(contexto, pastaTelas));
             Etapa($"Telas na largura mínima ({LarguraMinima}×{AlturaMinima})",
                 () => DesenharTelas(contexto, Subpasta(pastaTelas, "largura-minima"), formularios: false, LarguraMinima, AlturaMinima));
-            Etapa("Páginas longas inteiras (Configurações, Backup)", () =>
+            Etapa("Seções de Configurações e Backup (cada uma em janela)", () =>
             {
-                // Altura grande: os cards do fim da página (avisos, serviços online, privacidade, dados locais) também são desenhados.
                 var paginas = Subpasta(pastaTelas, "paginas-inteiras");
                 if (paginas is not null)
                 {
@@ -86,20 +85,33 @@ internal static class Autoteste
                 }
 
                 var tela = new TelaPrincipal(contexto, () => { });
+                var secoes = 0;
                 try
                 {
                     foreach (var titulo in new[] { "Configurações", "Backup" })
                     {
                         tela.IrPara(titulo);
-                        Desenhar(tela.Raiz, paginas, titulo, 1440, 3200);
+                        Desenhar(tela.Raiz, paginas, titulo, 1440, 900);
+                        DialogoApoio.InterceptarDialogo = janela => DesenharJanela(janela, paginas, $"{titulo}-{++secoes:D2}-{janela.Title}");
+                        var botoes = Botoes(tela.Raiz, "Abrir: ");
+                        foreach (var botao in botoes)
+                        {
+                            botao.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                        }
+
+                        if (botoes.Count == 0)
+                        {
+                            throw new InvalidOperationException($"{titulo}: nenhuma seção encontrada");
+                        }
                     }
                 }
                 finally
                 {
+                    DialogoApoio.InterceptarDialogo = null;
                     tela.Encerrar();
                 }
 
-                return "2 páginas";
+                return secoes == 13 ? "13 seções" : throw new InvalidOperationException($"esperadas 13 seções, abertas {secoes}");
             });
             Etapa("Telas com o banco vazio (primeiro uso)", () =>
             {
@@ -283,6 +295,29 @@ internal static class Autoteste
         }
 
         return semFormulario.Count == 0 ? abertos : throw new InvalidOperationException("não abriram: " + string.Join(", ", semFormulario));
+    }
+
+    /// <summary>Os botões visíveis cujo nome acessível começa com <paramref name="prefixo"/>.</summary>
+    private static List<Button> Botoes(DependencyObject raiz, string prefixo)
+    {
+        var achados = new List<Button>();
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(raiz); i++)
+        {
+            var filho = VisualTreeHelper.GetChild(raiz, i);
+            if (filho is UIElement { Visibility: not Visibility.Visible })
+            {
+                continue;
+            }
+
+            if (filho is Button botao && System.Windows.Automation.AutomationProperties.GetName(botao).StartsWith(prefixo, StringComparison.Ordinal))
+            {
+                achados.Add(botao);
+            }
+
+            achados.AddRange(Botoes(filho, prefixo));
+        }
+
+        return achados;
     }
 
     /// <summary>A tabela visível na tela atual, se houver.</summary>

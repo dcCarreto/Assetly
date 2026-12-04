@@ -26,7 +26,7 @@ internal sealed class ModuloPatrimonio : IModulo
     private readonly ContentControl _evolucao = new();
     private readonly ContentControl _porResponsavel = new();
     private readonly ContentControl _maiores = new();
-    private readonly TextBlock _rodape = new() { TextWrapping = TextWrapping.Wrap };
+    private string _comoCalcula = string.Empty;
 
     public string Titulo => "Patrimônio";
     public string Descricao => "Valor e depreciação";
@@ -40,8 +40,10 @@ internal sealed class ModuloPatrimonio : IModulo
         var recursos = Application.Current.Resources;
         var cabecalho = CabecalhoTela("Patrimônio", "Quanto seus bens custaram, quanto valem hoje e quanto sobra descontando os financiamentos.",
             UiApoio.Linha(8,
-                AcoesApoio.BotaoSecundario("Atualizar câmbio", () => ServicosOnlineApoio.ObterAgora(_contexto, Aplicacao.Servico.ServicoOnline.Cambio)),
-                AcoesApoio.BotaoSecundario("Relatório para o IR…", () => RelatorioIrpfApoio.Gerar(_contexto))));
+                AcoesApoio.BotaoSecundario("Como é calculado", ExplicarCalculo),
+                AcoesApoio.BotaoMais(
+                    ("Atualizar o câmbio (Banco Central)…", () => ServicosOnlineApoio.ObterAgora(_contexto, Aplicacao.Servico.ServicoOnline.Cambio), true),
+                    ("Relatório para o Imposto de Renda…", () => RelatorioIrpfApoio.Gerar(_contexto), true))));
         cabecalho.Margin = new Thickness(0, 0, 0, 14);
 
         for (var i = 0; i < 4; i++)
@@ -66,14 +68,9 @@ internal sealed class ModuloPatrimonio : IModulo
         Posicionar(grade, cardMaiores, 1, 0, new Thickness(0, 0, 6, 0));
         Posicionar(grade, cardResponsavel, 1, 1, new Thickness(6, 0, 0, 0));
 
-        _rodape.FontSize = 11.5;
-        _rodape.Foreground = (Brush)recursos["TextMuted"];
-        _rodape.Margin = new Thickness(2, 12, 2, 0);
-
         var pilha = new StackPanel();
         pilha.Children.Add(_kpis);
         pilha.Children.Add(grade);
-        pilha.Children.Add(_rodape);
 
         var raiz = new DockPanel { Margin = UiApoio.MargemPagina };
         DockPanel.SetDock(cabecalho, Dock.Top);
@@ -81,6 +78,10 @@ internal sealed class ModuloPatrimonio : IModulo
         raiz.Children.Add(new ScrollViewer { Content = pilha, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
         Conteudo = raiz;
     }
+
+    private void ExplicarCalculo() =>
+        FichaDialogo.Mostrar(new Ficha("Como os valores são calculados", null, null, null, "Estimativas a partir do que está cadastrado em Bens, Finanças e Investimentos.",
+            [new SecaoFicha("Regras e avisos", [], _comoCalcula)]), new AcaoFicha("Fechar", () => { }), [], [], null);
 
     public void Atualizar()
     {
@@ -141,7 +142,7 @@ internal sealed class ModuloPatrimonio : IModulo
             observacoes.Add($"{resumo.EmOutraMoeda} bem(ns) com preço em outra moeda ficam fora dos totais em reais até você obter o câmbio (\"Atualizar câmbio\" ou automático em Configurações → Serviços online).");
         }
 
-        _rodape.Text = string.Join("  ", observacoes);
+        _comoCalcula = string.Join(Environment.NewLine + Environment.NewLine, observacoes);
     }
 
     /// <summary>Os imóveis costumam valer muito mais que o resto e achatavam as outras barras em 1 px: com "Sem imóveis" a

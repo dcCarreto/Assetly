@@ -121,6 +121,6 @@ internal sealed partial class ModuloConfiguracoes
             12, FontWeights.Normal, (Brush)recursos["TextSecondary"]);
         resumo.TextWrapping = TextWrapping.Wrap;
         linhas.Insert(0, resumo);
-        return CardConfiguracao("Serviços online", UiApoio.Coluna(12, linhas.ToArray()));
+        return CardConfiguracao("Serviços online", "O que o Assetly pode buscar na internet: cotações, câmbio, FIPE, feriados, CEP e CNPJ. Tudo desligado por padrão.", UiApoio.Coluna(12, linhas.ToArray()));
     }
 }

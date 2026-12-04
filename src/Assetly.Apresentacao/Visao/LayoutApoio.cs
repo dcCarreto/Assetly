@@ -218,13 +218,99 @@ internal static class LayoutApoio
 
     internal static DataGridLength Estrela(double fator) => new(fator, DataGridLengthUnitType.Star);
 
-    /// <summary>Card simples de configuração (título + conteúdo livre) — usado pelo módulo de Backup.</summary>
-    internal static Border CardConfiguracao(string titulo, UIElement conteudo)
+    /// <summary>Seção de Configurações ou Backup: na página fica só uma linha (título, o que tem dentro e "Abrir"); o conteúdo
+    /// abre numa janela. Assim a página é um índice curto em vez de uma rolagem longa de opções.</summary>
+    internal static Border CardConfiguracao(string titulo, string descricao, FrameworkElement conteudo)
     {
         var recursos = Application.Current.Resources;
         var tituloLabel = new TextBlock { Text = titulo, Style = (Style)recursos["PanelTituloStyle"] };
-        var coluna = UiApoio.Coluna(14, tituloLabel, conteudo);
-        return new Border { Style = (Style)recursos["CardPanelStyle"], Padding = new Thickness(20, 18, 20, 20), Child = coluna };
+        var descricaoLabel = new TextBlock { Text = descricao, FontSize = 12.5, Foreground = (Brush)recursos["TextSecondary"], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        var textos = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { tituloLabel, descricaoLabel } };
+        var abrir = AcoesApoio.BotaoSecundario("Abrir", () => AbrirSecao(titulo, conteudo));
+        System.Windows.Automation.AutomationProperties.SetName(abrir, "Abrir: " + titulo);
+        abrir.VerticalAlignment = VerticalAlignment.Center;
+        abrir.Margin = new Thickness(16, 0, 0, 0);
+        var grade = new Grid();
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(abrir, 1);
+        grade.Children.Add(textos);
+        grade.Children.Add(abrir);
+        var linha = new Border { Style = (Style)recursos["CardPanelStyle"], Padding = new Thickness(20, 16, 20, 16), Child = grade, Cursor = System.Windows.Input.Cursors.Hand };
+        linha.MouseLeftButtonUp += (_, e) =>
+        {
+            if (e.OriginalSource is DependencyObject origem && !EhDescendente(origem, abrir))
+            {
+                AcoesApoio.ExecutarComTratamento(() => AbrirSecao(titulo, conteudo));
+            }
+        };
+        return linha;
+    }
+
+    private static bool EhDescendente(DependencyObject origem, DependencyObject ancestral)
+    {
+        for (var atual = origem; atual is not null; atual = VisualTreeHelper.GetParent(atual) ?? LogicalTreeHelper.GetParent(atual))
+        {
+            if (ReferenceEquals(atual, ancestral))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Mostra o conteúdo da seção numa janela. O mesmo elemento volta a ser usado na próxima abertura, por isso é
+    /// solto do lugar anterior antes (uma janela fechada, ou o desenho em memória do autoteste).</summary>
+    private static void AbrirSecao(string titulo, FrameworkElement conteudo)
+    {
+        switch (conteudo.Parent)
+        {
+            case Decorator decorador:
+                decorador.Child = null;
+                break;
+            case ContentControl controle:
+                controle.Content = null;
+                break;
+            case Panel painel:
+                painel.Children.Remove(conteudo);
+                break;
+        }
+
+        var recursos = Application.Current.Resources;
+        var janela = new Window
+        {
+            Title = titulo,
+            Width = 760,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = DialogoApoio.Posicao(),
+            Owner = DialogoApoio.DonoDialogo(),
+            ResizeMode = ResizeMode.NoResize
+        };
+        var fechar = new Button { Content = "Fechar", Style = (Style)recursos["BotaoPrimarioStyle"], MinWidth = 96, IsDefault = true, IsCancel = true };
+        fechar.Click += (_, _) => janela.Close();
+        var rodape = new Border
+        {
+            Background = (Brush)recursos["TableFooterBg"],
+            BorderBrush = (Brush)recursos["CardBorder"],
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(22, 14, 22, 14),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { fechar } }
+        };
+        DockPanel.SetDock(rodape, Dock.Bottom);
+        var corpo = new Border { Padding = new Thickness(24, 20, 24, 22), Child = conteudo };
+        var rolagem = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            MaxHeight = Math.Max(320, SystemParameters.WorkArea.Height - 190),
+            Content = corpo
+        };
+        var raiz = new DockPanel();
+        raiz.Children.Add(rodape);
+        raiz.Children.Add(rolagem);
+        janela.Closed += (_, _) => corpo.Child = null;
+        JanelaEscura.PrepararDialogo(janela, titulo, raiz);
+        DialogoApoio.ExibirModal(janela);
     }
 
     /// <summary>Painel com cabeçalho (título + contador + elemento à direita) e corpo rolável — usado

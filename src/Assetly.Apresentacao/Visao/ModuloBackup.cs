@@ -70,7 +70,7 @@ internal sealed partial class ModuloBackup : IModulo
         rotuloRetencao.VerticalAlignment = VerticalAlignment.Center;
         var notaRetencao = Nota("Depois de cada backup, os mais antigos são apagados do destino — assim o pendrive ou o disco não enche e o backup automático não para de funcionar.");
         notaRetencao.TextWrapping = TextWrapping.Wrap;
-        var cardDestino = CardConfiguracao("Destino do backup",
+        var cardDestino = CardConfiguracao("Destino do backup", "A pasta onde as cópias ficam e quantas guardar.",
             UiApoio.Coluna(10, linhaDestino, dicaDestino, UiApoio.Linha(10, rotuloRetencao, retencaoCombo), notaRetencao));
 
         var frequenciaCombo = Combo(FrequenciaBackup.Diaria);
@@ -85,7 +85,7 @@ internal sealed partial class ModuloBackup : IModulo
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 10, 0, 0)
         };
-        var cardAuto = CardConfiguracao("Backup automático", UiApoio.Coluna(10, linhaAuto, statusAuto));
+        var cardAuto = CardConfiguracao("Backup automático", "Copiar sozinho todo dia ou toda semana.", UiApoio.Coluna(10, linhaAuto, statusAuto));
 
         var restaurarArquivo = BotaoSecundario("Restaurar de um arquivo .assetly…", RestaurarDeArquivo);
         var restaurar = BotaoSecundario("Restaurar de uma pasta…", RestaurarBackup);
@@ -93,14 +93,14 @@ internal sealed partial class ModuloBackup : IModulo
         var notaRestaurar = Nota("Substitui os dados atuais pelos de um backup (arquivo \"Assetly-Backup-….assetly\" ou pasta \"Assetly-Backup-…\"). Antes, o estado atual é copiado automaticamente para a pasta de segurança — a restauração pode ser desfeita. " +
             "\"Testar um backup\" só abre e confere o backup (banco íntegro, todos os documentos presentes), sem mudar nada.");
         notaRestaurar.TextWrapping = TextWrapping.Wrap;
-        var cardRestaurar = CardConfiguracao("Restaurar", UiApoio.Coluna(10, UiApoio.Linha(8, restaurarArquivo, restaurar, testar), notaRestaurar));
+        var cardRestaurar = CardConfiguracao("Restaurar", "Voltar os dados de um backup, ou só testar se uma cópia está boa.", UiApoio.Coluna(10, UiApoio.Linha(8, restaurarArquivo, restaurar, testar), notaRestaurar));
 
         // Proteção por senha (AES-256): vale para backups manuais, automáticos, cópias em arquivo e sincronização.
         var statusSenha = Nota(string.Empty);
         statusSenha.TextWrapping = TextWrapping.Wrap;
         var botaoSenha = BotaoSecundario("Proteger com senha…", AlternarSenha);
         var trocarSenha = BotaoSecundario("Trocar senha…", () => DefinirSenha(troca: true));
-        var cardSenha = CardConfiguracao("Proteção por senha", UiApoio.Coluna(10, UiApoio.Linha(8, botaoSenha, trocarSenha), statusSenha));
+        var cardSenha = CardConfiguracao("Proteção por senha", "Criptografar as cópias com uma senha (recomendado em pendrive e nuvem).", UiApoio.Coluna(10, UiApoio.Linha(8, botaoSenha, trocarSenha), statusSenha));
 
         // Sincronização opcional por uma pasta já sincronizada com a nuvem (OneDrive, Google Drive, Dropbox...).
         var statusSync = Nota(string.Empty);
@@ -111,7 +111,7 @@ internal sealed partial class ModuloBackup : IModulo
         var notaSync = Nota("Use uma pasta do OneDrive, Google Drive ou Dropbox nos dois computadores. O Assetly guarda lá uma cópia única (protegida pela senha dos backups, se houver), " +
             "envia suas alterações ao fechar e traz as do outro computador ao abrir. Se os dois lados mudarem, você escolhe qual manter. Seus dados não passam por nenhum servidor do Assetly.");
         notaSync.TextWrapping = TextWrapping.Wrap;
-        var cardSync = CardConfiguracao("Sincronização entre computadores (opcional)",
+        var cardSync = CardConfiguracao("Sincronização entre computadores (opcional)", "Usar os mesmos dados em dois computadores por uma pasta da nuvem.",
             UiApoio.Coluna(10, UiApoio.Linha(8, escolherSync, sincronizarAgora, desligarSync), statusSync, notaSync));
 
         var ultimoTexto = new TextBlock

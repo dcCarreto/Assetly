@@ -127,6 +127,6 @@ internal sealed partial class ModuloConfiguracoes
         nota.TextWrapping = TextWrapping.Wrap;
         var botoes = UiApoio.Linha(8, definir, remover);
         botoes.HorizontalAlignment = HorizontalAlignment.Left;
-        return CardConfiguracao("Segundo plano e privacidade", UiApoio.Coluna(10, bandeja, estadoPin, botoes, hello, cifrar, situacaoDisco, nota));
+        return CardConfiguracao("Segundo plano e privacidade", "Bandeja do Windows, PIN de abertura, Windows Hello e cifragem dos documentos.", UiApoio.Coluna(10, bandeja, estadoPin, botoes, hello, cifrar, situacaoDisco, nota));
     }
 }

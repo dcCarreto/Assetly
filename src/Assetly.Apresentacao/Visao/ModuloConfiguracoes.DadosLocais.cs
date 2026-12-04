@@ -38,7 +38,7 @@ internal sealed partial class ModuloConfiguracoes
         var assistente = BotaoSecundario("Assistente de primeiro uso…", () => AssistentePrimeiroUso.Mostrar(_contexto));
         var botoes = UiApoio.Linha(8, exportar, importar, lixeira, historico, assistente);
         botoes.HorizontalAlignment = HorizontalAlignment.Left;
-        return CardConfiguracao("Dados locais", UiApoio.Coluna(12, linhas, nota, botoes));
+        return CardConfiguracao("Dados locais", "Onde ficam o banco de dados e os documentos neste computador.", UiApoio.Coluna(12, linhas, nota, botoes));
     }
 
     private void ExportarJson()

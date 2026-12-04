@@ -54,7 +54,7 @@ internal sealed class ModuloPainel : IModulo
         _horarioVerificacao.Foreground = (Brush)recursos["TextMuted"];
         _horarioVerificacao.VerticalAlignment = VerticalAlignment.Center;
         // Notificar dispara o ciclo completo da tela principal: reprocessa os alertas automáticos e atualiza todos os módulos.
-        var reprocessar = AcoesApoio.BotaoSecundario("Reprocessar alertas", _contexto.NotificarAlteracao);
+        var reprocessar = AcoesApoio.BotaoMais(("Verificar pendências de novo agora", _contexto.NotificarAlteracao, true));
         var direitaCabecalho = UiApoio.Linha(12, _horarioVerificacao, reprocessar);
         var cabecalho = CabecalhoTela("Painel", "Seu patrimônio, o resultado do mês e o que pede atenção — num só lugar.", direitaCabecalho);
         cabecalho.Margin = new Thickness(0, 0, 0, 16);
@@ -155,19 +155,62 @@ internal sealed class ModuloPainel : IModulo
 
         _contadorAcoes.Text = acoes.Count.ToString();
         _painelAcoes.Children.Clear();
-        foreach (var grupo in acoes.GroupBy(a => GrupoPrazo(a.Prazo, hoje)).OrderBy(g => g.Key))
+        // No Painel, só as mais urgentes: a lista inteira (com dezenas de itens) abre numa janela.
+        Listar(_painelAcoes, acoes, hoje, ItensNoPainel);
+        if (acoes.Count > ItensNoPainel)
         {
-            _painelAcoes.Children.Add(TituloGrupo($"{NomesGrupos[grupo.Key]} · {grupo.Count()}"));
-            foreach (var acao in grupo.OrderByDescending(a => a.Severidade).ThenBy(a => a.Prazo ?? DateOnly.MaxValue).ThenBy(a => a.Bem, StringComparer.CurrentCulture))
-            {
-                _painelAcoes.Children.Add(LinhaPrioridade(acao));
-            }
+            var verTodas = AcoesApoio.BotaoSecundario($"Ver todas as {acoes.Count} pendências", () => MostrarTodas(acoes, hoje));
+            verTodas.HorizontalAlignment = HorizontalAlignment.Left;
+            verTodas.Margin = new Thickness(18, 14, 18, 16);
+            _painelAcoes.Children.Add(verTodas);
         }
 
         if (_painelAcoes.Children.Count == 0)
         {
             _painelAcoes.Children.Add(TextoVazio("Nada pendente. Garantias, contas, manutenções e documentos estão em dia."));
         }
+    }
+
+    private const int ItensNoPainel = 6;
+    private Window? _janelaTodas;
+
+    private void Listar(Panel painel, IReadOnlyList<Prioridade> acoes, DateOnly hoje, int limite)
+    {
+        var restantes = limite;
+        foreach (var grupo in acoes.GroupBy(a => GrupoPrazo(a.Prazo, hoje)).OrderBy(g => g.Key))
+        {
+            if (restantes <= 0)
+            {
+                break;
+            }
+
+            painel.Children.Add(TituloGrupo($"{NomesGrupos[grupo.Key]} · {grupo.Count()}"));
+            foreach (var acao in grupo.OrderByDescending(a => a.Severidade).ThenBy(a => a.Prazo ?? DateOnly.MaxValue).ThenBy(a => a.Bem, StringComparer.CurrentCulture)
+                         .Take(restantes))
+            {
+                painel.Children.Add(LinhaPrioridade(acao));
+                restantes--;
+            }
+        }
+    }
+
+    private void MostrarTodas(IReadOnlyList<Prioridade> acoes, DateOnly hoje)
+    {
+        var lista = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        Listar(lista, acoes, hoje, int.MaxValue);
+        var janela = new Window
+        {
+            Title = $"O que fazer agora ({acoes.Count})",
+            Width = 760,
+            Height = Math.Min(760, SystemParameters.WorkArea.Height - 80),
+            WindowStartupLocation = DialogoApoio.Posicao(),
+            Owner = DialogoApoio.DonoDialogo(),
+            ResizeMode = ResizeMode.NoResize
+        };
+        _janelaTodas = janela;
+        janela.Closed += (_, _) => _janelaTodas = null;
+        JanelaEscura.PrepararDialogo(janela, janela.Title, new ScrollViewer { Content = lista, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        DialogoApoio.ExibirModal(janela);
     }
 
     // ------------------------------------------------------------------ indicadores
@@ -587,7 +630,11 @@ internal sealed class ModuloPainel : IModulo
         };
         borda.MouseEnter += (_, _) => borda.Background = (Brush)Application.Current.Resources["BgSurface1"];
         borda.MouseLeave += (_, _) => borda.Background = Brushes.Transparent;
-        borda.MouseLeftButtonUp += (_, _) => _irParaModulo(modulo);
+        borda.MouseLeftButtonUp += (_, _) =>
+        {
+            _janelaTodas?.Close();
+            _irParaModulo(modulo);
+        };
         return borda;
     }
 

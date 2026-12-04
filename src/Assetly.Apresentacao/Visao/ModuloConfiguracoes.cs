@@ -62,9 +62,9 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Cor de destaque", corCombo);
         AdicionarCampo(grade, 0, 1, "Densidade da tabela", densidadeCombo);
-        var cardAparencia = CardConfiguracao("Aparência", grade);
+        var cardAparencia = CardConfiguracao("Aparência", "Cor de destaque e densidade das tabelas.", grade);
 
-        var cardModulos = CardConfiguracao("Módulos", _modulosSlot);
+        var cardModulos = CardConfiguracao("Módulos", "Quais aparecem na barra lateral, em que ordem e qual abre primeiro.", _modulosSlot);
 
         var intervaloCombo = Combo(preferenciasIniciais.IntervaloAtualizacao);
         System.Windows.Automation.AutomationProperties.SetName(intervaloCombo, "Intervalo de atualização");
@@ -75,7 +75,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         });
         intervaloCombo.Width = 200;
         intervaloCombo.HorizontalAlignment = HorizontalAlignment.Left;
-        var cardAtualizacao = CardConfiguracao("Atualização dos dados na tela", intervaloCombo);
+        var cardAtualizacao = CardConfiguracao("Atualização dos dados na tela", "De quanto em quanto tempo as telas se atualizam sozinhas.", intervaloCombo);
 
         var cabecalho = CabecalhoTela("Configurações", "Personalize aparência, navegação e comportamento do Assetly.", null);
         cabecalho.Margin = new Thickness(0, 0, 0, 14);
@@ -175,7 +175,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
             };
         }
 
-        return CardConfiguracao("Versão e atualizações", UiApoio.Coluna(10, versao, estado, automatica, botoes));
+        return CardConfiguracao("Versão e atualizações", "A versão instalada e a busca de versões novas.", UiApoio.Coluna(10, versao, estado, automatica, botoes));
     }
 
     private UIElement PainelModulos(ConfiguracaoPreferencias preferencias)

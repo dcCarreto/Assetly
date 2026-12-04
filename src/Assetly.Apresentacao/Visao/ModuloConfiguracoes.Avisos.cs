@@ -66,7 +66,7 @@ internal sealed partial class ModuloConfiguracoes
         var nota = UiApoio.Texto("Quantos dias antes de vencer cada item passa a aparecer em \"O que fazer agora\", em Alertas e nas notificações. 0 = só quando vencer.",
             11.5, FontWeights.Normal, (Brush)recursos["TextMuted"]);
         nota.TextWrapping = TextWrapping.Wrap;
-        return CardConfiguracao("Avisos de vencimento", UiApoio.Coluna(10, nota, grade, botoes));
+        return CardConfiguracao("Avisos de vencimento", "Quantos dias antes de cada prazo o Assetly começa a avisar.", UiApoio.Coluna(10, nota, grade, botoes));
     }
 
     private static TextBox CampoDias(int dias) => CampoTexto("dias", dias.ToString(System.Globalization.CultureInfo.InvariantCulture));
