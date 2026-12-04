@@ -91,9 +91,9 @@ O foco do projeto é simples:
 - Backup manual e automático (diário, semanal ou mensal), **protegido por senha** (AES-256, arquivo único `.assetly`) se você quiser, **teste do backup sem restaurar** e restauração com cópia de segurança do estado anterior.
 - **Sincronização opcional entre computadores** por uma pasta do OneDrive, Google Drive ou Dropbox — sem servidor do Assetly, com escolha de qual versão manter quando os dois lados mudam.
 - **Exportação**: qualquer tabela para CSV (abre direto no Excel) e todos os dados para JSON (que também pode ser importado de volta).
-- Tabelas com busca, filtros, ordenação por coluna e atalhos de teclado.
+- Listas curtas, só com o essencial: um clique abre a **ficha** do registro numa janela, com tudo organizado em seções e as ações dele (a principal em destaque, as raras no `Mais`). Busca, filtros, ordenação por coluna e atalhos de teclado.
 - Visual escuro com as cores da logo, barra lateral com os módulos em grupos (Início, Patrimônio, Dinheiro, Saúde), quatro cores de destaque, densidade das tabelas e módulos reordenáveis/ocultáveis.
-- Cada tela abre com uma faixa de indicadores da área: valor dos bens e depreciação, garantias e licenciamentos a vencer, rentabilidade do aluguel, taxa de poupança, ritmo do orçamento, uso do limite dos cartões, juros a pagar dos empréstimos, retorno da carteira com proventos, DARF e prejuízo a compensar, despesas médicas dedutíveis e a situação do backup — passe o mouse sobre um indicador para ver o texto completo e, nos que não são óbvios, como o número é calculado.
+- Cada tela abre com uma linha de indicadores da área: valor dos bens e depreciação, garantias e licenciamentos a vencer, rentabilidade do aluguel, taxa de poupança, ritmo do orçamento, uso do limite dos cartões, juros a pagar dos empréstimos, retorno da carteira com proventos, DARF e prejuízo a compensar, despesas médicas dedutíveis e a situação do backup — clique num indicador para ver a leitura dele e, nos que não são óbvios, como o número é calculado.
 - Valores em formato brasileiro (`1.234,56`) e totais separados por moeda.
 - Registro local de erros para diagnóstico, sem envio para lugar nenhum.
 - Ambiente de produção local e ambiente de teste isolado com dados fictícios e anexos reais.
@@ -291,13 +291,13 @@ Data e preço são independentes: dá para informar só um deles. Em `Responsáv
 
 Tem a nota fiscal em papel ou a foto dela? Clique em `Preencher pela nota (foto)…` e escolha a imagem: o Assetly lê o QR Code da NFC-e e o texto impresso (OCR do próprio Windows, sem enviar a imagem a lugar nenhum), preenche a data e o valor que encontrar e, ao salvar, anexa a imagem ao bem como nota fiscal. Sempre confira os campos — o OCR pode errar em fotos tremidas ou cupons apagados. Para convênios e gastos de saúde, cadastre a pessoa titular com o tipo **Pessoa (titular)** — esse tipo não gera o alerta de nota fiscal ausente.
 
-Depois de salvo, o bem aparece na tabela. Selecione uma linha (ou clique com o botão direito) para usar as ações:
+Depois de salvo, o bem aparece na lista. Clique nele para abrir a ficha (tudo o que foi cadastrado e o que está ligado ao bem) com as ações — também no botão direito sobre a linha:
 
-- `Detalhes`, `Editar`;
-- `Ativar` (também desarquiva um bem arquivado) e `Manutenção`;
+- `Editar`;
+- `Em manutenção` e `Voltar a usar` (ou `Desarquivar`);
 - `Arquivar`: tira o bem de uso e para de gerar alertas, mas pode ser desfeito;
 - `Descartar`: marca o bem como descartado de forma definitiva, mantendo o histórico;
-- `Excluir`: tira o bem e tudo o que está ligado a ele (garantias, manutenções, documentos e as cópias dos arquivos, convênios, gastos, fichas, contas e alertas). A confirmação mostra quantos registros vão junto. Tudo vai para a `Lixeira` (botão no topo da tela): por 30 dias dá para `Restaurar` o bem inteiro ou `Excluir de vez`; depois disso ele é apagado sozinho.
+- `Excluir`: tira o bem e tudo o que está ligado a ele (garantias, manutenções, documentos e as cópias dos arquivos, convênios, gastos, fichas, contas e alertas). A confirmação mostra quantos registros vão junto. Tudo vai para a `Lixeira` (no `Mais` do topo da tela): por 30 dias dá para `Restaurar` o bem inteiro ou `Excluir de vez`; depois disso ele é apagado sozinho.
 
 Tem uma planilha com seus bens? `Importar planilha…` cadastra todos de uma vez a partir de um CSV com uma linha de títulos — só a coluna `Nome` é obrigatória; `Tipo`, `Status`, `Data de compra`, `Preço`, `Moeda`, `Marca`, `Modelo`, `Número de série`, `Loja`, `Localização`, `Valor atual`, `Responsável` e `Observações` são reconhecidas pelo nome (o CSV exportado pela própria tabela de Bens também serve). Se alguma linha tiver erro, nada é importado e a lista de problemas aparece; linhas iguais a bens já cadastrados são puladas.
 
@@ -358,7 +358,7 @@ No ambiente de teste, os documentos vão para:
 
 Para notas fiscais eletrônicas (NF-e e NFC-e), informe a `Chave de acesso` (44 dígitos, validada pelo dígito verificador) ou clique em `Ler QR Code / OCR da imagem` para preencher chave, link de consulta e data a partir de uma foto da nota. A coluna `Nota eletrônica` mostra o modelo e o número, e `Consultar nota` abre a consulta oficial na Sefaz (pelo link do QR Code ou, sem ele, pelo portal nacional com a chave já copiada).
 
-Clique no nome do arquivo (ou dê duplo clique na linha) para abri-lo; `Mostrar na pasta` abre o Explorador já com o arquivo selecionado. Ao editar um documento, só escolha outro arquivo se quiser substituí-lo — renomear ou mudar o tipo não exige o arquivo. Excluir um documento apaga também a cópia guardada pelo Assetly (o arquivo original nunca é tocado).
+Clique no documento e use `Abrir arquivo` na ficha; `Mostrar na pasta` abre o Explorador já com o arquivo selecionado. Ao editar um documento, só escolha outro arquivo se quiser substituí-lo — renomear ou mudar o tipo não exige o arquivo. Excluir um documento apaga também a cópia guardada pelo Assetly (o arquivo original nunca é tocado).
 
 ### 6. Usar Alertas
 
@@ -478,7 +478,7 @@ O módulo `Patrimônio` mostra quanto os bens em uso custaram, quanto valem hoje
 - **Serviços online**: tudo o que o Assetly pode buscar na internet, num lugar só — cotações e índices (Yahoo Finance, Banco Central), câmbio (Banco Central), tabela FIPE (Parallelum), feriados (BrasilAPI), CEP (ViaCEP) e CNPJ (BrasilAPI). Cada um mostra o que é enviado e a quem, a última consulta, `Obter agora` e a opção de buscar sozinho (liga e desliga a qualquer momento). Tudo desligado por padrão: sem clicar num botão de consulta ou ligar a opção, o Assetly não acessa a internet (fora as atualizações do programa, que têm a própria opção). O botão de cada serviço também fica onde ele é usado: `Buscar` ao lado do CEP (imóveis) e do CNPJ (gastos de saúde, investimentos), `Tabela FIPE` em Automóveis › Veículos e `Atualizar câmbio` em Patrimônio.
 - **Windows Hello**: com um PIN definido, `Desbloquear também com o Windows Hello` pede o rosto, a digital ou o PIN do Windows ao abrir o Assetly; cancelando, o PIN do Assetly continua valendo.
 
-Em `Configurações` você escolhe a cor de destaque, a densidade das tabelas, a ordem e a visibilidade dos módulos na barra lateral (a ordem vale dentro de cada grupo), o módulo que abre ao iniciar e o intervalo de atualização automática. O card `Dados locais` mostra onde ficam o banco, os documentos e o registro de erros, com botões para abrir cada pasta. Ali também ficam `Exportar todos os dados (JSON)…` e `Importar dados (JSON)…` — a importação cria os registros novos e atualiza os que já existem (pelo identificador de cada um), sem apagar nada, e guarda antes uma cópia do estado atual na pasta de segurança; o JSON não traz os arquivos dos documentos (os que não estiverem neste computador ficam como ausentes). Toda tabela tem o botão `Exportar CSV` (exporta exatamente as linhas visíveis, com o filtro e a busca atuais).
+Em `Configurações` você escolhe a cor de destaque, a densidade das tabelas, a ordem e a visibilidade dos módulos na barra lateral (a ordem vale dentro de cada grupo), o módulo que abre ao iniciar e o intervalo de atualização automática. Cada assunto (aparência, módulos, avisos, serviços online, privacidade, dados locais...) é uma linha que abre numa janela. `Dados locais` mostra onde ficam o banco, os documentos e o registro de erros, com botões para abrir cada pasta. Ali também ficam `Exportar todos os dados (JSON)…` e `Importar dados (JSON)…` — a importação cria os registros novos e atualiza os que já existem (pelo identificador de cada um), sem apagar nada, e guarda antes uma cópia do estado atual na pasta de segurança; o JSON não traz os arquivos dos documentos (os que não estiverem neste computador ficam como ausentes). Toda lista tem `Mais › Exportar a lista (CSV)…` (exporta exatamente as linhas visíveis, com o filtro e a busca atuais).
 
 No card `Segundo plano e privacidade`:
 
@@ -498,9 +498,9 @@ Nas telas com tabela:
 | `Delete` | Excluir o registro selecionado (sempre pede confirmação) |
 | `Esc` | Limpar a seleção |
 | `Ctrl+K` | Buscar em tudo (em qualquer tela) |
-| Duplo clique | Editar (ou abrir, em Documentos; detalhes, em Bens e Alertas) |
+| `Enter` ou clique | Abrir a ficha do registro |
 
-Nos formulários, `Enter` salva e `Esc` cancela. Clique no cabeçalho de uma coluna para ordenar a tabela; arraste a borda do cabeçalho para mudar a largura e clique com o botão direito nele para escolher quais colunas aparecem (`Restaurar colunas e larguras` volta ao padrão). Essas escolhas ficam guardadas neste computador. Numa janela estreita, as tabelas de Veículos e Imóveis escondem sozinhas as colunas menos importantes.
+Nos formulários, `Enter` salva e `Esc` cancela. Clique no cabeçalho de uma coluna para ordenar a tabela; arraste a borda do cabeçalho para mudar a largura e clique com o botão direito nele para escolher quais colunas aparecem (`Restaurar colunas e larguras` volta ao padrão). Essas escolhas ficam guardadas neste computador.
 
 ## Ambiente de Teste Completo
 
