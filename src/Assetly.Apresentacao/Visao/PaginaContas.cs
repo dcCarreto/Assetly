@@ -20,8 +20,6 @@ internal sealed class PaginaContas : IPagina
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<ContaLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Contas";
@@ -44,18 +42,8 @@ internal sealed class PaginaContas : IPagina
         ]) { TextoSemRegistros = "Nenhuma conta. Cadastre sua conta corrente, poupança, carteira e cartões com o saldo de hoje — a partir daí o saldo acompanha os lançamentos." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Editar", () => AbrirFormulario(_contexto, Selecionada().Origem, Selecionada().Origem.Tipo)),
-            ("Usar como padrão", () => DefinirPadrao(Selecionada().Origem)),
-            ("Arquivar / reativar", () => Arquivar(Selecionada().Origem))
-        ],
-        [
-            ("Excluir", () => Excluir(Selecionada().Origem))
-        ]);
-
-        Conteudo = TelaComTabela(Titulo, "Onde o dinheiro está: contas, carteira, benefícios e cartões. O saldo segue os lançamentos pagos.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela(Titulo, "Onde o dinheiro está. Clique numa conta para ver saldos, dados do cartão e ações.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(_contexto, null, TipoConta.ContaCorrente),
             () => AbrirFormulario(_contexto, Selecionada().Origem, Selecionada().Origem.Tipo), () => Excluir(Selecionada().Origem));
     }
@@ -71,9 +59,6 @@ internal sealed class PaginaContas : IPagina
         Quantidade = saldos.Count(s => !s.Conta.Arquivada);
 
         var emUso = saldos.Where(s => !s.Conta.Arquivada).ToList();
-        _resumoEsquerda.Text = $"Nas contas: {Formatador.TotalComSinal(emUso.Where(s => !s.Conta.EhCartao).Select(s => (s.Atual, s.Conta.Moeda)))}"
-            + $" · previsto no fim do mês: {Formatador.TotalComSinal(emUso.Where(s => !s.Conta.EhCartao).Select(s => (s.PrevistoFimDoMes, s.Conta.Moeda)))}";
-        _resumoDireita.Text = $"Devido nos cartões: {Formatador.TotalComSinal(emUso.Where(s => s.Conta.EhCartao).Select(s => (-s.Atual, s.Conta.Moeda)))}";
         var contasCorrentes = emUso.Where(s => !s.Conta.EhCartao).ToList();
         var negativas = contasCorrentes.Count(s => s.Atual < 0);
         _indicadores.Mostrar(
@@ -104,11 +89,9 @@ internal sealed class PaginaContas : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(ContaLinha.Nome), Estrela(1.4), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ContaLinha.Status), nameof(ContaLinha.StatusClasse), new DataGridLength(100)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(ContaLinha.Tipo), Estrela(1.4), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Instituição", nameof(ContaLinha.Instituicao), Estrela(1)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Pessoa", nameof(ContaLinha.Titular), new DataGridLength(110), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Saldo hoje", nameof(ContaLinha.Saldo), new DataGridLength(130), nameof(ContaLinha.SaldoOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Fim do mês", nameof(ContaLinha.Previsto), new DataGridLength(130), nameof(ContaLinha.PrevistoOrdenacao)));
-        TabelaApoio.ConfigurarLinhas<ContaLinha>(_tabela, l => l.LinhaClasse, null, l => AbrirFormulario(_contexto, l.Origem, l.Origem.Tipo));
+        TabelaApoio.ConfigurarLinhas<ContaLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     /// <summary>Formulário de conta ou cartão (também usado pela aba Cartões para "Novo cartão").</summary>
@@ -181,6 +164,40 @@ internal sealed class PaginaContas : IPagina
     private static ComboBox ComboDia(int? atual) => ApoioFichas.ComboItens(
         [new ItemValor<int?>(null, "Escolher o dia"), .. Enumerable.Range(1, 31).Select(d => new ItemValor<int?>(d, $"Dia {d}"))],
         d => d == atual);
+
+    private void AbrirFicha(ContaLinha linha)
+    {
+        var conta = linha.Origem;
+        var contas = _contexto.RepositorioContaFinanceira.Listar().ToDictionary(c => c.Id, c => c.Nome);
+        FichaDialogo.Mostrar(new Ficha(conta.Nome, linha.Status, linha.StatusClasse, linha.Saldo,
+                $"{Formatador.TextoEnum(conta.Tipo)}" + (conta.Instituicao.Length > 0 ? $" · {conta.Instituicao}" : string.Empty) + (conta.EhCartao ? " · valor devido hoje" : " · saldo hoje"),
+            [
+                new SecaoFicha("Saldo",
+                [
+                    new CampoFicha("Hoje", linha.Saldo),
+                    new CampoFicha("Previsto no fim do mês", linha.Previsto),
+                    new CampoFicha("Saldo inicial", $"{Formatador.Valor(conta.SaldoInicial, conta.Moeda)} em {Formatador.Data(conta.SaldoInicialEm)}")
+                ]),
+                new SecaoFicha("Cartão de crédito",
+                [
+                    new CampoFicha("Limite", conta.EhCartao && conta.Limite is { } limite ? Formatador.Valor(limite, conta.Moeda) : null),
+                    new CampoFicha("Fecha", conta.EhCartao && conta.DiaFechamento is { } fecha ? $"dia {fecha} de cada mês" : null),
+                    new CampoFicha("Vence", conta.EhCartao && conta.DiaVencimento is { } vence ? $"dia {vence} de cada mês" : null),
+                    new CampoFicha("Paga pela conta", conta.ContaPagamentoId is { } pagadora ? contas.GetValueOrDefault(pagadora) : null)
+                ]),
+                new SecaoFicha("Conta",
+                [
+                    new CampoFicha("Instituição", conta.Instituicao),
+                    new CampoFicha("Pessoa (titular)", linha.Titular),
+                    new CampoFicha("Moeda", conta.Moeda)
+                ])
+            ]),
+            new AcaoFicha("Editar", () => AbrirFormulario(_contexto, conta, conta.Tipo)), [],
+            [
+                new AcaoFicha("Usar como conta padrão", () => DefinirPadrao(conta), !conta.Arquivada && !conta.EhCartao),
+                new AcaoFicha(conta.Arquivada ? "Reativar" : "Arquivar", () => Arquivar(conta))
+            ], new AcaoFicha("Excluir…", () => Excluir(conta)));
+    }
 
     private void DefinirPadrao(ContaFinanceira conta)
     {

@@ -28,8 +28,6 @@ internal sealed class PaginaOrcamento : IPagina
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<OrcamentoLinha> _filtro;
     private readonly ComboBox _mes;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Orçamento";
@@ -61,9 +59,8 @@ internal sealed class PaginaOrcamento : IPagina
         ]) { TextoSemRegistros = "Nenhum orçamento. Defina quanto quer gastar por mês em mercado, restaurantes, combustível... — a família toda ou cada pessoa — e acompanhe aqui." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela, [("Editar", () => AbrirFormulario(Selecionada().Origem.Orcamento))], [("Excluir", () => Excluir(Selecionada()))]);
-        Conteudo = TelaComTabela(Titulo, "Limite mensal por categoria e quanto já foi.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela(Titulo, "Limite mensal por categoria e quanto já foi. Clique numa linha para editar.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Orcamento), () => Excluir(Selecionada()));
     }
 
@@ -76,9 +73,7 @@ internal sealed class PaginaOrcamento : IPagina
         var moeda = ApoioFichas.MoedaPadrao;
         var limite = acompanhamento.Where(a => a.Orcamento.TitularId is null).Sum(a => a.Orcamento.LimiteMensal);
         var gasto = acompanhamento.Where(a => a.Orcamento.TitularId is null).Sum(a => a.Gasto);
-        _resumoEsquerda.Text = $"Família: gasto {Formatador.Valor(gasto, moeda)} de {Formatador.Valor(limite, moeda)} orçados";
         var estourados = acompanhamento.Count(a => a.Situacao == SituacaoOrcamento.Estourado);
-        _resumoDireita.Text = $"{estourados} estourado{(estourados == 1 ? "" : "s")}";
         var hoje = Hoje();
         var mesAtual = mes == InicioMes(hoje);
         var projecao = mesAtual && hoje.Day > 0 ? gasto / hoje.Day * DateTime.DaysInMonth(hoje.Year, hoje.Month) : gasto;
@@ -120,9 +115,8 @@ internal sealed class PaginaOrcamento : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(OrcamentoLinha.Status), nameof(OrcamentoLinha.StatusClasse), new DataGridLength(104)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Limite", nameof(OrcamentoLinha.Limite), new DataGridLength(120), nameof(OrcamentoLinha.LimiteOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Gasto", nameof(OrcamentoLinha.Gasto), new DataGridLength(120), nameof(OrcamentoLinha.GastoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Disponível", nameof(OrcamentoLinha.Disponivel), new DataGridLength(120), nameof(OrcamentoLinha.DisponivelOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Usado", nameof(OrcamentoLinha.Percentual), new DataGridLength(80), nameof(OrcamentoLinha.PercentualOrdenacao)));
-        TabelaApoio.ConfigurarLinhas<OrcamentoLinha>(_tabela, l => l.LinhaClasse, null, l => AbrirFormulario(l.Origem.Orcamento));
+        TabelaApoio.ConfigurarLinhas<OrcamentoLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private void AbrirFormulario(Orcamento? orcamento)
@@ -142,6 +136,19 @@ internal sealed class PaginaOrcamento : IPagina
             _contexto.NotificarAlteracao();
         }
     }
+
+    private void AbrirFicha(OrcamentoLinha linha) =>
+        FichaDialogo.Mostrar(new Ficha(linha.Categoria, linha.Status, linha.StatusClasse, linha.Disponivel, $"disponível no mês · {linha.Percentual} usado",
+            [
+                new SecaoFicha("Este mês",
+                [
+                    new CampoFicha("Limite", linha.Limite),
+                    new CampoFicha("Gasto", linha.Gasto),
+                    new CampoFicha("Disponível", linha.Disponivel),
+                    new CampoFicha("Pessoa", linha.Pessoa)
+                ])
+            ]),
+            new AcaoFicha("Editar", () => AbrirFormulario(linha.Origem.Orcamento)), [], [], new AcaoFicha("Excluir…", () => Excluir(linha)));
 
     private void Excluir(OrcamentoLinha linha)
     {

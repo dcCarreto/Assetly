@@ -19,8 +19,6 @@ internal sealed class PaginaCategorias : IPagina
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<CategoriaLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
 
     public string Titulo => "Categorias";
     public UIElement Conteudo { get; }
@@ -41,19 +39,8 @@ internal sealed class PaginaCategorias : IPagina
         ]);
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Renomear", () => Renomear(Selecionada().Origem)),
-            ("Nova subcategoria", () => Criar(Selecionada().Origem)),
-            ("Ocultar / mostrar", () => Ocultar(Selecionada().Origem)),
-            ("Regras de importação", () => ImportacaoExtratoDialogo.Regras(_contexto))
-        ],
-        [
-            ("Excluir", () => Excluir(Selecionada().Origem))
-        ]);
-
-        Conteudo = TelaComTabela(Titulo, "Como as receitas e despesas são agrupadas nos totais, no orçamento e nos relatórios.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+        Conteudo = TelaComTabela(Titulo, "Como receitas e despesas são agrupadas nos totais, no orçamento e nos relatórios (totais do ano, em reais).", direita,
+            _filtro.Barra, _tabela, null, null, null, [("Regras de importação de extrato…", () => ImportacaoExtratoDialogo.Regras(_contexto), true)]);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => Criar(), () => Renomear(Selecionada().Origem), () => Excluir(Selecionada().Origem));
     }
 
@@ -74,8 +61,6 @@ internal sealed class PaginaCategorias : IPagina
             }
         }
 
-        _resumoEsquerda.Text = $"{todas.Count(c => c.Tipo == TipoCategoria.Despesa && !c.Oculta)} de despesa · {todas.Count(c => c.Tipo == TipoCategoria.Receita && !c.Oculta)} de receita · {todas.Count(c => c.Oculta)} oculta(s)";
-        _resumoDireita.Text = $"Totais de {ano}, em reais";
         _filtro.AtualizarDados(todas.Select(c =>
         {
             var total = totais.GetValueOrDefault(c.Id);
@@ -95,12 +80,10 @@ internal sealed class PaginaCategorias : IPagina
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(CategoriaLinha.Nome), Estrela(1.6), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(CategoriaLinha.Tipo), new DataGridLength(90)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Dentro de", nameof(CategoriaLinha.Principal), Estrela(1), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(CategoriaLinha.Tipo), new DataGridLength(100), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(CategoriaLinha.Status), nameof(CategoriaLinha.StatusClasse), new DataGridLength(96)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Criada por", nameof(CategoriaLinha.Criada), new DataGridLength(96), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("No ano", nameof(CategoriaLinha.NoAno), new DataGridLength(130), nameof(CategoriaLinha.NoAnoOrdenacao)));
-        TabelaApoio.ConfigurarLinhas<CategoriaLinha>(_tabela, _ => "linha-informativa", null, l => Renomear(l.Origem));
+        TabelaApoio.ConfigurarLinhas<CategoriaLinha>(_tabela, _ => "linha-informativa", aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private void Criar(Categoria? dentroDe = null)
@@ -135,6 +118,22 @@ internal sealed class PaginaCategorias : IPagina
         {
             _contexto.NotificarAlteracao();
         }
+    }
+
+    private void AbrirFicha(CategoriaLinha linha)
+    {
+        var categoria = linha.Origem;
+        FichaDialogo.Mostrar(new Ficha(categoria.Nome, linha.Status, linha.StatusClasse, linha.NoAno, $"no ano · categoria de {linha.Tipo.ToLowerInvariant()}",
+            [
+                new SecaoFicha("Categoria",
+                [
+                    new CampoFicha("Tipo", linha.Tipo),
+                    new CampoFicha("Dentro de", linha.Principal),
+                    new CampoFicha("Criada por", linha.Criada)
+                ])
+            ]),
+            new AcaoFicha("Renomear", () => Renomear(categoria)), [new AcaoFicha("Nova subcategoria", () => Criar(categoria))],
+            [new AcaoFicha(categoria.Oculta ? "Mostrar de novo" : "Ocultar", () => Ocultar(categoria))], new AcaoFicha("Excluir…", () => Excluir(categoria)));
     }
 
     private void Renomear(Categoria categoria)

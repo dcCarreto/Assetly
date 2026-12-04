@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using Assetly.Aplicacao.Financeiro;
 using Assetly.Dominio.Financeiro;
@@ -26,8 +26,6 @@ internal sealed class PaginaFaturas : IPagina
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<FaturaLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Cartões";
@@ -48,14 +46,8 @@ internal sealed class PaginaFaturas : IPagina
         ]) { TextoSemRegistros = "Nenhuma fatura. Cadastre um cartão (com os dias de fechamento e vencimento) e lance as compras nele — as faturas aparecem aqui." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Pagar fatura", () => Pagar(Selecionada())),
-            ("Ver compras", () => VerCompras(Selecionada()))
-        ], []);
-
-        Conteudo = TelaComTabela(Titulo, "Faturas dos cartões de crédito: o que fecha, o que vence e o que já foi pago.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela(Titulo, "Faturas dos cartões. Clique numa fatura para ver as compras e pagar.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => PaginaContas.AbrirFormulario(_contexto, null, TipoConta.CartaoCredito), () => Pagar(Selecionada()), null);
     }
 
@@ -67,12 +59,8 @@ internal sealed class PaginaFaturas : IPagina
         var faturas = cartoes.SelectMany(c => LivroCaixa.Faturas(c, movimentos, hoje).Select(f => (Cartao: c, Fatura: f))).ToList();
 
         var aPagar = faturas.Where(f => f.Fatura.Status is StatusFatura.Fechada or StatusFatura.Vencida).ToList();
-        _resumoEsquerda.Text = $"Fechadas a pagar: {Formatador.TotalComSinal(aPagar.Select(f => (f.Fatura.Restante, f.Cartao.Moeda)))}"
-            + $" · em aberto (ainda somando): {Formatador.TotalComSinal(faturas.Where(f => f.Fatura.Status == StatusFatura.Aberta).Select(f => (f.Fatura.Total, f.Cartao.Moeda)))}";
         var comLimite = cartoes.Where(c => c.Limite is not null && !c.Arquivada).ToList();
         var devido = comLimite.ToDictionary(c => c.Id, c => -LivroCaixa.Saldo(c, movimentos, DateOnly.MaxValue));
-        _resumoDireita.Text = comLimite.Count == 0 ? string.Empty
-            : "Limite livre: " + string.Join(" · ", comLimite.Select(c => $"{c.Nome} {Formatador.Valor(c.Limite!.Value - devido[c.Id], c.Moeda)}"));
 
         var vencidas = faturas.Count(f => f.Fatura.Status == StatusFatura.Vencida);
         var limiteTotal = comLimite.Where(c => c.Moeda == ApoioFichas.MoedaPadrao).Sum(c => c.Limite!.Value);
@@ -102,13 +90,11 @@ internal sealed class PaginaFaturas : IPagina
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Cartão", nameof(FaturaLinha.Cartao), Estrela(1.4), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(FaturaLinha.Status), nameof(FaturaLinha.StatusClasse), new DataGridLength(100)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Fecha em", nameof(FaturaLinha.Fechamento), new DataGridLength(100)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(FaturaLinha.Vencimento), new DataGridLength(100), nameof(FaturaLinha.VencimentoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Total", nameof(FaturaLinha.Total), new DataGridLength(124), nameof(FaturaLinha.TotalOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Pago", nameof(FaturaLinha.Pago), new DataGridLength(124)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Falta", nameof(FaturaLinha.Restante), new DataGridLength(124), nameof(FaturaLinha.RestanteOrdenacao)));
-        TabelaApoio.ConfigurarLinhas<FaturaLinha>(_tabela, l => l.LinhaClasse, null, VerCompras);
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(FaturaLinha.Status), nameof(FaturaLinha.StatusClasse), new DataGridLength(100)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(FaturaLinha.Vencimento), new DataGridLength(110), nameof(FaturaLinha.VencimentoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Total", nameof(FaturaLinha.Total), new DataGridLength(130), nameof(FaturaLinha.TotalOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Falta pagar", nameof(FaturaLinha.Restante), new DataGridLength(130), nameof(FaturaLinha.RestanteOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<FaturaLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private void Pagar(FaturaLinha linha)
@@ -133,13 +119,25 @@ internal sealed class PaginaFaturas : IPagina
         }
     }
 
-    private void VerCompras(FaturaLinha linha)
+    private void AbrirFicha(FaturaLinha linha)
     {
         var moeda = linha.Conta.Moeda;
-        var compras = linha.Origem.Movimentos.Select(m =>
-            $"{Formatador.Data(m.Data)}   {Formatador.Valor(ValorComSinal(m), moeda),14}   {m.Descricao}{(m.TotalParcelas is { } total ? $" ({m.Parcela}/{total})" : string.Empty)}");
-        var texto = linha.Origem.Movimentos.Count == 0 ? "Nenhuma compra neste ciclo." : string.Join("\n", compras);
-        MostrarInformacao($"Fatura {linha.Cartao} — vence {linha.Vencimento}",
-            $"{texto}\n\nTotal {linha.Total} · pago {linha.Pago} · falta {linha.Restante}");
+        var compras = linha.Origem.Movimentos.OrderBy(m => m.Data).Select(m =>
+            $"{Formatador.Data(m.Data)}  ·  {m.Descricao}{(m.TotalParcelas is { } total ? $" ({m.Parcela}/{total})" : string.Empty)}  ·  {Formatador.Valor(ValorComSinal(m), moeda)}");
+        FichaDialogo.Mostrar(new Ficha($"Fatura {linha.Cartao}", linha.Status, linha.StatusClasse, linha.Restante,
+                $"falta pagar · vence {linha.Vencimento} · fecha {linha.Fechamento}",
+            [
+                new SecaoFicha("Valores",
+                [
+                    new CampoFicha("Total", linha.Total),
+                    new CampoFicha("Pago", linha.Pago),
+                    new CampoFicha("Falta pagar", linha.Restante),
+                    new CampoFicha("Fecha em", linha.Fechamento),
+                    new CampoFicha("Vence em", linha.Vencimento)
+                ]),
+                new SecaoFicha($"Compras do ciclo ({linha.Origem.Movimentos.Count})", [],
+                    linha.Origem.Movimentos.Count == 0 ? "Nenhuma compra neste ciclo." : string.Join(Environment.NewLine, compras))
+            ]),
+            linha.Origem.Restante > 0 ? new AcaoFicha("Pagar fatura…", () => Pagar(linha)) : null, [], [], null);
     }
 }

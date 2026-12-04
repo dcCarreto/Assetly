@@ -28,8 +28,6 @@ internal sealed class PaginaLancamentos : IPagina
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<LancamentoLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Lançamentos";
@@ -41,19 +39,6 @@ internal sealed class PaginaLancamentos : IPagina
         _contexto = contexto;
         ConfigurarTabela();
         var (direita, busca) = CabecalhoBuscaCriacao("Buscar por descrição, categoria, conta ou pessoa", "Novo lançamento", () => AbrirFormulario(null));
-        busca.Width = 160;
-        var importar = BotaoSecundario("Importar extrato", () => ImportacaoExtratoDialogo.Mostrar(_contexto));
-        importar.ToolTip = "Lê o extrato do banco ou do cartão (OFX ou CSV), mostra o que é novo e sugere as categorias. Importar de novo não duplica.";
-        InserirNoCabecalho(direita, 1, importar);
-        var codigo = BotaoSecundario("Boleto ou Pix", () =>
-        {
-            if (CodigoPagamentoDialogo.Pedir() is { } sugestao)
-            {
-                AbrirFormulario(null, sugestao);
-            }
-        });
-        codigo.ToolTip = "Cola a linha digitável do boleto ou o Pix copia e cola (ou lê da foto) e já preenche valor, vencimento e descrição.";
-        InserirNoCabecalho(direita, 2, codigo);
 
         _filtro = new FiltroTabela<LancamentoLinha>(_tabela, l => l.Id, l => $"{l.Descricao} {l.Categoria} {l.Conta} {l.Titular} {l.Origem}",
         [
@@ -68,18 +53,18 @@ internal sealed class PaginaLancamentos : IPagina
         ]) { TextoSemRegistros = "Nada lançado ainda. Cadastre suas contas na aba Contas e lance receitas, despesas e transferências — as contas de veículos, imóveis, manutenções, abastecimentos e gastos de saúde já aparecem aqui sozinhas." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Pagar", () => Pagar(Selecionada().Movimento)),
-            ("Desfazer pagamento", () => DesfazerPagamento(Selecionada().Movimento)),
-            ("Editar", () => Editar(Selecionada().Movimento))
-        ],
-        [
-            ("Excluir", () => Excluir(Selecionada().Movimento))
-        ]);
-
-        Conteudo = TelaComTabela(Titulo, "Entradas, saídas e transferências de todas as contas.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela(Titulo, "Clique num lançamento para pagar, editar ou anexar o comprovante.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores,
+            [
+                ("Lançar por boleto ou Pix (copia e cola ou foto)…", () =>
+                {
+                    if (CodigoPagamentoDialogo.Pedir() is { } sugestao)
+                    {
+                        AbrirFormulario(null, sugestao);
+                    }
+                }, true),
+                ("Importar extrato do banco ou cartão (OFX, CSV)…", () => ImportacaoExtratoDialogo.Mostrar(_contexto), true)
+            ]);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => Editar(Selecionada().Movimento), () => Excluir(Selecionada().Movimento));
     }
 
@@ -98,17 +83,11 @@ internal sealed class PaginaLancamentos : IPagina
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(LancamentoLinha.Data), new DataGridLength(96), nameof(LancamentoLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(LancamentoLinha.Status), nameof(LancamentoLinha.StatusClasse), new DataGridLength(100)));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(LancamentoLinha.Status), nameof(LancamentoLinha.StatusClasse), new DataGridLength(100)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(LancamentoLinha.Descricao), Estrela(2), 150, estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(LancamentoLinha.Categoria), Estrela(1.3), 110, estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(LancamentoLinha.Conta), Estrela(1.2), 100));
-        var pessoa = TabelaApoio.ColunaTexto("Pessoa", nameof(LancamentoLinha.Titular), new DataGridLength(110), estiloBase: "CelulaSecundariaStyle");
-        _tabela.Columns.Add(pessoa);
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(LancamentoLinha.Valor), new DataGridLength(124), nameof(LancamentoLinha.ValorOrdenacao)));
-        var origem = TabelaApoio.ColunaTexto("Origem", nameof(LancamentoLinha.Origem), new DataGridLength(120), estiloBase: "CelulaSecundariaStyle");
-        _tabela.Columns.Add(origem);
-        TabelaApoio.ColunasOpcionais(_tabela, origem, pessoa);
-        TabelaApoio.ConfigurarLinhas<LancamentoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => Editar(l.Movimento));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(LancamentoLinha.Valor), new DataGridLength(130), nameof(LancamentoLinha.ValorOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<LancamentoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private IReadOnlyList<LancamentoLinha> ConstruirLinhas(IReadOnlyList<MovimentoFinanceiro> movimentos)
@@ -123,10 +102,8 @@ internal sealed class PaginaLancamentos : IPagina
         var receitas = doMes.Where(m => m.Tipo == TipoLancamento.Receita).Select(m => (m.Valor, m.Moeda)).ToList();
         var despesas = doMes.Where(m => m.Tipo == TipoLancamento.Despesa).Select(m => (m.Valor, m.Moeda)).ToList();
         var resultado = receitas.Concat(despesas.Select(d => (-d.Valor, d.Moeda)));
-        _resumoEsquerda.Text = $"Este mês: receitas {Formatador.TotalComSinal(receitas)} · despesas {Formatador.TotalComSinal(despesas)} · resultado {Formatador.TotalComSinal(resultado)}";
         var abertos = movimentos.Where(m => m.PagoEm is null).ToList();
         var atrasados = abertos.Count(m => m.StatusEm(hoje) == StatusLancamento.Atrasado);
-        _resumoDireita.Text = $"{abertos.Count} em aberto · {atrasados} atrasado{(atrasados == 1 ? "" : "s")}";
         var resultadoReais = receitas.Where(r => r.Moeda == ApoioFichas.MoedaPadrao).Sum(r => r.Valor) - despesas.Where(d => d.Moeda == ApoioFichas.MoedaPadrao).Sum(d => d.Valor);
         var receitasReais = receitas.Where(r => r.Moeda == ApoioFichas.MoedaPadrao).Sum(r => r.Valor);
         _indicadores.Mostrar(
@@ -150,6 +127,38 @@ internal sealed class PaginaLancamentos : IPagina
                 m.Titular is { } titular ? nomeBem(titular) : Formatador.TextoOuTraco(null), Formatador.Valor(ValorComSinal(m), m.Moeda),
                 Origem(m.Origem), m);
         }).ToList();
+    }
+
+    private void AbrirFicha(LancamentoLinha linha)
+    {
+        var m = linha.Movimento;
+        var pagavel = m.Origem is OrigemMovimento.Lancamento or OrigemMovimento.DespesaBem;
+        var proprio = m.Origem == OrigemMovimento.Lancamento;
+        var vinculo = new Dominio.Documento.VinculoDocumento(Dominio.Documento.TipoVinculoDocumento.Lancamento, m.Id);
+        var editar = new AcaoFicha(proprio ? "Editar" : "Conta, categoria e pessoa…", () => Editar(m), m.Origem != OrigemMovimento.Investimento);
+        var pagar = pagavel && m.PagoEm is null;
+        FichaDialogo.Mostrar(new Ficha(m.Descricao, linha.Status, linha.StatusClasse, linha.Valor, $"{linha.Categoria} · {linha.Conta}",
+            [
+                new SecaoFicha("Lançamento",
+                [
+                    new CampoFicha(m.PagoEm is null ? "Vence em" : "Data", linha.Data),
+                    new CampoFicha("Pago em", Formatador.Data(m.PagoEm)),
+                    new CampoFicha("Tipo", Formatador.TextoEnum(m.Tipo)),
+                    new CampoFicha("Conta", linha.Conta),
+                    new CampoFicha("Categoria", linha.Categoria),
+                    new CampoFicha("Pessoa", linha.Titular),
+                    new CampoFicha("Parcela", m.TotalParcelas is { } total ? $"{m.Parcela} de {total}" : null),
+                    new CampoFicha("Repete", m.Recorrente ? "todo mês" : null),
+                    new CampoFicha("Vem de", proprio ? null : linha.Origem)
+                ])
+            ]),
+            pagar ? new AcaoFicha("Pagar…", () => Pagar(m)) : editar, pagar ? [editar] : [],
+            [
+                new AcaoFicha("Anexar comprovante…", () => ComprovanteApoio.Anexar(_contexto, m.Bem ?? m.Titular, vinculo, m.Descricao), proprio),
+                new AcaoFicha("Ver comprovante", () => ComprovanteApoio.Abrir(_contexto, vinculo), proprio),
+                new AcaoFicha("", null),
+                new AcaoFicha("Desfazer pagamento", () => DesfazerPagamento(m), pagavel && m.PagoEm is not null)
+            ], proprio ? new AcaoFicha("Excluir…", () => Excluir(m)) : null);
     }
 
     private ContextMenu MenuContexto(LancamentoLinha linha)

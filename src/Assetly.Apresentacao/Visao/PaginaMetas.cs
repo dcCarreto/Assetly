@@ -27,8 +27,6 @@ internal sealed class PaginaMetas : IPagina
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<MetaLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Metas";
@@ -47,9 +45,8 @@ internal sealed class PaginaMetas : IPagina
         ]) { TextoSemRegistros = "Nenhuma meta. Crie uma (reserva de emergência, viagem, entrada do apartamento) e, se quiser, ligue a uma conta: o saldo dela vira o progresso." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela, [("Editar / atualizar guardado", () => AbrirFormulario(Selecionada().Origem.Meta))], [("Excluir", () => Excluir(Selecionada()))]);
-        Conteudo = TelaComTabela(Titulo, "Objetivos de dinheiro guardado e quanto falta por mês para chegar no prazo.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela(Titulo, "Objetivos de dinheiro guardado. Clique numa meta para ver quanto guardar por mês.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Meta), () => Excluir(Selecionada()));
     }
 
@@ -60,8 +57,6 @@ internal sealed class PaginaMetas : IPagina
         var contas = _contexto.RepositorioContaFinanceira.Listar().ToDictionary(c => c.Id, c => c.Nome);
         var moeda = ApoioFichas.MoedaPadrao;
         var andamento = progresso.Where(p => !p.Atingida).ToList();
-        _resumoEsquerda.Text = $"{andamento.Count} em andamento · guardar por mês: {Formatador.Valor(andamento.Sum(p => p.PorMes ?? 0), moeda)}";
-        _resumoDireita.Text = $"{progresso.Count(p => p.Atingida)} atingida(s)";
         var guardado = andamento.Sum(p => p.Atual);
         var alvo = andamento.Sum(p => p.Meta.ValorAlvo);
         var atrasadas = andamento.Count(p => p.PrazoVencido);
@@ -91,12 +86,9 @@ internal sealed class PaginaMetas : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Meta", nameof(MetaLinha.Nome), Estrela(1.5), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(MetaLinha.Status), nameof(MetaLinha.StatusClasse), new DataGridLength(116)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Guardado", nameof(MetaLinha.Atual), new DataGridLength(124), nameof(MetaLinha.AtualOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Alvo", nameof(MetaLinha.Alvo), new DataGridLength(124), nameof(MetaLinha.AlvoOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("%", nameof(MetaLinha.Percentual), new DataGridLength(64), nameof(MetaLinha.PercentualOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Prazo", nameof(MetaLinha.Prazo), new DataGridLength(100), nameof(MetaLinha.PrazoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Por mês", nameof(MetaLinha.PorMes), new DataGridLength(116)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(MetaLinha.Conta), Estrela(1), estiloBase: "CelulaSecundariaStyle"));
-        TabelaApoio.ConfigurarLinhas<MetaLinha>(_tabela, l => l.LinhaClasse, null, l => AbrirFormulario(l.Origem.Meta));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Prazo", nameof(MetaLinha.Prazo), new DataGridLength(110), nameof(MetaLinha.PrazoOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<MetaLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private void AbrirFormulario(Meta? meta)
@@ -122,6 +114,20 @@ internal sealed class PaginaMetas : IPagina
             _contexto.NotificarAlteracao();
         }
     }
+
+    private void AbrirFicha(MetaLinha linha) =>
+        FichaDialogo.Mostrar(new Ficha(linha.Nome, linha.Status, linha.StatusClasse, linha.Atual, $"guardado de {linha.Alvo} ({linha.Percentual})",
+            [
+                new SecaoFicha("Progresso",
+                [
+                    new CampoFicha("Guardado", linha.Atual),
+                    new CampoFicha("Alvo", linha.Alvo),
+                    new CampoFicha("Prazo", linha.Prazo),
+                    new CampoFicha("Guardar por mês", linha.PorMes),
+                    new CampoFicha("Conta", linha.Conta)
+                ])
+            ]),
+            new AcaoFicha("Editar ou atualizar guardado", () => AbrirFormulario(linha.Origem.Meta)), [], [], new AcaoFicha("Excluir…", () => Excluir(linha)));
 
     private void Excluir(MetaLinha linha)
     {

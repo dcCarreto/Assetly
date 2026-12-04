@@ -25,8 +25,6 @@ internal sealed class PaginaEmprestimos : IPagina
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<EmprestimoLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Empréstimos";
@@ -45,16 +43,8 @@ internal sealed class PaginaEmprestimos : IPagina
         ]) { TextoSemRegistros = "Nenhum empréstimo. Cadastre financiamentos (carro, imóvel), empréstimos e consignados: as parcelas entram em Lançamentos com juros e saldo devedor." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Ver parcelas", () => VerCronograma(Selecionada().Origem)),
-            ("Editar", () => AbrirFormulario(Selecionada().Origem.Emprestimo))
-        ],
-        [
-            ("Excluir", () => Excluir(Selecionada()))
-        ]);
-        Conteudo = TelaComTabela(Titulo, "Saldo devedor, juros e próximas parcelas.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela(Titulo, "Saldo devedor, juros e parcelas. Clique num empréstimo para ver o contrato e as próximas parcelas.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionada().Origem.Emprestimo), () => Excluir(Selecionada()));
     }
 
@@ -65,8 +55,6 @@ internal sealed class PaginaEmprestimos : IPagina
         var situacao = _contexto.Emprestimos().Situacao();
         var moeda = ApoioFichas.MoedaPadrao;
         var abertos = situacao.Where(s => !s.Quitado).ToList();
-        _resumoEsquerda.Text = $"Saldo devedor: {Formatador.Valor(abertos.Sum(s => s.SaldoDevedor), moeda)} · parcelas por mês: {Formatador.Valor(abertos.Sum(s => s.Proxima?.Valor ?? 0), moeda)}";
-        _resumoDireita.Text = $"Juros ainda a pagar: {Formatador.Valor(abertos.Sum(s => s.JurosTotais - s.JurosPagos), moeda)}";
         var proxima = abertos.Where(s => s.Proxima is not null).MinBy(s => s.Proxima!.Vencimento);
         _indicadores.Mostrar(
             new Indicador("Saldo devedor", Formatador.Valor(abertos.Sum(s => s.SaldoDevedor), moeda), $"{abertos.Count} contrato(s) em aberto"),
@@ -98,17 +86,10 @@ internal sealed class PaginaEmprestimos : IPagina
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Empréstimo", nameof(EmprestimoLinha.Descricao), Estrela(1.4), 130, estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(EmprestimoLinha.Status), nameof(EmprestimoLinha.StatusClasse), new DataGridLength(130)));
-        var credor = TabelaApoio.ColunaTexto("Credor", nameof(EmprestimoLinha.Credor), Estrela(1), 90, estiloBase: "CelulaSecundariaStyle");
-        _tabela.Columns.Add(credor);
-        var sistema = TabelaApoio.ColunaTexto("Sistema", nameof(EmprestimoLinha.Sistema), new DataGridLength(130), estiloBase: "CelulaSecundariaStyle");
-        _tabela.Columns.Add(sistema);
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Pagas", nameof(EmprestimoLinha.Parcelas), new DataGridLength(70)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Próxima parcela", nameof(EmprestimoLinha.Proxima), new DataGridLength(190)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Saldo devedor", nameof(EmprestimoLinha.Saldo), new DataGridLength(130), nameof(EmprestimoLinha.SaldoOrdenacao)));
-        var juros = TabelaApoio.ColunaNumero("Juros pagos", nameof(EmprestimoLinha.Juros), new DataGridLength(190));
-        _tabela.Columns.Add(juros);
-        TabelaApoio.ColunasOpcionais(_tabela, juros, sistema, credor);
-        TabelaApoio.ConfigurarLinhas<EmprestimoLinha>(_tabela, l => l.LinhaClasse, null, l => VerCronograma(l.Origem));
+        TabelaApoio.ConfigurarLinhas<EmprestimoLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private void AbrirFormulario(Emprestimo? emprestimo)
@@ -186,6 +167,30 @@ internal sealed class PaginaEmprestimos : IPagina
         {
             _contexto.NotificarAlteracao();
         }
+    }
+
+    private void AbrirFicha(EmprestimoLinha linha)
+    {
+        var s = linha.Origem;
+        var moeda = ApoioFichas.MoedaPadrao;
+        var proximas = s.Cronograma.Where(p => p.Numero > s.Pagas).Take(6)
+            .Select(p => $"{p.Numero}ª  ·  {Formatador.Data(p.Vencimento)}  ·  {Formatador.Valor(p.Valor, moeda)}  (juros {Formatador.Valor(p.Juros, moeda)})");
+        FichaDialogo.Mostrar(new Ficha(linha.Descricao, linha.Status, linha.StatusClasse, linha.Saldo,
+                $"saldo devedor · {Formatador.TextoEnum(s.Emprestimo.Tipo)}" + (s.Emprestimo.Credor is { Length: > 0 } credor ? $" com {credor}" : string.Empty),
+            [
+                new SecaoFicha("Contrato",
+                [
+                    new CampoFicha("Sistema e taxa", linha.Sistema),
+                    new CampoFicha("Parcelas pagas", linha.Parcelas),
+                    new CampoFicha("Próxima parcela", linha.Proxima),
+                    new CampoFicha("Valor financiado", Formatador.Valor(s.Emprestimo.ValorFinanciado, moeda)),
+                    new CampoFicha("Juros pagos", linha.Juros),
+                    new CampoFicha("Juros a pagar", Formatador.Valor(s.JurosTotais - s.JurosPagos, moeda))
+                ]),
+                new SecaoFicha("Próximas parcelas", [], s.Quitado ? null : string.Join(Environment.NewLine, proximas))
+            ]),
+            new AcaoFicha("Editar", () => AbrirFormulario(s.Emprestimo)), [], [new AcaoFicha("Ver todas as parcelas…", () => VerCronograma(s))],
+            new AcaoFicha("Excluir…", () => Excluir(linha)));
     }
 
     private static void VerCronograma(SituacaoEmprestimo situacao)
