@@ -29,6 +29,12 @@ internal sealed class FiltroTabela<T> where T : class
 
     internal FrameworkElement Barra { get; }
 
+    /// <summary>Índice do chip selecionado (a ordem de <c>opcoes</c>).</summary>
+    internal int Selecionado => _filtroSelecionado;
+
+    /// <summary>Todas as linhas carregadas, sem filtro nem busca.</summary>
+    internal IReadOnlyList<T> Todos => _mestre;
+
     /// <summary>O que a tabela mostra quando ainda não há nenhum registro: o que vai ali e como começar.</summary>
     internal string TextoSemRegistros { get; init; } = "Nenhum registro ainda. Use o botão de criar, no topo da tela.";
 

@@ -9,9 +9,12 @@ using static Assetly.Apresentacao.Visao.LayoutApoio;
 
 namespace Assetly.Apresentacao.Visao;
 
+/// <summary>Linha da lista: a principal em negrito com as subcategorias recuadas logo abaixo; <paramref name="Grupo"/> diz a relação
+/// ("3 subcategorias" na principal, "em Alimentação" na subcategoria) para a linha se explicar mesmo fora da ordem (busca, filtros).</summary>
 internal sealed record CategoriaLinha(
-    CategoriaId Id, string Nome, string Tipo, string Principal, string Criada, string Status, string StatusClasse, string NoAno, decimal NoAnoOrdenacao,
-    Categoria Origem);
+    CategoriaId Id, string Nome, string Grupo, string Tipo, string Principal, string Criada, string Status, string StatusClasse,
+    string Usos, int UsosOrdenacao, string NoAno, decimal NoAnoOrdenacao, FontWeight Peso, Thickness Recuo, string TextoBusca,
+    IReadOnlyList<Categoria> Subcategorias, Categoria Origem);
 
 /// <summary>Categorias de receita e despesa: as do sistema (já ligadas às contas de veículos, imóveis, saúde...) e as do usuário.</summary>
 internal sealed class PaginaCategorias : IPagina
@@ -27,19 +30,20 @@ internal sealed class PaginaCategorias : IPagina
     {
         _contexto = contexto;
         ConfigurarTabela();
-        var (direita, busca) = CabecalhoBuscaCriacao("Buscar categoria", "Nova categoria", () => Criar());
+        var (direita, busca) = CabecalhoBuscaCriacao("Buscar categoria ou subcategoria", "Nova categoria", () => Criar());
 
-        _filtro = new FiltroTabela<CategoriaLinha>(_tabela, l => l.Id, l => $"{l.Nome} {l.Principal}",
+        _filtro = new FiltroTabela<CategoriaLinha>(_tabela, l => l.Id, l => l.TextoBusca,
         [
             new("Despesas", l => l.Origem.Tipo == TipoCategoria.Despesa && !l.Origem.Oculta),
             new("Receitas", l => l.Origem.Tipo == TipoCategoria.Receita && !l.Origem.Oculta),
-            new("Usadas este ano", l => l.NoAnoOrdenacao != 0),
+            new("Sem uso no ano", l => l.UsosOrdenacao == 0 && !l.Origem.Oculta),
             new("Ocultas", l => l.Origem.Oculta),
             new("Todas", _ => true)
-        ]);
+        ]) { TextoSemRegistros = "Nenhuma categoria. Crie uma com \"Nova categoria\"." };
         _filtro.ConectarBusca(busca);
 
-        Conteudo = TelaComTabela(Titulo, "Como receitas e despesas são agrupadas nos totais, no orçamento e nos relatórios (totais do ano, em reais).", direita,
+        Conteudo = TelaComTabela(Titulo,
+            $"Principais em negrito, subcategorias recuadas. O total da principal já soma as subcategorias (valores de {Hoje().Year}).", direita,
             _filtro.Barra, _tabela, null, null, null, [("Regras de importação de extrato…", () => ImportacaoExtratoDialogo.Regras(_contexto), true)]);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => Criar(), () => Renomear(Selecionada().Origem), () => Excluir(Selecionada().Origem));
     }
@@ -49,25 +53,39 @@ internal sealed class PaginaCategorias : IPagina
         var ano = Hoje().Year;
         var todas = _contexto.RepositorioCategoria.Listar();
         var porId = todas.ToDictionary(c => c.Id);
-        // Total do ano em reais, somando a subcategoria também na principal.
+        // Total e quantidade de lançamentos do ano, somando a subcategoria também na principal. Os usos contam qualquer moeda.
         var totais = new Dictionary<CategoriaId, decimal>();
-        foreach (var m in _contexto.LivroCaixa().Movimentos().Where(m => m.Data.Year == ano && m.Moeda == ApoioFichas.MoedaPadrao && m.Categoria is not null))
+        var usos = new Dictionary<CategoriaId, int>();
+        foreach (var m in _contexto.LivroCaixa().Movimentos().Where(m => m.Data.Year == ano && m.Categoria is not null))
         {
             var id = m.Categoria!.Value;
-            totais[id] = totais.GetValueOrDefault(id) + m.Valor;
-            if (porId.TryGetValue(id, out var categoria) && categoria.PaiId is { } pai)
+            var pai = porId.TryGetValue(id, out var categoria) ? categoria.PaiId : null;
+            foreach (var alvo in pai is { } p ? [id, p] : new[] { id })
             {
-                totais[pai] = totais.GetValueOrDefault(pai) + m.Valor;
+                usos[alvo] = usos.GetValueOrDefault(alvo) + 1;
+                if (m.Moeda == ApoioFichas.MoedaPadrao)
+                {
+                    totais[alvo] = totais.GetValueOrDefault(alvo) + m.Valor;
+                }
             }
         }
 
+        var filhas = todas.Where(c => c.PaiId is not null).ToLookup(c => c.PaiId!.Value);
         _filtro.AtualizarDados(todas.Select(c =>
         {
             var total = totais.GetValueOrDefault(c.Id);
-            return new CategoriaLinha(c.Id, c.PaiId is null ? c.Nome : $"   {c.Nome}", Formatador.TextoEnum(c.Tipo),
-                c.PaiId is { } pai && porId.TryGetValue(pai, out var principal) ? principal.Nome : Formatador.TextoOuTraco(null),
-                c.Sistema ? "Assetly" : "Você", c.Oculta ? "Oculta" : "Em uso", c.Oculta ? "etiqueta-arquivado" : "etiqueta-ativa",
-                Formatador.Valor(total, ApoioFichas.MoedaPadrao), total, c);
+            var quantidade = usos.GetValueOrDefault(c.Id);
+            var subcategorias = filhas[c.Id].OrderBy(f => f.Nome, StringComparer.CurrentCulture).ToList();
+            var principal = c.PaiId is { } pai && porId.TryGetValue(pai, out var p) ? p : null;
+            var grupo = (c.Oculta ? "oculta · " : string.Empty) + (principal is not null ? $"em {principal.Nome}"
+                : subcategorias.Count switch { 0 => "sem subcategorias", 1 => "1 subcategoria", var n => $"{n} subcategorias" });
+            // A principal também é achada pelo nome das subcategorias, e a subcategoria pelo da principal.
+            var busca = string.Join(' ', subcategorias.Select(f => f.Nome).Prepend(principal?.Nome ?? string.Empty).Prepend(c.Nome));
+            return new CategoriaLinha(c.Id, c.Nome, grupo, Formatador.TextoEnum(c.Tipo), principal?.Nome ?? Formatador.TextoOuTraco(null),
+                c.Sistema ? "Assetly" : "Você", c.Oculta ? "Oculta" : string.Empty, "etiqueta-arquivado",
+                quantidade == 0 ? "—" : quantidade.ToString(System.Globalization.CultureInfo.CurrentCulture), quantidade,
+                total == 0 ? "—" : Formatador.Valor(total, ApoioFichas.MoedaPadrao), total,
+                principal is null ? FontWeights.SemiBold : FontWeights.Normal, new Thickness(principal is null ? 0 : 22, 0, 0, 0), busca, subcategorias, c);
         })
         // Principal seguida das suas subcategorias.
         .OrderBy(l => l.Origem.Tipo).ThenBy(l => l.Origem.PaiId is { } pai && porId.TryGetValue(pai, out var p) ? p.Nome : l.Origem.Nome, StringComparer.CurrentCulture)
@@ -79,17 +97,22 @@ internal sealed class PaginaCategorias : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(CategoriaLinha.Nome), Estrela(1.6), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(CategoriaLinha.Tipo), new DataGridLength(100), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(CategoriaLinha.Status), nameof(CategoriaLinha.StatusClasse), new DataGridLength(96)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("No ano", nameof(CategoriaLinha.NoAno), new DataGridLength(130), nameof(CategoriaLinha.NoAnoOrdenacao)));
+        var nome = TabelaApoio.ColunaTexto("Categoria", nameof(CategoriaLinha.Nome), Estrela(1.4), estiloBase: "CelulaDestaqueStyle");
+        nome.ElementStyle.Setters.Add(new Setter(TextBlock.FontWeightProperty, new System.Windows.Data.Binding(nameof(CategoriaLinha.Peso))));
+        nome.ElementStyle.Setters.Add(new Setter(FrameworkElement.MarginProperty, new System.Windows.Data.Binding(nameof(CategoriaLinha.Recuo))));
+        nome.CanUserSort = false; // ordenar por nome desfaria o agrupamento principal → subcategorias
+        _tabela.Columns.Add(nome);
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Grupo", nameof(CategoriaLinha.Grupo), Estrela(1), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Lançamentos no ano", nameof(CategoriaLinha.Usos), new DataGridLength(150), nameof(CategoriaLinha.UsosOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Total no ano", nameof(CategoriaLinha.NoAno), new DataGridLength(140), nameof(CategoriaLinha.NoAnoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<CategoriaLinha>(_tabela, _ => "linha-informativa", aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private void Criar(Categoria? dentroDe = null)
     {
         var principal = dentroDe is { PaiId: { } pai } ? _contexto.RepositorioCategoria.Listar().FirstOrDefault(c => c.Id == pai) : dentroDe;
-        var tipo = Combo(principal?.Tipo ?? TipoCategoria.Despesa);
+        // Quem está vendo as receitas quer criar uma receita.
+        var tipo = Combo(principal?.Tipo ?? (_filtro.Selecionado == 1 ? TipoCategoria.Receita : TipoCategoria.Despesa));
         tipo.IsEnabled = principal is null;
         var nome = CampoTexto("Nome", null);
         var pais = new ComboBox { Style = (Style)Application.Current.Resources["ComboDialogoStyle"], HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -100,7 +123,7 @@ internal sealed class PaginaCategorias : IPagina
                 .Where(c => c.PaiId is null && c.Tipo == ValorEnum<TipoCategoria>(tipo) && !c.Oculta)
                 .OrderBy(c => c.Nome, StringComparer.CurrentCulture)
                 .Select(c => new ItemValor<CategoriaId?>(c.Id, c.Nome))
-                .Prepend(new ItemValor<CategoriaId?>(null, "(nenhuma — é uma categoria principal)"))
+                .Prepend(new ItemValor<CategoriaId?>(null, "Nenhuma: é uma categoria principal"))
                 .ToList();
             pais.ItemsSource = itens;
             pais.SelectedItem = itens.FirstOrDefault(i => i.Valor == principal?.Id) ?? itens[0];
@@ -110,10 +133,12 @@ internal sealed class PaginaCategorias : IPagina
         PreencherPais();
 
         var grade = GradeFormulario();
+        nome.Tag = principal is null ? "Ex.: Pets" : $"Ex.: uma parte de {principal.Nome}";
+        pais.ToolTip = "Escolha uma categoria para criar uma subcategoria dela (ex.: Pets › Veterinário). Subcategorias somam no total da principal, no orçamento e nos relatórios.";
         AdicionarCampo(grade, 0, 0, "Nome *", nome);
         AdicionarCampo(grade, 0, 1, "Tipo *", tipo);
-        AdicionarCampo(grade, 1, 0, "Dentro de", pais, ocupaLinhaToda: true);
-        if (MostrarFormulario("Nova categoria", grade,
+        AdicionarCampo(grade, 1, 0, "Fica dentro de", pais, ocupaLinhaToda: true);
+        if (MostrarFormulario(principal is null ? "Nova categoria" : $"Nova subcategoria de {principal.Nome}", grade,
                 () => _contexto.GerenciarCategorias().Criar(nome.Text, ValorEnum<TipoCategoria>(tipo), (pais.SelectedItem as ItemValor<CategoriaId?>)?.Valor), 560))
         {
             _contexto.NotificarAlteracao();
@@ -123,16 +148,24 @@ internal sealed class PaginaCategorias : IPagina
     private void AbrirFicha(CategoriaLinha linha)
     {
         var categoria = linha.Origem;
-        FichaDialogo.Mostrar(new Ficha(categoria.Nome, linha.Status, linha.StatusClasse, linha.NoAno, $"no ano · categoria de {linha.Tipo.ToLowerInvariant()}",
+        var principal = categoria.PaiId is null;
+        var subcategorias = _filtro.Todos.Where(l => l.Origem.PaiId == categoria.Id).ToList();
+        var usos = linha.UsosOrdenacao switch { 0 => "nenhum lançamento no ano", 1 => "1 lançamento no ano", var n => $"{n} lançamentos no ano" };
+        var subtitulo = $"{usos} · {(principal ? "categoria principal" : $"subcategoria de {linha.Principal}")} de {linha.Tipo.ToLowerInvariant()}" +
+            (principal && subcategorias.Count > 0 ? ", já somando as subcategorias" : string.Empty);
+        FichaDialogo.Mostrar(new Ficha(categoria.Nome, linha.Status, linha.StatusClasse, Formatador.Valor(linha.NoAnoOrdenacao, ApoioFichas.MoedaPadrao), subtitulo,
             [
                 new SecaoFicha("Categoria",
                 [
                     new CampoFicha("Tipo", linha.Tipo),
                     new CampoFicha("Dentro de", linha.Principal),
                     new CampoFicha("Criada por", linha.Criada)
-                ])
+                ]),
+                new SecaoFicha("Subcategorias (total no ano)", subcategorias.Select(s => new CampoFicha(s.Nome + (s.Origem.Oculta ? " (oculta)" : string.Empty),
+                    Formatador.Valor(s.NoAnoOrdenacao, ApoioFichas.MoedaPadrao))).ToList(),
+                    principal && subcategorias.Count == 0 ? "Nenhuma ainda. Use \"Nova subcategoria\" para separar os gastos desta categoria (ex.: Alimentação › Delivery)." : null)
             ]),
-            new AcaoFicha("Renomear", () => Renomear(categoria)), [new AcaoFicha("Nova subcategoria", () => Criar(categoria))],
+            new AcaoFicha("Renomear", () => Renomear(categoria)), [new AcaoFicha(principal ? "Nova subcategoria" : $"Nova subcategoria de {linha.Principal}", () => Criar(categoria))],
             [new AcaoFicha(categoria.Oculta ? "Mostrar de novo" : "Ocultar", () => Ocultar(categoria))], new AcaoFicha("Excluir…", () => Excluir(categoria)));
     }
 
