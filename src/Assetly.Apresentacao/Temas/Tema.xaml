@@ -250,6 +250,20 @@
         </Style.Triggers>
     </Style>
 
+    <!-- Botão sem moldura (só realça ao passar o mouse): indicadores clicáveis da linha de resumo. -->
+    <Style x:Key="BotaoTextoStyle" TargetType="Button" BasedOn="{StaticResource BotaoBaseStyle}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource BgSurface1}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- ============================================================
          Abas internas e chips de filtro
          ============================================================ -->

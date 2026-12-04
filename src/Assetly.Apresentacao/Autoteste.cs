@@ -240,9 +240,10 @@ internal static class Autoteste
         bens.AbrirDialogoBem(contexto.ListarBens().Executar().First(b => b.ResponsavelId is not null));
         documentos.AbrirDialogoDocumento(null);
         documentos.AbrirDialogoDocumento(contexto.ListarDocumentos().Executar().First(d => !string.IsNullOrEmpty(d.ChaveAcesso)));
-        if (abertos != 4)
+        bens.AbrirFicha(contexto.ListarBens().Executar().First(b => b.ResponsavelId is not null));
+        if (abertos != 5)
         {
-            throw new InvalidOperationException($"esperados 4 formulários, abertos {abertos}");
+            throw new InvalidOperationException($"esperados 4 formulários e 1 ficha, abertos {abertos}");
         }
 
         // O formulário de criação de cada tela, pelo próprio botão "Novo…"/"Nova…" (só esses: "Exportar" e "Relatório"

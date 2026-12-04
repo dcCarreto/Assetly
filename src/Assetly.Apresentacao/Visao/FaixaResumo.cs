@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -7,69 +7,58 @@ namespace Assetly.Apresentacao.Visao;
 /// <summary>Um número da faixa: rótulo, valor e a leitura dele (na cor do status, quando há um).</summary>
 internal sealed record Indicador(string Rotulo, string Valor, string? Leitura = null, string? Status = null, string? Dica = null);
 
-/// <summary>Faixa de indicadores no topo das telas de tabela: os números que importam na área, lidos antes da lista.
-/// Cada módulo preenche em <c>Atualizar</c> com <see cref="Mostrar"/>.</summary>
+/// <summary>Linha de indicadores no topo das telas de tabela: os números que importam na área, numa linha só e discreta
+/// ("Bens em uso 10 · Valem hoje R$ 693 mil"). O clique num número abre a explicação dele em modal, em vez de espremer
+/// leitura e dica embaixo de cada valor. Cada módulo preenche em <c>Atualizar</c> com <see cref="Mostrar"/>.</summary>
 internal sealed class FaixaResumo
 {
-    private readonly Grid _grade = new();
+    private readonly WrapPanel _linha = new();
 
-    internal Border Raiz { get; }
+    internal FrameworkElement Raiz => _linha;
 
     internal FaixaResumo()
     {
-        Raiz = new Border
-        {
-            Style = (Style)Application.Current.Resources["CardPanelStyle"],
-            Padding = new Thickness(0, 14, 0, 14),
-            Margin = new Thickness(0, 0, 0, 14),
-            Child = _grade
-        };
+        _linha.Margin = new Thickness(-10, -4, 0, 12);
     }
 
     internal void Mostrar(params Indicador[] itens)
     {
         var recursos = Application.Current.Resources;
-        _grade.Children.Clear();
-        _grade.ColumnDefinitions.Clear();
-        for (var i = 0; i < itens.Length; i++)
+        _linha.Children.Clear();
+        foreach (var item in itens)
         {
-            var item = itens[i];
-            _grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var rotulo = new TextBlock { Text = item.Rotulo, Style = (Style)recursos["RotuloKpiStyle"], TextTrimming = TextTrimming.CharacterEllipsis };
-            var valor = new TextBlock
+            var conteudo = new StackPanel { Orientation = Orientation.Horizontal };
+            if (item.Status is not null and not "StatusOk")
             {
-                Text = item.Valor,
-                FontFamily = (FontFamily)recursos["FontDisplay"],
-                FontSize = 20,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)recursos["TextTitle"],
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(0, 3, 0, 1)
-            };
-            var coluna = new StackPanel { Children = { rotulo, valor } };
-            if (item.Leitura is not null)
-            {
-                coluna.Children.Add(new TextBlock
+                conteudo.Children.Add(new Border
                 {
-                    Text = item.Leitura,
-                    FontSize = 11.5,
-                    Foreground = (Brush)recursos[item.Status is null or "StatusOk" ? "TextMuted" : item.Status + "Text"],
-                    TextTrimming = TextTrimming.CharacterEllipsis
+                    Width = 7,
+                    Height = 7,
+                    CornerRadius = new CornerRadius(3.5),
+                    Background = (Brush)recursos[item.Status + "Border"],
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 7, 0)
                 });
             }
 
-            var celula = new Border
+            conteudo.Children.Add(new TextBlock { Text = item.Rotulo, Foreground = (Brush)recursos["TextSecondary"], VerticalAlignment = VerticalAlignment.Center });
+            conteudo.Children.Add(new TextBlock
             {
-                BorderBrush = (Brush)recursos["CardBorder"],
-                BorderThickness = new Thickness(i == 0 ? 0 : 1, 0, 0, 0),
-                Padding = new Thickness(20, 0, 16, 0),
-                Child = coluna,
-                // Texto completo na dica: em janela estreita valor e leitura são cortados com reticências.
-                ToolTip = string.Join(Environment.NewLine, new[] { $"{item.Rotulo}: {item.Valor}", item.Leitura, item.Dica }.Where(t => !string.IsNullOrEmpty(t))),
-                Background = Brushes.Transparent
-            };
-            Grid.SetColumn(celula, i);
-            _grade.Children.Add(celula);
+                Text = item.Valor,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 14,
+                Foreground = (Brush)recursos[item.Status is null or "StatusOk" ? "TextTitle" : item.Status + "Text"],
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(7, 0, 0, 0)
+            });
+            var botao = new Button { Style = (Style)recursos["BotaoTextoStyle"], Content = conteudo, Margin = new Thickness(0, 0, 6, 0) };
+            System.Windows.Automation.AutomationProperties.SetName(botao, $"{item.Rotulo}: {item.Valor}");
+            botao.Click += (_, _) => Explicar(item);
+            _linha.Children.Add(botao);
         }
     }
+
+    private static void Explicar(Indicador item) =>
+        FichaDialogo.Mostrar(new Ficha(item.Rotulo, null, null, item.Valor, item.Leitura, [new SecaoFicha("Como ler este número", [], item.Dica)]),
+            new AcaoFicha("Fechar", () => { }), [], [], null);
 }

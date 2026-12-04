@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -135,8 +135,8 @@ internal sealed partial class ModuloBackup : IModulo
         aviso.Raiz.Margin = new Thickness(0);
         // Os quatro pontos que decidem se os dados estão protegidos, lidos de uma vez antes dos cards.
         var indicadores = new FaixaResumo();
-        indicadores.Raiz.Margin = new Thickness(0);
         var cartoes = UiApoio.Coluna(14, aviso.Raiz, indicadores.Raiz, cardDestino, cardAuto, cardSenha, cardSync, cardRestaurar);
+        indicadores.Raiz.Margin = new Thickness(-10, 10, 0, 0);
 
         var raiz = new Grid { Margin = UiApoio.MargemPagina };
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

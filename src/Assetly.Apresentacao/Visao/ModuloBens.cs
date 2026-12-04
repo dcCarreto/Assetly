@@ -16,9 +16,8 @@ internal sealed class ModuloBens : IModulo
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<BemLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
+    private readonly DataGridColumn _colunaFoto = TabelaApoio.ColunaImagem("Foto", nameof(BemLinha.Foto), 54);
     private int _contador;
 
     public string Titulo => "Bens";
@@ -32,12 +31,7 @@ internal sealed class ModuloBens : IModulo
         _contexto = contexto;
         ConfigurarTabela();
 
-        var (criacao, busca) = CabecalhoBuscaCriacao("Buscar por nome, tipo, marca, nº de série, local ou observações", "Novo bem", () => AbrirDialogoBem(null));
-        var direita = UiApoio.Linha(10,
-            BotaoSecundario("Importar…", AbrirMenuImportacao),
-            BotaoSecundario("Lixeira", () => LixeiraDialogo.Mostrar(_contexto)),
-            BotaoSecundario("Imprimir…", AbrirMenuImpressao),
-            criacao);
+        var (direita, busca) = CabecalhoBuscaCriacao("Buscar por nome, tipo, marca, nº de série, local ou observações", "Novo bem", () => AbrirDialogoBem(null));
 
         _filtro = new FiltroTabela<BemLinha>(_tabela, l => l.Id, l => $"{l.Nome} {l.Tipo} {l.Responsavel} {l.Observacoes} {l.Origem.Inventario.Marca} {l.Origem.Inventario.Modelo} " +
             $"{l.Origem.Inventario.NumeroSerie} {l.Origem.Inventario.Loja} {l.Origem.Inventario.Localizacao} {Aplicacao.CasoDeUso.Impressos.CodigoEtiqueta(l.Id)}",
@@ -52,22 +46,18 @@ internal sealed class ModuloBens : IModulo
         ]) { TextoSemRegistros = "Nenhum bem cadastrado. Clique em \"Novo bem\" ou use \"Importar planilha…\" para trazer vários de uma vez." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
+        Conteudo = TelaComTabela("Bens", "Clique num bem para ver a ficha completa e as ações.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores,
         [
-            ("Detalhes", MostrarDetalhesBem),
-            ("Editar", () => AbrirDialogoBem(SelecionadoAtual().Origem)),
-            ("Ficha", () => ImprimirFicha(SelecionadoAtual().Origem)),
-            ("Ativar", () => AlterarStatusBem(StatusBem.Ativo)),
-            ("Manutenção", () => AlterarStatusBem(StatusBem.EmManutencao))
-        ],
-        [
-            ("Arquivar", () => AlterarStatusBem(StatusBem.Arquivado)),
-            ("Descartar", () => AlterarStatusBem(StatusBem.Descartado)),
-            ("Excluir", () => ExcluirBem(SelecionadoAtual().Origem))
+            ("Importar nota fiscal eletrônica (XML)…", () => ImportacaoApoio.ImportarNotaXml(_contexto), true),
+            ("Importar planilha de bens (CSV)…", () => ImportacaoApoio.ImportarCsvBens(_contexto), true),
+            ("", null, true),
+            ("Imprimir inventário para o seguro…", () =>
+                ImpressaoApoio.Imprimir(ImpressaoApoio.Inventario(_contexto.Impressos().Inventario(ContextoApoio.Hoje())), "Inventário"), true),
+            ("Imprimir etiquetas com QR dos bens em uso…", () => ImprimirEtiquetas(null), true),
+            ("", null, true),
+            ("Lixeira…", () => LixeiraDialogo.Mostrar(_contexto), true)
         ]);
-
-        Conteudo = TelaComTabela("Bens", "Inventário dos ativos, status de uso e valor de compra.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoBem(null),
             () => AbrirDialogoBem(SelecionadoAtual().Origem),
@@ -80,7 +70,10 @@ internal sealed class ModuloBens : IModulo
     {
         var bens = _contexto.ListarBens().Executar();
         _contador = bens.Count(b => b.Tipo != TipoBem.Pessoa);
-        _filtro.AtualizarDados(ConstruirLinhas(bens));
+        var linhas = ConstruirLinhas(bens);
+        // Sem nenhuma foto cadastrada, a coluna seria só um espaço vazio à esquerda dos nomes.
+        _colunaFoto.Visibility = linhas.Any(l => l.Foto is not null) ? Visibility.Visible : Visibility.Collapsed;
+        _filtro.AtualizarDados(linhas);
     }
 
     private BemLinha SelecionadoAtual() => Selecionado<BemLinha>(_tabela, "Selecione um bem.");
@@ -88,15 +81,14 @@ internal sealed class ModuloBens : IModulo
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaImagem("Foto", nameof(BemLinha.Foto), 54));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Nome", nameof(BemLinha.Nome), Estrela(1.9), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(BemLinha.Status), nameof(BemLinha.StatusClasse), new DataGridLength(134)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(BemLinha.Tipo), new DataGridLength(150)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Compra", nameof(BemLinha.Compra), new DataGridLength(104), nameof(BemLinha.CompraOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(BemLinha.Valor), new DataGridLength(132), nameof(BemLinha.ValorOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Responsável", nameof(BemLinha.Responsavel), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Observações", nameof(BemLinha.Observacoes), Estrela(2.2), estiloBase: "CelulaSecundariaStyle"));
-        TabelaApoio.ConfigurarLinhas<BemLinha>(_tabela, l => l.LinhaClasse, l => MenuContextoBem(l.Origem), l => MostrarDetalhesBem(l.Origem));
+        _tabela.Columns.Add(_colunaFoto);
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Nome", nameof(BemLinha.Nome), Estrela(2), estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(BemLinha.Status), nameof(BemLinha.StatusClasse), new DataGridLength(140)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(BemLinha.Tipo), Estrela(1), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Comprado em", nameof(BemLinha.Compra), new DataGridLength(120), nameof(BemLinha.CompraOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Pago", nameof(BemLinha.Valor), new DataGridLength(140), nameof(BemLinha.ValorOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<BemLinha>(_tabela, l => l.LinhaClasse, l => MenuContextoBem(l.Origem),
+            aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l.Origem)));
     }
 
     private IReadOnlyList<BemLinha> ConstruirLinhas(IReadOnlyList<Bem> bens)
@@ -105,14 +97,12 @@ internal sealed class ModuloBens : IModulo
         var ativos = itens.Count(b => b.Status == StatusBem.Ativo);
         var emManutencao = itens.Count(b => b.Status == StatusBem.EmManutencao);
         var emUso = itens.Where(b => b.Status is StatusBem.Ativo or StatusBem.EmManutencao);
-        _resumoEsquerda.Text = $"{itens.Count} bens · {ativos} ativos · {emManutencao} em manutenção";
-        _resumoDireita.Text = $"Valor dos bens em uso {Formatador.Total(emUso.Select(b => b.PrecoCompra))}";
         var patrimonio = _contexto.CalcularPatrimonio().Executar(DateOnly.FromDateTime(DateTime.Today));
         var semNota = _contexto.ListarAlertas().Executar().Count(a => a.EstaAcionavel() && a.Tipo == TipoAlerta.DocumentoAusente);
         var foraDeUso = itens.Count - ativos - emManutencao;
         _indicadores.Mostrar(
             new Indicador("Bens em uso", (ativos + emManutencao).ToString(), $"{emManutencao} em manutenção · {foraDeUso} fora de uso", emManutencao > 0 ? "StatusAviso" : null),
-            new Indicador("Pago pelos bens em uso", Formatador.Total(emUso.Select(b => b.PrecoCompra)), patrimonio.SemPreco > 0 ? $"{patrimonio.SemPreco} sem preço de compra" : "preço de compra somado"),
+            new Indicador("Pagos", Formatador.Total(emUso.Select(b => b.PrecoCompra)), patrimonio.SemPreco > 0 ? $"{patrimonio.SemPreco} sem preço de compra" : "preço de compra somado"),
             new Indicador("Valem hoje (estimativa)", Formatador.Reais(patrimonio.ValorAtual),
                 patrimonio.ValorCompra == 0 ? "—" : $"{1 - patrimonio.PercentualDepreciado:P0} da compra · depreciação {Formatador.Reais(patrimonio.Depreciacao)}",
                 Dica: "Depreciação linear por tipo de bem, ou o valor informado/tabela FIPE quando houver. O detalhamento está em Patrimônio."),
@@ -149,7 +139,7 @@ internal sealed class ModuloBens : IModulo
     {
         var menu = new ContextMenu();
         menu.Items.Add(ItemMenu("Editar", () => AbrirDialogoBem(bem)));
-        menu.Items.Add(ItemMenu("Detalhes", () => MostrarDetalhesBem(bem)));
+        menu.Items.Add(ItemMenu("Abrir ficha", () => AbrirFicha(bem)));
         menu.Items.Add(ItemMenu("Imprimir ficha (seguro, boletim de ocorrência)…", () => ImprimirFicha(bem), bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(ItemMenu("Imprimir etiqueta com QR…", () => ImprimirEtiquetas([bem.Id]), bem.Tipo != TipoBem.Pessoa));
         menu.Items.Add(new Separator());
@@ -201,27 +191,6 @@ internal sealed class ModuloBens : IModulo
             MostrarInformacao("Ganho de capital", $"Ganho de {Formatador.Valor(ganho.Ganho, "BRL")}: imposto estimado de {Formatador.Valor(ganho.Imposto, "BRL")}, DARF " +
                 $"{Aplicacao.CasoDeUso.GanhoCapital.CodigoDarf} até {Formatador.Data(ganho.Vencimento)}. Confira no programa GCAP da Receita.");
         }
-    }
-
-    private void AbrirMenuImportacao()
-    {
-        var menu = new ContextMenu();
-        menu.Items.Add(ItemMenu("Nota fiscal eletrônica (XML do e-mail da loja)…", () => ImportacaoApoio.ImportarNotaXml(_contexto)));
-        menu.Items.Add(ItemMenu("Planilha de bens (CSV)…", () => ImportacaoApoio.ImportarCsvBens(_contexto)));
-        menu.PlacementTarget = Conteudo;
-        menu.IsOpen = true;
-    }
-
-    private void AbrirMenuImpressao()
-    {
-        var menu = new ContextMenu();
-        menu.Items.Add(ItemMenu("Inventário para o seguro (por cômodo)…", () =>
-            ImpressaoApoio.Imprimir(ImpressaoApoio.Inventario(_contexto.Impressos().Inventario(ContextoApoio.Hoje())), "Inventário")));
-        menu.Items.Add(ItemMenu("Etiquetas com QR dos bens em uso…", () => ImprimirEtiquetas(null)));
-        var selecionado = _tabela.SelectedItem as BemLinha;
-        menu.Items.Add(ItemMenu("Ficha do bem selecionado…", () => ImprimirFicha(selecionado!.Origem), selecionado is not null && !EhPessoa(selecionado)));
-        menu.PlacementTarget = Conteudo;
-        menu.IsOpen = true;
     }
 
     private void ImprimirFicha(Bem bem) =>
@@ -392,8 +361,6 @@ internal sealed class ModuloBens : IModulo
         }
     }
 
-    private void AlterarStatusBem(StatusBem status) => AlterarStatusBem(SelecionadoAtual().Origem, status);
-
     private void AlterarStatusBem(Bem bem, StatusBem status)
     {
         if (bem.Tipo == TipoBem.Pessoa && status != StatusBem.Ativo)
@@ -444,43 +411,72 @@ internal sealed class ModuloBens : IModulo
         _contexto.NotificarAlteracao();
     }
 
-    private void MostrarDetalhesBem() => MostrarDetalhesBem(SelecionadoAtual().Origem);
-
-    private void MostrarDetalhesBem(Bem bem)
+    /// <summary>Ficha do bem em modal: tudo o que a lista não mostra, em seções, e as ações dele no rodapé.</summary>
+    internal void AbrirFicha(Bem bem)
     {
-        var garantias = _contexto.RepositorioGarantia.ListarPorBem(bem.Id).Count;
-        var manutencoes = _contexto.RepositorioManutencao.ListarPorBem(bem.Id).Count;
-        var documentos = _contexto.RepositorioDocumento.ListarPorBem(bem.Id).Count;
-        var convenios = _contexto.RepositorioSaude.ListarPorBem(bem.Id).Count;
-        var gastos = _contexto.RepositorioGastoSaude.ListarPorBem(bem.Id).Count;
-        var alertas = _contexto.RepositorioAlerta.ListarPorBem(bem.Id).Count(a => a.Status != StatusAlerta.Resolvido);
+        static string Quantos(int n) => n == 0 ? string.Empty : n.ToString();
+        var pessoa = bem.Tipo == TipoBem.Pessoa;
+        var hoje = ContextoApoio.Hoje();
+        var estimado = Depreciacao.ValorEstimado(bem, hoje);
+        var ficha = new Ficha(bem.Nome.Valor, Formatador.TextoEnum(bem.Status), Formatador.ClasseEtiqueta(bem.Status),
+            pessoa || estimado is null ? null : Formatador.Dinheiro(estimado),
+            pessoa ? "Pessoa da família" : $"{Formatador.TextoEnum(bem.Tipo)} · {(estimado is null ? "sem preço de compra" : bem.ValorInformado is null ? "valor estimado hoje" : $"valor informado em {Formatador.Data(bem.ValorInformadoEm)}")}",
+        [
+            new SecaoFicha("Identificação",
+            [
+                new CampoFicha("Marca e modelo", $"{bem.Inventario.Marca} {bem.Inventario.Modelo}".Trim()),
+                new CampoFicha("Número de série", bem.Inventario.NumeroSerie),
+                new CampoFicha("Onde fica", bem.Inventario.Localizacao),
+                new CampoFicha("Responsável", NomeResponsavel(bem)),
+                new CampoFicha("Código da etiqueta", pessoa ? null : Aplicacao.CasoDeUso.Impressos.CodigoEtiqueta(bem.Id))
+            ]),
+            new SecaoFicha("Compra e valor",
+            [
+                new CampoFicha("Comprado em", Formatador.Data(bem.CompradoEm)),
+                new CampoFicha("Loja", bem.Inventario.Loja),
+                new CampoFicha("Preço pago", Formatador.Dinheiro(bem.PrecoCompra)),
+                new CampoFicha(bem.ValorInformado is null ? "Vale hoje (estimativa)" : "Vale hoje (informado)", pessoa ? null : Formatador.Dinheiro(estimado)),
+                new CampoFicha("Depreciação própria", bem.TaxaDepreciacao is { } taxa ? $"{taxa:P0} ao ano" : null)
+            ]),
+            new SecaoFicha("Ligado a este bem",
+            [
+                new CampoFicha("Garantias", Quantos(_contexto.RepositorioGarantia.ListarPorBem(bem.Id).Count)),
+                new CampoFicha("Manutenções", Quantos(_contexto.RepositorioManutencao.ListarPorBem(bem.Id).Count)),
+                new CampoFicha("Documentos", Quantos(_contexto.RepositorioDocumento.ListarPorBem(bem.Id).Count)),
+                new CampoFicha("Convênios", Quantos(_contexto.RepositorioSaude.ListarPorBem(bem.Id).Count)),
+                new CampoFicha("Gastos de saúde", Quantos(_contexto.RepositorioGastoSaude.ListarPorBem(bem.Id).Count)),
+                new CampoFicha("Abastecimentos", Quantos(_contexto.RepositorioAbastecimento.ListarPorBem(bem.Id).Count)),
+                new CampoFicha("Despesas e contas", Quantos(_contexto.RepositorioDespesa.ListarPorBem(bem.Id).Count)),
+                new CampoFicha("Alertas abertos", Quantos(_contexto.RepositorioAlerta.ListarPorBem(bem.Id).Count(a => a.Status != StatusAlerta.Resolvido)))
+            ]),
+            new SecaoFicha("Observações", [], bem.Observacoes)
+        ]);
 
-        var mensagem = $"""
-            Nome: {bem.Nome.Valor}
-            Tipo: {Formatador.TextoEnum(bem.Tipo)}
-            Status: {Formatador.TextoEnum(bem.Status)}
-            Marca / modelo: {Formatador.TextoOuTraco($"{bem.Inventario.Marca} {bem.Inventario.Modelo}".Trim())}
-            Número de série: {Formatador.TextoOuTraco(bem.Inventario.NumeroSerie)}
-            Localização: {Formatador.TextoOuTraco(bem.Inventario.Localizacao)}
-            Compra: {Formatador.Data(bem.CompradoEm)} {(bem.Inventario.Loja.Length > 0 ? "· " + bem.Inventario.Loja : string.Empty)}
-            Valor: {Formatador.Dinheiro(bem.PrecoCompra)}
-            {(bem.ValorInformado is null ? "Valor estimado hoje" : $"Valor informado em {Formatador.Data(bem.ValorInformadoEm)}")}: {Formatador.Dinheiro(Depreciacao.ValorEstimado(bem, ContextoApoio.Hoje()))}
-            Responsável: {NomeResponsavel(bem)}
-            Observações: {Formatador.TextoOuTraco(bem.Observacoes)}
+        var secundarias = new List<AcaoFicha>();
+        if (!pessoa && bem.Status == StatusBem.Ativo)
+        {
+            secundarias.Add(new AcaoFicha("Em manutenção", () => AlterarStatusBem(bem, StatusBem.EmManutencao)));
+        }
+        else if (bem.Status is StatusBem.EmManutencao or StatusBem.Arquivado)
+        {
+            secundarias.Add(new AcaoFicha(bem.Status == StatusBem.Arquivado ? "Desarquivar" : "Voltar a usar", () => AlterarStatusBem(bem, StatusBem.Ativo)));
+        }
 
-            Garantias: {garantias}
-            Manutenções: {manutencoes}
-            Documentos: {documentos}
-            Convênios: {convenios}
-            Gastos de saúde: {gastos}
-            Abastecimentos: {_contexto.RepositorioAbastecimento.ListarPorBem(bem.Id).Count}
-            Despesas/contas: {_contexto.RepositorioDespesa.ListarPorBem(bem.Id).Count}
-            Alertas abertos: {alertas}
-            """;
-        MostrarInformacao("Detalhes do bem", mensagem);
+        var emUso = bem.Status is StatusBem.Ativo or StatusBem.EmManutencao;
+        FichaDialogo.Mostrar(ficha, new AcaoFicha("Editar", () => AbrirDialogoBem(bem)), secundarias,
+        [
+            new AcaoFicha("Imprimir ficha (seguro, boletim de ocorrência)…", () => ImprimirFicha(bem), !pessoa),
+            new AcaoFicha("Imprimir etiqueta com QR…", () => ImprimirEtiquetas([bem.Id]), !pessoa),
+            new AcaoFicha("Histórico de alterações…", () =>
+                HistoricoDialogo.Mostrar(_contexto, $"Histórico: {bem.Nome.Valor}", _contexto.RepositorioHistorico.Listar(bem: bem.Id))),
+            new AcaoFicha("", null),
+            new AcaoFicha("Registrar venda…", () => RegistrarVenda(bem), !pessoa && bem.Status != StatusBem.Descartado),
+            new AcaoFicha("Arquivar", () => AlterarStatusBem(bem, StatusBem.Arquivado), !pessoa && emUso),
+            new AcaoFicha("Descartar", () => AlterarStatusBem(bem, StatusBem.Descartado), !pessoa && bem.Status != StatusBem.Descartado)
+        ], new AcaoFicha("Excluir…", () => ExcluirBem(bem)));
     }
-    private string NomeResponsavel(Bem bem) =>
-        bem.ResponsavelId is { } id ? _contexto.RepositorioBem.BuscarPorId(id)?.Nome.Valor ?? "—" : "—";
+    private string? NomeResponsavel(Bem bem) =>
+        bem.ResponsavelId is { } id ? _contexto.RepositorioBem.BuscarPorId(id)?.Nome.Valor : null;
 
     /// <summary>Pessoas cadastradas (tipo "Pessoa") que podem ser responsáveis pelo bem — modo família.</summary>
     private ComboBox ComboResponsavel(Bem? bem)

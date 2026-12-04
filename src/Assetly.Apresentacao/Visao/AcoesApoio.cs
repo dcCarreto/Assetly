@@ -81,6 +81,32 @@ internal static class AcoesApoio
         return botao;
     }
 
+    /// <summary>Botão "Mais ▾": guarda as ações pouco usadas num menu em vez de enfileirar botões. Item sem ação = separador.</summary>
+    internal static Button BotaoMais(params (string Texto, Action? Acao, bool Habilitado)[] itens)
+    {
+        var botao = new Button { Content = "Mais  ▾", Style = (Style)Application.Current.Resources["BotaoSecundarioStyle"] };
+        System.Windows.Automation.AutomationProperties.SetName(botao, "Mais ações");
+        botao.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { PlacementTarget = botao, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            foreach (var (texto, acao, habilitado) in itens)
+            {
+                if (acao is null)
+                {
+                    menu.Items.Add(new Separator());
+                    continue;
+                }
+
+                var item = new MenuItem { Header = texto, IsEnabled = habilitado };
+                item.Click += (_, _) => ExecutarComTratamento(acao);
+                menu.Items.Add(item);
+            }
+
+            menu.IsOpen = true;
+        };
+        return botao;
+    }
+
     /// <summary>
     /// Barra de ações ancorada no rodapé do contêiner da tabela — só aparece quando há seleção.
     /// Ações seguras ficam à esquerda; destrutivas, encostadas na borda direita, bem afastadas das

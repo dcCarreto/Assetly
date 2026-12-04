@@ -420,9 +420,31 @@ internal static class TabelaApoio
         DataGrid grade,
         Func<T, string> classeLinha,
         Func<T, ContextMenu>? menuContexto = null,
-        Action<T>? aoDarDuploClique = null)
+        Action<T>? aoDarDuploClique = null,
+        Action<T>? aoAbrir = null)
         where T : class
     {
+        if (aoAbrir is not null)
+        {
+            // Ficha em modal: um clique na linha (ou Enter) abre o registro. Clique no cabeçalho ou na área vazia não abre.
+            grade.Cursor = System.Windows.Input.Cursors.Hand;
+            grade.PreviewMouseLeftButtonUp += (_, e) =>
+            {
+                if (EncontrarAncestral<DataGridRow>(e.OriginalSource as DependencyObject) is { Item: T item })
+                {
+                    aoAbrir(item);
+                }
+            };
+            grade.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == System.Windows.Input.Key.Enter && grade.SelectedItem is T item)
+                {
+                    e.Handled = true;
+                    aoAbrir(item);
+                }
+            };
+        }
+
         grade.LoadingRow += (_, e) =>
         {
             if (e.Row.Item is T item)

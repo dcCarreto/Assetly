@@ -60,24 +60,37 @@ internal static class LayoutApoio
 
     /// <summary>Estrutura comum das telas de tabela: título/ações no topo, barra de filtros, e o
     /// contêiner único da tabela (linhas, barra contextual de ações e resumo no rodapé). Com <paramref name="indicadores"/>,
-    /// os números da área aparecem numa faixa entre o cabeçalho e os filtros.</summary>
+    /// os números da área aparecem numa linha entre o cabeçalho e os filtros. Com <paramref name="mais"/> (telas com ficha em
+    /// modal), as ações raras e o "Exportar CSV" vão para o menu "Mais" do cabeçalho, e barra contextual e resumo podem ser nulos.</summary>
     internal static UIElement TelaComTabela(
         string titulo, string descricao, FrameworkElement direitaCabecalho,
-        FrameworkElement barraFiltro, DataGrid tabela, Border barraContextual, Border barraResumo, FaixaResumo? indicadores = null)
+        FrameworkElement barraFiltro, DataGrid tabela, Border? barraContextual, Border? barraResumo, FaixaResumo? indicadores = null,
+        (string Texto, Action? Acao, bool Habilitado)[]? mais = null)
     {
-        var cabecalho = CabecalhoTela(titulo, descricao, direitaCabecalho);
-        cabecalho.Margin = new Thickness(0, 0, 0, 16);
         System.Windows.Automation.AutomationProperties.SetName(tabela, titulo);
-        var exportar = AcoesApoio.BotaoSecundario("Exportar CSV", () => ExportacaoCsv.Salvar(tabela, titulo));
-        exportar.Height = 28;
-        exportar.Margin = new Thickness(12, 0, 0, 0);
-        exportar.ToolTip = "Salva as linhas visíveis (com o filtro e a busca atuais) numa planilha CSV";
+        void Exportar() => ExportacaoCsv.Salvar(tabela, titulo);
         var linhaFiltro = new Grid { Margin = new Thickness(0, 0, 0, 12) };
         linhaFiltro.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         linhaFiltro.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(exportar, 1);
         linhaFiltro.Children.Add(barraFiltro);
-        linhaFiltro.Children.Add(exportar);
+        if (mais is null)
+        {
+            var exportar = AcoesApoio.BotaoSecundario("Exportar CSV", Exportar);
+            exportar.Height = 28;
+            exportar.Margin = new Thickness(12, 0, 0, 0);
+            exportar.ToolTip = "Salva as linhas visíveis (com o filtro e a busca atuais) numa planilha CSV";
+            Grid.SetColumn(exportar, 1);
+            linhaFiltro.Children.Add(exportar);
+        }
+        else
+        {
+            var itens = mais.Length == 0 ? [] : mais.Append(("", null, true));
+            var botao = AcoesApoio.BotaoMais([.. itens, ("Exportar a lista (CSV)…", Exportar, true)]);
+            InserirNoCabecalho(direitaCabecalho, ((Panel)direitaCabecalho).Children.Count - 1, botao);
+        }
+
+        var cabecalho = CabecalhoTela(titulo, descricao, direitaCabecalho);
+        cabecalho.Margin = new Thickness(0, 0, 0, 16);
 
         var corpoGrade = new Grid();
         corpoGrade.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -87,12 +100,19 @@ internal static class LayoutApoio
         TabelaApoio.ColunasConfiguraveis(tabela, titulo);
         Grid.SetRow(tabela, 0);
         Grid.SetRow(avisoVazio, 0);
-        Grid.SetRow(barraContextual, 1);
-        Grid.SetRow(barraResumo, 2);
         corpoGrade.Children.Add(tabela);
         corpoGrade.Children.Add(avisoVazio);
-        corpoGrade.Children.Add(barraContextual);
-        corpoGrade.Children.Add(barraResumo);
+        if (barraContextual is not null)
+        {
+            Grid.SetRow(barraContextual, 1);
+            corpoGrade.Children.Add(barraContextual);
+        }
+
+        if (barraResumo is not null)
+        {
+            Grid.SetRow(barraResumo, 2);
+            corpoGrade.Children.Add(barraResumo);
+        }
 
         var moldura = new Border { Style = (Style)Application.Current.Resources["CardPanelStyle"], Child = UiApoio.RecortarCantos(corpoGrade, 11) };
 
