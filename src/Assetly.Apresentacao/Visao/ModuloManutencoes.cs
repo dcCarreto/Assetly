@@ -15,8 +15,6 @@ internal sealed class ModuloManutencoes : IModulo
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<ManutencaoLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
@@ -43,21 +41,8 @@ internal sealed class ModuloManutencoes : IModulo
         ]) { TextoSemRegistros = "Nenhuma manutenção. Agende revisões, limpezas e inspeções para ser avisado antes do prazo." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Detalhes", () => MostrarInformacao("Manutenção", Detalhes(SelecionadaAtual()))),
-            ("Editar", () => AbrirDialogoManutencao(SelecionadaAtual().Origem)),
-            ("Concluir", () => ConcluirManutencao(SelecionadaAtual().Origem)),
-            ("Anexar comprovante", () => AnexarComprovante(SelecionadaAtual().Origem)),
-            ("Ver comprovante", () => ComprovanteApoio.Abrir(_contexto, Vinculo(SelecionadaAtual().Origem)))
-        ],
-        [
-            ("Cancelar", () => CancelarManutencao(SelecionadaAtual().Origem)),
-            ("Excluir", () => ExcluirManutencao(SelecionadaAtual()))
-        ]);
-
-        Conteudo = TelaComTabela("Manutenções", "Agenda preventiva, corretiva, custos e conclusões.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela("Manutenções", "Clique numa manutenção para concluir, anexar o comprovante ou editar.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoManutencao(null),
             () => AbrirDialogoManutencao(SelecionadaAtual().Origem), () => ExcluirManutencao(SelecionadaAtual()));
@@ -78,13 +63,11 @@ internal sealed class ModuloManutencoes : IModulo
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Bem", nameof(ManutencaoLinha.Bem), Estrela(1.5), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(ManutencaoLinha.Status), nameof(ManutencaoLinha.StatusClasse), new DataGridLength(130)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(ManutencaoLinha.Tipo), new DataGridLength(120)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(ManutencaoLinha.Descricao), Estrela(2.2), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Agendada", nameof(ManutencaoLinha.Agendada), new DataGridLength(104), nameof(ManutencaoLinha.AgendadaOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Concluída", nameof(ManutencaoLinha.Concluida), new DataGridLength(104), nameof(ManutencaoLinha.ConcluidaOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Custo", nameof(ManutencaoLinha.Custo), new DataGridLength(116), nameof(ManutencaoLinha.CustoOrdenacao)));
-        TabelaApoio.ConfigurarLinhas<ManutencaoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, manutencao => AbrirDialogoManutencao(manutencao.Origem));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ManutencaoLinha.Status), nameof(ManutencaoLinha.StatusClasse), new DataGridLength(130)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(ManutencaoLinha.Descricao), Estrela(2), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Agendada", nameof(ManutencaoLinha.Agendada), new DataGridLength(110), nameof(ManutencaoLinha.AgendadaOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Custo", nameof(ManutencaoLinha.Custo), new DataGridLength(120), nameof(ManutencaoLinha.CustoOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<ManutencaoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private IReadOnlyList<ManutencaoLinha> ConstruirLinhas(IReadOnlyList<Manutencao> manutencoes)
@@ -93,8 +76,6 @@ internal sealed class ModuloManutencoes : IModulo
         var nomeBem = NomesBens(_contexto);
         var atrasadas = manutencoes.Count(m => m.StatusEm(hoje) == StatusManutencao.Atrasada);
         var agendadas = manutencoes.Count(m => m.StatusEm(hoje) == StatusManutencao.Agendada);
-        _resumoEsquerda.Text = $"{manutencoes.Count} manutenções · {atrasadas} atrasada{(atrasadas == 1 ? "" : "s")} · {agendadas} agendada{(agendadas == 1 ? "" : "s")}";
-        _resumoDireita.Text = $"Custo acumulado {Formatador.Total(manutencoes.Select(m => m.Custo))}";
         var concluidasNoAno = manutencoes.Where(m => m.ConcluidaEm?.Year == hoje.Year).ToList();
         _indicadores.Mostrar(
             new Indicador("Agendadas", agendadas.ToString(), agendadas == 0 ? "nenhuma pela frente" : "dentro do prazo"),
@@ -133,18 +114,30 @@ internal sealed class ModuloManutencoes : IModulo
     private static bool EstaAberta(Manutencao manutencao) =>
         manutencao.Status is not (StatusManutencao.Concluida or StatusManutencao.Cancelada);
 
-    private static string Detalhes(ManutencaoLinha linha)
+    private void AbrirFicha(ManutencaoLinha linha)
     {
         var manutencao = linha.Origem;
-        return $"""
-            Bem: {linha.Bem}
-            Status: {linha.Status}
-            Tipo: {Formatador.TextoEnum(manutencao.Tipo)}
-            Descrição: {manutencao.Descricao}
-            Agendada para: {Formatador.Data(manutencao.AgendadaPara)}
-            Concluída em: {Formatador.Data(manutencao.ConcluidaEm)}
-            Custo: {Formatador.Dinheiro(manutencao.Custo)}
-            """;
+        var aberta = EstaAberta(manutencao);
+        var editar = new AcaoFicha("Editar", () => AbrirDialogoManutencao(manutencao));
+        FichaDialogo.Mostrar(new Ficha(linha.Bem, linha.Status, linha.StatusClasse,
+            manutencao.Custo is not null ? Formatador.Dinheiro(manutencao.Custo) : aberta ? (manutencao.AgendadaPara < Hoje() ? "atrasada " : "agendada ") + Formatador.Prazo(manutencao.AgendadaPara, Hoje()) : null,
+            $"{manutencao.Descricao} · {linha.Tipo.ToLowerInvariant()}",
+            [
+                new SecaoFicha("Agenda",
+                [
+                    new CampoFicha("Agendada para", linha.Agendada),
+                    new CampoFicha("Concluída em", linha.Concluida),
+                    new CampoFicha("Repete", manutencao.RepetirACadaMeses is { } meses ? $"a cada {meses} {(meses == 1 ? "mês" : "meses")}" : null),
+                    new CampoFicha("Custo", linha.Custo)
+                ])
+            ]),
+            aberta ? new AcaoFicha("Concluir", () => ConcluirManutencao(manutencao)) : editar, aberta ? [editar] : [],
+            [
+                new AcaoFicha("Anexar comprovante…", () => AnexarComprovante(manutencao)),
+                new AcaoFicha("Ver comprovante", () => ComprovanteApoio.Abrir(_contexto, Vinculo(manutencao))),
+                new AcaoFicha("", null),
+                new AcaoFicha("Cancelar manutenção", () => CancelarManutencao(manutencao), aberta)
+            ], new AcaoFicha("Excluir…", () => ExcluirManutencao(linha)));
     }
 
     private ContextMenu MenuContexto(ManutencaoLinha linha)
@@ -152,7 +145,7 @@ internal sealed class ModuloManutencoes : IModulo
         var aberta = EstaAberta(linha.Origem);
         var menu = new ContextMenu();
         menu.Items.Add(ItemMenu("Editar", () => AbrirDialogoManutencao(linha.Origem)));
-        menu.Items.Add(ItemMenu("Detalhes", () => MostrarInformacao("Manutenção", Detalhes(linha))));
+        menu.Items.Add(ItemMenu("Abrir ficha", () => AbrirFicha(linha)));
         menu.Items.Add(ItemMenu("Concluir", () => ConcluirManutencao(linha.Origem), aberta));
         menu.Items.Add(ItemMenu("Anexar comprovante…", () => AnexarComprovante(linha.Origem)));
         menu.Items.Add(ItemMenu("Ver comprovante", () => ComprovanteApoio.Abrir(_contexto, Vinculo(linha.Origem))));

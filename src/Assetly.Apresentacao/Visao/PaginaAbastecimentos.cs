@@ -19,8 +19,6 @@ internal sealed class PaginaAbastecimentos : IPagina
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<AbastecimentoLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Abastecimentos";
@@ -42,18 +40,8 @@ internal sealed class PaginaAbastecimentos : IPagina
         ]) { TextoSemRegistros = "Nenhum abastecimento. Registre a cada vez que encher o tanque para o Assetly calcular o consumo." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Editar", () => AbrirDialogo(Selecionado().Origem, null)),
-            ("Anexar comprovante", () => AnexarComprovante(Selecionado().Origem)),
-            ("Ver comprovante", () => ComprovanteApoio.Abrir(_contexto, Vinculo(Selecionado().Origem)))
-        ],
-        [
-            ("Excluir", () => Excluir(Selecionado()))
-        ]);
-
-        Conteudo = TelaComTabela("Abastecimentos", "Combustível, preço por litro e consumo de cada veículo.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela("Abastecimentos", "Clique num abastecimento para ver preço por litro, consumo e comprovante.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null, null), () => AbrirDialogo(Selecionado().Origem, null), () => Excluir(Selecionado()));
     }
 
@@ -68,15 +56,10 @@ internal sealed class PaginaAbastecimentos : IPagina
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Veículo", nameof(AbastecimentoLinha.Veiculo), Estrela(1.4), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(AbastecimentoLinha.Data), new DataGridLength(100), nameof(AbastecimentoLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Hodômetro", nameof(AbastecimentoLinha.Quilometragem), new DataGridLength(112), nameof(AbastecimentoLinha.QuilometragemOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Litros", nameof(AbastecimentoLinha.Litros), new DataGridLength(84), nameof(AbastecimentoLinha.LitrosOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(AbastecimentoLinha.Valor), new DataGridLength(112), nameof(AbastecimentoLinha.ValorOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("R$/L", nameof(AbastecimentoLinha.PrecoLitro), new DataGridLength(84), nameof(AbastecimentoLinha.PrecoLitroOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Combustível", nameof(AbastecimentoLinha.Combustivel), new DataGridLength(104)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Cheio", nameof(AbastecimentoLinha.TanqueCheio), new DataGridLength(64)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Consumo", nameof(AbastecimentoLinha.Consumo), new DataGridLength(104)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Posto", nameof(AbastecimentoLinha.Posto), Estrela(1), estiloBase: "CelulaSecundariaStyle"));
-        TabelaApoio.ConfigurarLinhas<AbastecimentoLinha>(_tabela, _ => "linha-neutra", MenuContexto, l => AbrirDialogo(l.Origem, null));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Litros", nameof(AbastecimentoLinha.Litros), new DataGridLength(90), nameof(AbastecimentoLinha.LitrosOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Consumo", nameof(AbastecimentoLinha.Consumo), new DataGridLength(110)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(AbastecimentoLinha.Valor), new DataGridLength(120), nameof(AbastecimentoLinha.ValorOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<AbastecimentoLinha>(_tabela, _ => "linha-neutra", MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private IReadOnlyList<AbastecimentoLinha> ConstruirLinhas(IReadOnlyList<Abastecimento> abastecimentos)
@@ -88,11 +71,6 @@ internal sealed class PaginaAbastecimentos : IPagina
             .ToDictionary(t => t.Fechamento, t => t.KmPorLitro);
         var doAno = abastecimentos.Where(a => a.Data.Year == Hoje().Year).ToList();
         var litrosAno = doAno.Sum(a => a.Litros);
-        _resumoEsquerda.Text = $"{abastecimentos.Count} abastecimentos · {Formatador.Numero(litrosAno, 1)} L em {Hoje().Year}";
-        _resumoDireita.Text = litrosAno == 0
-            ? $"Gasto em {Hoje().Year}: {Formatador.Total([])}"
-            : $"Gasto em {Hoje().Year}: {Formatador.Total(doAno.Select(a => (Dominio.Compartilhado.Dinheiro?)a.Valor))} · média {Formatador.Numero(doAno.Sum(a => a.Valor.Valor) / litrosAno, 3)}/L";
-
         var gastoAno = doAno.Sum(a => a.Valor.Valor);
         var trechos = abastecimentos.GroupBy(a => a.BemId).SelectMany(grupo => CalculoConsumo.Trechos(grupo)).ToList();
         _indicadores.Mostrar(
@@ -118,6 +96,27 @@ internal sealed class PaginaAbastecimentos : IPagina
             Formatador.TextoOuTraco(a.Posto) + (comComprovante.Contains(a.Id.Valor) ? ComprovanteApoio.Marca : string.Empty),
             a)).ToList();
     }
+
+    private void AbrirFicha(AbastecimentoLinha linha) =>
+        FichaDialogo.Mostrar(new Ficha(linha.Veiculo, null, null, linha.Valor, $"{linha.Data} · {linha.Litros} L de {linha.Combustivel.ToLowerInvariant()}",
+            [
+                new SecaoFicha("Abastecimento",
+                [
+                    new CampoFicha("Data", linha.Data),
+                    new CampoFicha("Hodômetro", linha.Quilometragem),
+                    new CampoFicha("Litros", linha.Litros),
+                    new CampoFicha("Preço por litro", $"R$ {linha.PrecoLitro}"),
+                    new CampoFicha("Combustível", linha.Combustivel),
+                    new CampoFicha("Tanque cheio", linha.TanqueCheio),
+                    new CampoFicha("Consumo no trecho", linha.Consumo),
+                    new CampoFicha("Posto", linha.Posto)
+                ])
+            ]),
+            new AcaoFicha("Editar", () => AbrirDialogo(linha.Origem, null)), [],
+            [
+                new AcaoFicha("Anexar comprovante…", () => AnexarComprovante(linha.Origem)),
+                new AcaoFicha("Ver comprovante", () => ComprovanteApoio.Abrir(_contexto, Vinculo(linha.Origem)))
+            ], new AcaoFicha("Excluir…", () => Excluir(linha)));
 
     private ContextMenu MenuContexto(AbastecimentoLinha linha)
     {

@@ -18,8 +18,6 @@ internal sealed class ModuloDocumentos : IModulo
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<DocumentoLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
@@ -47,21 +45,9 @@ internal sealed class ModuloDocumentos : IModulo
         ]) { TextoSemRegistros = "Nenhum documento. Anexe notas fiscais, manuais e comprovantes aos seus bens — eles entram no backup." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Abrir", () => AbrirDocumento(SelecionadoAtual().Origem)),
-            ("Mostrar na pasta", () => MostrarNaPasta(SelecionadoAtual().Origem)),
-            ("Editar", () => AbrirDialogoDocumento(SelecionadoAtual().Origem)),
-            ("Consultar nota", () => ConsultarNota(SelecionadoAtual().Origem)),
-            ("Marcar ausente", () => MarcarDocumentoAusente(SelecionadoAtual().Origem))
-        ],
-        [
-            ("Arquivar", () => ArquivarDocumento(SelecionadoAtual().Origem)),
-            ("Excluir", () => ExcluirDocumento(SelecionadoAtual()))
-        ]);
-
-        Conteudo = TelaComTabela("Documentos", "Notas fiscais, comprovantes e arquivos ligados aos bens.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela("Documentos", "Clique num documento para abrir o arquivo, ver a nota eletrônica ou editar.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores,
+            [("Abrir a pasta dos documentos", () => Process.Start(new ProcessStartInfo(_contexto.DiretorioDocumentos) { UseShellExecute = true }), true)]);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoDocumento(null),
             () => AbrirDialogoDocumento(SelecionadoAtual().Origem), () => ExcluirDocumento(SelecionadoAtual()));
@@ -81,16 +67,12 @@ internal sealed class ModuloDocumentos : IModulo
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Bem", nameof(DocumentoLinha.Bem), Estrela(1.3), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(DocumentoLinha.Status), nameof(DocumentoLinha.StatusClasse), new DataGridLength(128)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(DocumentoLinha.Tipo), new DataGridLength(150)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Nome", nameof(DocumentoLinha.Nome), Estrela(1.6)));
-        _tabela.Columns.Add(TabelaApoio.ColunaArquivo("Arquivo local", nameof(DocumentoLinha.ArquivoLocal), Estrela(1.3),
-            contexto => AbrirDocumentoDaLinha((DocumentoLinha)contexto)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Nota eletrônica", nameof(DocumentoLinha.NotaEletronica), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Registrado", nameof(DocumentoLinha.Registrado), new DataGridLength(110), nameof(DocumentoLinha.RegistradoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Válido até", nameof(DocumentoLinha.Validade), new DataGridLength(104), nameof(DocumentoLinha.ValidadeOrdenacao)));
-        TabelaApoio.ConfigurarLinhas<DocumentoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => ExecutarComTratamento(() => AbrirDocumento(l.Origem)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Documento", nameof(DocumentoLinha.Nome), Estrela(1.6), estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Bem", nameof(DocumentoLinha.Bem), Estrela(1.3)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(DocumentoLinha.Tipo), new DataGridLength(150), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(DocumentoLinha.Status), nameof(DocumentoLinha.StatusClasse), new DataGridLength(120)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Válido até", nameof(DocumentoLinha.Validade), new DataGridLength(110), nameof(DocumentoLinha.ValidadeOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<DocumentoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private IReadOnlyList<DocumentoLinha> ConstruirLinhas(IReadOnlyList<Documento> documentos)
@@ -98,8 +80,6 @@ internal sealed class ModuloDocumentos : IModulo
         var nomeBem = NomesBens(_contexto);
         var disponiveis = documentos.Count(d => d.Status == StatusDocumento.Disponivel);
         var ausentes = documentos.Count(d => d.Status == StatusDocumento.Ausente);
-        _resumoEsquerda.Text = $"{documentos.Count} documentos · {disponiveis} disponíve{(disponiveis == 1 ? "l" : "is")} · {ausentes} ausente{(ausentes == 1 ? "" : "s")}";
-        _resumoDireita.Text = $"Pasta {_contexto.DiretorioDocumentos}";
         var hoje = Hoje();
         var notas = documentos.Count(d => d.Tipo == TipoDocumento.NotaFiscal);
         var vencendo = documentos.Count(d => d.ValidoAte is { } v && d.Status != StatusDocumento.Arquivado && v <= hoje.AddDays(Dominio.Compartilhado.Antecedencias.Atual.Documentos));
@@ -132,16 +112,44 @@ internal sealed class ModuloDocumentos : IModulo
         _ => "linha-neutra"
     };
 
-    private void AbrirDocumentoDaLinha(DocumentoLinha linha)
+    private void AbrirFicha(DocumentoLinha linha)
     {
-        _tabela.SelectedItem = linha;
-        ExecutarComTratamento(() => AbrirDocumento(linha.Origem));
+        var documento = linha.Origem;
+        var presente = documento.Status != StatusDocumento.Ausente;
+        var nota = ChaveAcessoNfe.TentarCriar(documento.ChaveAcesso);
+        var editar = new AcaoFicha("Editar", () => AbrirDialogoDocumento(documento));
+        FichaDialogo.Mostrar(new Ficha(linha.Nome, Formatador.TextoEnum(documento.Status), linha.StatusClasse, null, $"{linha.Tipo} · {linha.Bem}",
+            [
+                new SecaoFicha("Documento",
+                [
+                    new CampoFicha("Bem", linha.Bem),
+                    new CampoFicha("Tipo", linha.Tipo),
+                    new CampoFicha("Registrado em", linha.Registrado),
+                    new CampoFicha("Válido até", linha.Validade),
+                    new CampoFicha("Arquivo", Path.GetFileName(documento.CaminhoLocal.Valor))
+                ]),
+                new SecaoFicha("Nota fiscal eletrônica",
+                [
+                    new CampoFicha("Nota", nota is null ? null : $"{nota.Modelo} nº {nota.Numero}"),
+                    new CampoFicha("Chave de acesso", nota?.Formatada)
+                ])
+            ]),
+            presente ? new AcaoFicha("Abrir arquivo", () => AbrirDocumento(documento)) : editar,
+            presente ? [editar, new AcaoFicha("Mostrar na pasta", () => MostrarNaPasta(documento))] : [],
+            [
+                new AcaoFicha("Consultar nota na Sefaz", () => ConsultarNota(documento), nota is not null),
+                new AcaoFicha("Usar como foto do bem", () => UsarComoFoto(documento), presente && Aplicacao.CasoDeUso.Impressos.EhImagem(documento.CaminhoLocal.Valor)),
+                new AcaoFicha("", null),
+                new AcaoFicha("Marcar ausente", () => MarcarDocumentoAusente(documento), presente),
+                new AcaoFicha("Arquivar", () => ArquivarDocumento(documento), documento.Status != StatusDocumento.Arquivado)
+            ], new AcaoFicha("Excluir…", () => ExcluirDocumento(linha)));
     }
 
     private ContextMenu MenuContexto(DocumentoLinha linha)
     {
         var documento = linha.Origem;
         var menu = new ContextMenu();
+        menu.Items.Add(ItemMenu("Abrir ficha", () => AbrirFicha(linha)));
         menu.Items.Add(ItemMenu("Abrir documento", () => AbrirDocumento(documento), documento.Status != StatusDocumento.Ausente));
         menu.Items.Add(ItemMenu("Mostrar na pasta", () => MostrarNaPasta(documento), documento.Status != StatusDocumento.Ausente));
         menu.Items.Add(ItemMenu("Editar", () => AbrirDialogoDocumento(documento)));

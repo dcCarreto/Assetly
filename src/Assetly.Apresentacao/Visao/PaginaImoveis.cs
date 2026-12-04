@@ -20,8 +20,6 @@ internal sealed class PaginaImoveis : IPagina
     private readonly PaginaDespesas _contas;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<ImovelLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => "Imóveis";
@@ -45,22 +43,8 @@ internal sealed class PaginaImoveis : IPagina
         ]) { TextoSemRegistros = "Nenhum imóvel. Cadastre a ficha para acompanhar seguro, condomínio, IPTU e aluguel." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Ficha", () => MostrarFicha(Selecionado().Origem)),
-            ("Editar", () => AbrirDialogo(Selecionado().Origem)),
-            ("Nova conta", () => _contas.AbrirDialogo(null, Selecionado().Id)),
-            ("Aluguel no financeiro", () => ProgramarAluguel(Selecionado().Origem)),
-            ("Recibo de aluguel", () => EmitirRecibo(Selecionado().Origem)),
-            ("Contrato e reajuste", () => ContratoEReajuste(Selecionado().Origem)),
-            ("Carnê-leão", CarneLeao)
-        ],
-        [
-            ("Excluir", () => Excluir(Selecionado()))
-        ]);
-
-        Conteudo = TelaComTabela("Imóveis", "Endereço, características, registro, seguro e locação.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela("Imóveis", "Clique num imóvel para ver registro, custos, seguro e locação.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, [("Carnê-leão do aluguel…", CarneLeao, true)]);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null), () => AbrirDialogo(Selecionado().Origem), () => Excluir(Selecionado()));
     }
 
@@ -228,15 +212,9 @@ internal sealed class PaginaImoveis : IPagina
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Imóvel", nameof(ImovelLinha.Nome), Estrela(1.2), larguraMinima: 140, estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ImovelLinha.Situacao), nameof(ImovelLinha.SituacaoClasse), new DataGridLength(104), dica: nameof(ImovelLinha.Motivo)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Uso", nameof(ImovelLinha.Uso), nameof(ImovelLinha.UsoClasse), new DataGridLength(140)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(ImovelLinha.Tipo), new DataGridLength(120)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Endereço", nameof(ImovelLinha.Endereco), Estrela(2.2), larguraMinima: 140, estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Área", nameof(ImovelLinha.Area), new DataGridLength(86), nameof(ImovelLinha.AreaOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Condomínio", nameof(ImovelLinha.Condominio), new DataGridLength(108), nameof(ImovelLinha.CondominioOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Aluguel", nameof(ImovelLinha.Aluguel), new DataGridLength(108), nameof(ImovelLinha.AluguelOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Seguro", nameof(ImovelLinha.Seguro), new DataGridLength(156), nameof(ImovelLinha.SeguroOrdenacao)));
-        var colunas = _tabela.Columns;
-        TabelaApoio.ColunasOpcionais(_tabela, colunas[5], colunas[3], colunas[7], colunas[6], colunas[2]); // área, tipo, aluguel, condomínio, uso
-        TabelaApoio.ConfigurarLinhas<ImovelLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => MostrarFicha(l.Origem));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Endereço", nameof(ImovelLinha.Endereco), Estrela(2), larguraMinima: 140, estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Aluguel", nameof(ImovelLinha.Aluguel), new DataGridLength(120), nameof(ImovelLinha.AluguelOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<ImovelLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => MostrarFicha(l)));
     }
 
     private IReadOnlyList<ImovelLinha> ConstruirLinhas(IReadOnlyList<Imovel> imoveis)
@@ -244,8 +222,6 @@ internal sealed class PaginaImoveis : IPagina
         var hoje = Hoje();
         var nomeBem = NomesBens(_contexto);
         var alugados = imoveis.Where(i => i.Alugado).ToList();
-        _resumoEsquerda.Text = $"{imoveis.Count} imóve{(imoveis.Count == 1 ? "l" : "is")} · {alugados.Count} alugado{(alugados.Count == 1 ? "" : "s")}";
-        _resumoDireita.Text = $"Aluguel mensal recebido {Formatador.Total(alugados.Select(i => i.ValorAluguel))} · condomínios {Formatador.Total(imoveis.Select(i => i.ValorCondominio))}";
         var valores = _contexto.CalcularPatrimonio().Executar(hoje).Itens.ToDictionary(item => item.Bem.Id, item => item.ValorAtual);
         var comRenda = alugados.Where(i => i.ValorAluguel?.CodigoMoeda == "BRL" && valores.GetValueOrDefault(i.BemId) > 0).ToList();
         var rentabilidade = comRenda.Count == 0 ? (decimal?)null : comRenda.Sum(i => i.ValorAluguel!.Valor) * 12 / comRenda.Sum(i => valores[i.BemId]);
@@ -291,7 +267,7 @@ internal sealed class PaginaImoveis : IPagina
     private ContextMenu MenuContexto(ImovelLinha linha)
     {
         var menu = new ContextMenu();
-        menu.Items.Add(ItemMenu("Ficha completa", () => MostrarFicha(linha.Origem)));
+        menu.Items.Add(ItemMenu("Abrir ficha", () => MostrarFicha(linha)));
         menu.Items.Add(ItemMenu("Editar", () => AbrirDialogo(linha.Origem)));
         menu.Items.Add(ItemMenu("Nova conta", () => _contas.AbrirDialogo(null, linha.Id)));
         menu.Items.Add(new Separator());
@@ -420,8 +396,9 @@ internal sealed class PaginaImoveis : IPagina
         }
     }
 
-    private void MostrarFicha(Imovel imovel)
+    private void MostrarFicha(ImovelLinha linha)
     {
+        var imovel = linha.Origem;
         var hoje = Hoje();
         var bem = _contexto.BuscarBem().Executar(imovel.BemId);
         var contas = _contexto.RepositorioDespesa.ListarPorBem(imovel.BemId);
@@ -434,24 +411,43 @@ internal sealed class PaginaImoveis : IPagina
             imovel.Banheiros is null ? null : $"{imovel.Banheiros} banheiro(s)",
             imovel.Vagas is null ? null : $"{imovel.Vagas} vaga(s)"
         }.Where(p => p is not null));
-        var locacao = imovel.Alugado
-            ? $"\nLocação: {Formatador.TextoOuTraco(imovel.Inquilino)} · {Formatador.Dinheiro(imovel.ValorAluguel)}/mês · contrato até {ApoioFichas.Prazo(imovel.FimContratoAluguel, hoje, Imovel.DiasAvisoContrato)}"
-            : string.Empty;
-
-        var texto = $"""
-            {bem.Nome.Valor} — {Formatador.TextoEnum(imovel.Tipo)} · {Formatador.TextoEnum(imovel.Situacao)}
-            {Formatador.TextoOuTraco(imovel.EnderecoCompleto)}
-
-            Área: {(imovel.AreaM2 is null ? "—" : $"{Formatador.Numero(imovel.AreaM2)} m²")}{(comodos.Length > 0 ? $" · {comodos}" : string.Empty)}
-            Matrícula: {Formatador.TextoOuTraco(imovel.Matricula)} · Inscrição IPTU: {Formatador.TextoOuTraco(imovel.InscricaoIptu)}
-            Condomínio: {Formatador.Dinheiro(imovel.ValorCondominio)}/mês
-            Seguro: {Formatador.TextoOuTraco(imovel.Seguradora)} · apólice {Formatador.TextoOuTraco(imovel.Apolice)} · vence {ApoioFichas.Prazo(imovel.VencimentoSeguro, hoje, Imovel.DiasAvisoSeguro)}{locacao}
-
-            Contas pagas em {hoje.Year}: {Formatador.Total(pagasNoAno)} · em aberto: {Formatador.Total(emAberto)}
-            Manutenções: {manutencoes.Count} · custo {Formatador.Total(manutencoes.Select(m => m.Custo))}
-            Compra: {Formatador.Data(bem.CompradoEm)} · {Formatador.Dinheiro(bem.PrecoCompra)}
-            """;
-        MostrarInformacao("Ficha do imóvel", texto);
+        var alugado = imovel.Alugado;
+        var ficha = new Ficha(bem.Nome.Valor, linha.Situacao, linha.SituacaoClasse, alugado ? $"{Formatador.Dinheiro(imovel.ValorAluguel)}/mês" : null,
+            $"{linha.Tipo} · {linha.Uso.ToLowerInvariant()}" + (imovel.EnderecoCompleto.Length > 0 ? $" · {imovel.EnderecoCompleto}" : string.Empty),
+        [
+            new SecaoFicha("O que pede atenção", [], linha.SituacaoClasse == "etiqueta-em-dia" ? null : linha.Motivo),
+            new SecaoFicha("Locação",
+            [
+                new CampoFicha("Inquilino", alugado ? imovel.Inquilino : null),
+                new CampoFicha("Aluguel", alugado ? Formatador.Dinheiro(imovel.ValorAluguel) : null),
+                new CampoFicha("Contrato até", alugado ? ApoioFichas.Prazo(imovel.FimContratoAluguel, hoje, Imovel.DiasAvisoContrato) : null)
+            ]),
+            new SecaoFicha("Custos e seguro",
+            [
+                new CampoFicha("Condomínio", imovel.ValorCondominio is null ? null : $"{Formatador.Dinheiro(imovel.ValorCondominio)}/mês"),
+                new CampoFicha("Contas pagas em " + hoje.Year, Formatador.Total(pagasNoAno)),
+                new CampoFicha("Contas em aberto", Formatador.Total(emAberto)),
+                new CampoFicha("Seguro vence", linha.Seguro),
+                new CampoFicha("Seguradora", imovel.Seguradora),
+                new CampoFicha("Apólice", imovel.Apolice),
+                new CampoFicha("Manutenções", manutencoes.Count == 0 ? null : $"{manutencoes.Count} · {Formatador.Total(manutencoes.Select(m => m.Custo))}")
+            ]),
+            new SecaoFicha("Imóvel e registro",
+            [
+                new CampoFicha("Área", linha.Area),
+                new CampoFicha("Cômodos", comodos),
+                new CampoFicha("Matrícula", imovel.Matricula),
+                new CampoFicha("Inscrição do IPTU", imovel.InscricaoIptu),
+                new CampoFicha("Comprado em", Formatador.Data(bem.CompradoEm)),
+                new CampoFicha("Preço pago", Formatador.Dinheiro(bem.PrecoCompra))
+            ])
+        ]);
+        FichaDialogo.Mostrar(ficha, new AcaoFicha("Editar", () => AbrirDialogo(imovel)), [new AcaoFicha("Nova conta", () => _contas.AbrirDialogo(null, linha.Id))],
+            [
+                new AcaoFicha("Aluguel no financeiro…", () => ProgramarAluguel(imovel), alugado),
+                new AcaoFicha("Recibo de aluguel…", () => EmitirRecibo(imovel), alugado),
+                new AcaoFicha("Contrato e reajuste…", () => ContratoEReajuste(imovel), alugado)
+            ], new AcaoFicha("Excluir…", () => Excluir(linha)));
     }
 
     private void Excluir(ImovelLinha linha)

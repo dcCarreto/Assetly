@@ -416,6 +416,9 @@ internal static class TabelaApoio
         };
     }
 
+    /// <summary>Quem abre a ficha de cada tabela (o autoteste abre a da primeira linha de cada tela).</summary>
+    internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DataGrid, Action<object>> Abridores = new();
+
     internal static void ConfigurarLinhas<T>(
         DataGrid grade,
         Func<T, string> classeLinha,
@@ -426,6 +429,7 @@ internal static class TabelaApoio
     {
         if (aoAbrir is not null)
         {
+            Abridores.AddOrUpdate(grade, item => { if (item is T registro) { aoAbrir(registro); } });
             // Ficha em modal: um clique na linha (ou Enter) abre o registro. Clique no cabeçalho ou na área vazia não abre.
             grade.Cursor = System.Windows.Input.Cursors.Hand;
             grade.PreviewMouseLeftButtonUp += (_, e) =>

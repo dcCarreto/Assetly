@@ -257,6 +257,17 @@ internal static class Autoteste
             {
                 abas?.Selecionar(indice);
                 Desenhar(tela.Raiz, null, string.Empty, 1440, 900); // só o layout, para os botões existirem na árvore visual
+                // A ficha em modal da primeira linha da tela, pelo mesmo caminho do clique na linha.
+                if (Tabela(tela.Raiz) is { Items.Count: > 0 } tabela && TabelaApoio.Abridores.TryGetValue(tabela, out var abrir))
+                {
+                    var antes = abertos;
+                    abrir(tabela.Items[0]);
+                    if (abertos == antes)
+                    {
+                        semFormulario.Add("ficha de " + System.Windows.Automation.AutomationProperties.GetName(tabela));
+                    }
+                }
+
                 if (BotaoCriar(tela.Raiz) is { } botao)
                 {
                     var antes = abertos;
@@ -271,7 +282,32 @@ internal static class Autoteste
             abas?.Selecionar(0);
         }
 
-        return semFormulario.Count == 0 ? abertos : throw new InvalidOperationException("botões que não abriram formulário: " + string.Join(", ", semFormulario));
+        return semFormulario.Count == 0 ? abertos : throw new InvalidOperationException("não abriram: " + string.Join(", ", semFormulario));
+    }
+
+    /// <summary>A tabela visível na tela atual, se houver.</summary>
+    private static System.Windows.Controls.DataGrid? Tabela(DependencyObject raiz)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(raiz); i++)
+        {
+            var filho = VisualTreeHelper.GetChild(raiz, i);
+            if (filho is UIElement { Visibility: not Visibility.Visible })
+            {
+                continue;
+            }
+
+            if (filho is System.Windows.Controls.DataGrid tabela)
+            {
+                return tabela;
+            }
+
+            if (Tabela(filho) is { } achada)
+            {
+                return achada;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>O botão primário de criação visível na tela atual ("Novo bem", "Nova garantia"...), se houver.</summary>

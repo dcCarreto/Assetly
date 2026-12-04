@@ -26,8 +26,6 @@ internal sealed class PaginaDespesas : IPagina
     private readonly string _termo;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<DespesaLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo { get; }
@@ -57,19 +55,7 @@ internal sealed class PaginaDespesas : IPagina
         ]) { TextoSemRegistros = "Nenhuma conta lançada. Lance IPVA, IPTU, condomínio, energia... com o vencimento para ser avisado antes." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Pagar", () => Pagar(Selecionada().Origem)),
-            ("Desfazer pagamento", () => DesfazerPagamento(Selecionada().Origem)),
-            ("Editar", () => AbrirDialogo(Selecionada().Origem, null)),
-            ("Anexar comprovante", () => AnexarComprovante(Selecionada().Origem)),
-            ("Ver comprovante", () => ComprovanteApoio.Abrir(_contexto, Vinculo(Selecionada().Origem)))
-        ],
-        [
-            ("Excluir", () => Excluir(Selecionada()))
-        ]);
-
-        Conteudo = TelaComTabela(titulo, descricao, direita, _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela(titulo, descricao, direita, _filtro.Barra, _tabela, null, null, _indicadores, []);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null, null), () => AbrirDialogo(Selecionada().Origem, null), () => Excluir(Selecionada()));
     }
 
@@ -88,13 +74,11 @@ internal sealed class PaginaDespesas : IPagina
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto(_rotuloBem, nameof(DespesaLinha.Bem), Estrela(1.3), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(DespesaLinha.Status), nameof(DespesaLinha.StatusClasse), new DataGridLength(112)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(DespesaLinha.Tipo), new DataGridLength(140)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(DespesaLinha.Descricao), Estrela(2), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(DespesaLinha.Status), nameof(DespesaLinha.StatusClasse), new DataGridLength(112)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(DespesaLinha.Descricao), Estrela(2), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vencimento", nameof(DespesaLinha.Vencimento), new DataGridLength(110), nameof(DespesaLinha.VencimentoOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(DespesaLinha.Valor), new DataGridLength(124), nameof(DespesaLinha.ValorOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Paga em", nameof(DespesaLinha.PagaEm), new DataGridLength(104), nameof(DespesaLinha.PagaEmOrdenacao)));
-        TabelaApoio.ConfigurarLinhas<DespesaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => AbrirDialogo(l.Origem, null));
+        TabelaApoio.ConfigurarLinhas<DespesaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private IReadOnlyList<DespesaLinha> ConstruirLinhas(IReadOnlyList<Despesa> despesas)
@@ -104,8 +88,6 @@ internal sealed class PaginaDespesas : IPagina
         var abertas = despesas.Where(d => d.PagaEm is null).ToList();
         var vencidas = abertas.Count(d => d.StatusEm(hoje) == StatusDespesa.Vencida);
         var pagasNoAno = despesas.Where(d => d.PagaEm?.Year == hoje.Year);
-        _resumoEsquerda.Text = $"{abertas.Count} em aberto · {vencidas} vencida{(vencidas == 1 ? "" : "s")} · em aberto {Formatador.Total(abertas.Select(d => (Dominio.Compartilhado.Dinheiro?)d.Valor))}";
-        _resumoDireita.Text = $"Pago em {hoje.Year}: {Formatador.Total(pagasNoAno.Select(d => (Dominio.Compartilhado.Dinheiro?)d.Valor))}";
         var vencidasLista = abertas.Where(d => d.StatusEm(hoje) == StatusDespesa.Vencida).ToList();
         var aVencer = abertas.Where(d => d.Vencimento >= hoje && d.Vencimento <= hoje.AddDays(30)).ToList();
         _indicadores.Mostrar(
@@ -134,6 +116,32 @@ internal sealed class PaginaDespesas : IPagina
         StatusDespesa.Paga => "linha-ok",
         _ => "linha-informativa"
     };
+
+    private void AbrirFicha(DespesaLinha linha)
+    {
+        var despesa = linha.Origem;
+        var paga = despesa.PagaEm is not null;
+        var editar = new AcaoFicha("Editar", () => AbrirDialogo(despesa, null));
+        FichaDialogo.Mostrar(new Ficha($"{linha.Tipo}: {linha.Bem}", linha.Status, linha.StatusClasse, linha.Valor,
+                paga ? $"paga em {linha.PagaEm}" : (despesa.Vencimento < Hoje() ? "venceu " : "vence ") + Formatador.Prazo(despesa.Vencimento, Hoje()),
+            [
+                new SecaoFicha("Conta",
+                [
+                    new CampoFicha(_rotuloBem, linha.Bem),
+                    new CampoFicha("Tipo", linha.Tipo),
+                    new CampoFicha("Vencimento", linha.Vencimento),
+                    new CampoFicha("Paga em", linha.PagaEm),
+                    new CampoFicha("Repete", despesa.Recorrente ? "todo mês" : null)
+                ], despesa.Descricao)
+            ]),
+            paga ? editar : new AcaoFicha("Marcar como paga", () => Pagar(despesa)), paga ? [] : [editar],
+            [
+                new AcaoFicha("Anexar comprovante…", () => AnexarComprovante(despesa)),
+                new AcaoFicha("Ver comprovante", () => ComprovanteApoio.Abrir(_contexto, Vinculo(despesa))),
+                new AcaoFicha("", null),
+                new AcaoFicha("Desfazer pagamento", () => DesfazerPagamento(despesa), paga)
+            ], new AcaoFicha("Excluir…", () => Excluir(linha)));
+    }
 
     private ContextMenu MenuContexto(DespesaLinha linha)
     {

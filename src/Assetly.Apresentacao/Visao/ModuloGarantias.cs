@@ -14,8 +14,6 @@ internal sealed class ModuloGarantias : IModulo
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<GarantiaLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
@@ -41,17 +39,8 @@ internal sealed class ModuloGarantias : IModulo
         ]) { TextoSemRegistros = "Nenhuma garantia. Cadastre a primeira com os dados da nota fiscal ou do certificado — o Assetly avisa antes de vencer." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Detalhes", () => MostrarInformacao("Garantia", Detalhes(SelecionadaAtual()))),
-            ("Editar", () => AbrirDialogoGarantia(SelecionadaAtual().Origem))
-        ],
-        [
-            ("Excluir", () => ExcluirGarantia(SelecionadaAtual()))
-        ]);
-
-        Conteudo = TelaComTabela("Garantias", "Coberturas cadastradas, fornecedores e vencimentos.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela("Garantias", "Clique numa garantia para ver a cobertura, o suporte e as ações.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoGarantia(null),
             () => AbrirDialogoGarantia(SelecionadaAtual().Origem), () => ExcluirGarantia(SelecionadaAtual()));
@@ -72,13 +61,10 @@ internal sealed class ModuloGarantias : IModulo
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Bem", nameof(GarantiaLinha.Bem), Estrela(1.7), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(GarantiaLinha.Status), nameof(GarantiaLinha.StatusClasse), new DataGridLength(170)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(GarantiaLinha.Tipo), new DataGridLength(130)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Fornecedor", nameof(GarantiaLinha.Fornecedor), Estrela(1.4)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Início", nameof(GarantiaLinha.Inicio), new DataGridLength(104), nameof(GarantiaLinha.InicioOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Fim", nameof(GarantiaLinha.Fim), new DataGridLength(104), nameof(GarantiaLinha.FimOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Suporte", nameof(GarantiaLinha.Suporte), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
-        TabelaApoio.ConfigurarLinhas<GarantiaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, garantia => AbrirDialogoGarantia(garantia.Origem));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(GarantiaLinha.Status), nameof(GarantiaLinha.StatusClasse), new DataGridLength(170)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Fornecedor", nameof(GarantiaLinha.Fornecedor), Estrela(1.3), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(GarantiaLinha.Fim), new DataGridLength(120), nameof(GarantiaLinha.FimOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<GarantiaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private IReadOnlyList<GarantiaLinha> ConstruirLinhas(IReadOnlyList<Garantia> garantias)
@@ -88,8 +74,6 @@ internal sealed class ModuloGarantias : IModulo
         var vencidas = garantias.Count(g => g.StatusEm(hoje) == StatusGarantia.Vencida);
         var proximas = garantias.Count(g => g.StatusEm(hoje) == StatusGarantia.PertoDoVencimento);
         var vigentes = garantias.Count(g => g.StatusEm(hoje) is StatusGarantia.Ativa or StatusGarantia.PertoDoVencimento);
-        _resumoEsquerda.Text = $"{garantias.Count} garantias · {vencidas} vencida{(vencidas == 1 ? "" : "s")} · {proximas} vence{(proximas == 1 ? "" : "m")} em até 30 dias";
-        _resumoDireita.Text = $"{vigentes} vigente{(vigentes == 1 ? "" : "s")} hoje";
         var proxima = garantias.Where(g => g.StatusEm(hoje) is StatusGarantia.Ativa or StatusGarantia.PertoDoVencimento).MinBy(g => g.Periodo.TerminaEm);
         _indicadores.Mostrar(
             new Indicador("Em vigor", vigentes.ToString(), $"de {garantias.Count} cadastrada{(garantias.Count == 1 ? "" : "s")}"),
@@ -123,32 +107,30 @@ internal sealed class ModuloGarantias : IModulo
         _ => "linha-neutra"
     };
 
-    private static string Detalhes(GarantiaLinha linha)
+    private void AbrirFicha(GarantiaLinha linha)
     {
         var garantia = linha.Origem;
-        var dias = garantia.Periodo.TerminaEm.DayNumber - Hoje().DayNumber;
-        var prazo = dias switch
-        {
-            < 0 => $"venceu há {-dias} dia(s)",
-            0 => "vence hoje",
-            _ => $"faltam {dias} dia(s)"
-        };
-        return $"""
-            Bem: {linha.Bem}
-            Status: {linha.Status} ({prazo})
-            Tipo: {Formatador.TextoEnum(garantia.Tipo)}
-            Fornecedor: {Formatador.TextoOuTraco(garantia.Fornecedor)}
-            Início: {Formatador.Data(garantia.Periodo.IniciaEm)}
-            Fim: {Formatador.Data(garantia.Periodo.TerminaEm)}
-            Suporte: {Formatador.TextoOuTraco(garantia.ContatoSuporte)}
-            """;
+        FichaDialogo.Mostrar(new Ficha(linha.Bem, linha.Status, linha.StatusClasse,
+            (garantia.Periodo.TerminaEm < Hoje() ? "venceu " : "vence ") + Formatador.Prazo(garantia.Periodo.TerminaEm, Hoje()),
+            $"Garantia {linha.Tipo.ToLowerInvariant()}" + (garantia.Fornecedor.Length > 0 ? $" · {garantia.Fornecedor}" : string.Empty),
+            [
+                new SecaoFicha("Cobertura",
+                [
+                    new CampoFicha("Começa em", linha.Inicio),
+                    new CampoFicha("Termina em", linha.Fim),
+                    new CampoFicha("Tipo", linha.Tipo),
+                    new CampoFicha("Fornecedor", garantia.Fornecedor)
+                ]),
+                new SecaoFicha("Como acionar", [new CampoFicha("Contato do suporte", garantia.ContatoSuporte)])
+            ]),
+            new AcaoFicha("Editar", () => AbrirDialogoGarantia(garantia)), [], [], new AcaoFicha("Excluir…", () => ExcluirGarantia(linha)));
     }
 
     private ContextMenu MenuContexto(GarantiaLinha linha)
     {
         var menu = new ContextMenu();
         menu.Items.Add(ItemMenu("Editar", () => AbrirDialogoGarantia(linha.Origem)));
-        menu.Items.Add(ItemMenu("Detalhes", () => MostrarInformacao("Garantia", Detalhes(linha))));
+        menu.Items.Add(ItemMenu("Abrir ficha", () => AbrirFicha(linha)));
         menu.Items.Add(new Separator());
         menu.Items.Add(ItemMenu("Excluir…", () => ExcluirGarantia(linha)));
         return menu;
