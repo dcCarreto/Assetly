@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using Assetly.Aplicacao.Dados;
 using Assetly.Dominio.Alerta;
@@ -17,8 +17,6 @@ internal sealed class ModuloAlertas : IModulo
     private DataGridColumn _colunaStatus = null!;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<AlertaLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
@@ -47,19 +45,8 @@ internal sealed class ModuloAlertas : IModulo
         // "Status" só aparece quando as linhas visíveis misturam status (em "Pendentes" eram todas "Aberto").
         _filtro.Aplicado += linhas => _colunaStatus.Visibility = linhas.Select(l => l.Origem.Status).Distinct().Count() > 1 ? Visibility.Visible : Visibility.Collapsed;
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Detalhes", () => MostrarInformacao("Alerta", Detalhes(SelecionadoAtual()))),
-            ("Ciente", () => TomarCienciaAlerta(SelecionadoAtual().Origem)),
-            ("Resolver", () => ResolverAlerta(SelecionadoAtual().Origem)),
-            ("Reabrir", () => ReabrirAlerta(SelecionadoAtual().Origem))
-        ],
-        [
-            ("Excluir", () => ExcluirAlerta(SelecionadoAtual()))
-        ]);
-
-        Conteudo = TelaComTabela("Alertas", "Pendências abertas e eventos que exigem acompanhamento.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela("Alertas", "Pendências que pedem atenção. Clique num alerta para resolver ou marcar como ciente.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, AbrirDialogoAlerta, null, () => ExcluirAlerta(SelecionadoAtual()));
     }
@@ -84,9 +71,8 @@ internal sealed class ModuloAlertas : IModulo
         _tabela.Columns.Add(_colunaStatus);
         // Sem coluna "Tipo": a mensagem já começa por ele ("Garantia vencida em…"); o tipo continua na busca e nos detalhes.
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Mensagem", nameof(AlertaLinha.Mensagem), Estrela(2.4), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Criado", nameof(AlertaLinha.Criado), new DataGridLength(104), nameof(AlertaLinha.CriadoOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Prazo", nameof(AlertaLinha.Prazo), new DataGridLength(104), nameof(AlertaLinha.PrazoOrdenacao)));
-        TabelaApoio.ConfigurarLinhas<AlertaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, l => MostrarInformacao("Alerta", Detalhes(l)));
+        TabelaApoio.ConfigurarLinhas<AlertaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private IReadOnlyList<AlertaLinha> ConstruirLinhas(IReadOnlyList<Alerta> alertas)
@@ -103,8 +89,6 @@ internal sealed class ModuloAlertas : IModulo
             new Indicador("Críticos", criticos.ToString(), criticos == 0 ? "nenhum" : "resolva primeiro", criticos > 0 ? "StatusPerigo" : null),
             new Indicador("Prazo vencido", prazoVencido.ToString(), prazoVencido == 0 ? "nenhum atrasado" : "o prazo já passou", prazoVencido > 0 ? "StatusPerigo" : null),
             new Indicador("Cientes", cientes.ToString(), "vistos, ainda em aberto", Dica: "Marcar como ciente tira o alerta das notificações, mas ele continua pendente até ser resolvido."));
-        _resumoEsquerda.Text = $"{alertas.Count} alerta{(alertas.Count == 1 ? "" : "s")} · {alertas.Count - pendentes.Count} resolvido{(alertas.Count - pendentes.Count == 1 ? "" : "s")}";
-        _resumoDireita.Text = "Alertas automáticos se resolvem sozinhos quando a pendência é corrigida";
 
         return alertas
             .OrderBy(a => a.EstaAcionavel() ? 0 : 1)
@@ -138,26 +122,32 @@ internal sealed class ModuloAlertas : IModulo
         return alerta.Severidade == SeveridadeAlerta.Critico ? "linha-perigo" : "linha-neutra";
     }
 
-    private static string Detalhes(AlertaLinha linha)
+    private void AbrirFicha(AlertaLinha linha)
     {
         var alerta = linha.Origem;
-        return $"""
-            Bem: {linha.Bem}
-            Tipo: {Formatador.TextoEnum(alerta.Tipo)}
-            Severidade: {Formatador.TextoEnum(alerta.Severidade)}
-            Status: {Formatador.TextoEnum(alerta.Status)}
-            Origem: {(alerta.Automatico ? "gerado automaticamente" : "criado manualmente")}
-            Mensagem: {alerta.Mensagem}
-            Criado em: {Formatador.Data(alerta.CriadoEm)}
-            Prazo: {Formatador.Data(alerta.PrazoEm)}
-            """;
+        var pendente = alerta.EstaAcionavel();
+        FichaDialogo.Mostrar(new Ficha(linha.Bem, linha.Severidade, linha.SeveridadeClasse,
+                pendente && alerta.PrazoEm is { } prazo ? (prazo < Hoje() ? "prazo venceu " : "prazo ") + Formatador.Prazo(prazo, Hoje()) : null, alerta.Mensagem,
+            [
+                new SecaoFicha("Alerta",
+                [
+                    new CampoFicha("Tipo", linha.Tipo),
+                    new CampoFicha("Situação", linha.Status),
+                    new CampoFicha("Prazo", linha.Prazo),
+                    new CampoFicha("Criado em", linha.Criado),
+                    new CampoFicha("Origem", alerta.Automatico ? "automático: some sozinho quando a pendência é corrigida" : "criado por você")
+                ])
+            ]),
+            pendente ? new AcaoFicha("Resolver", () => ResolverAlerta(alerta)) : new AcaoFicha("Reabrir", () => ReabrirAlerta(alerta)),
+            alerta.Status == StatusAlerta.Aberto ? [new AcaoFicha("Marcar como ciente", () => TomarCienciaAlerta(alerta))] : [],
+            [], new AcaoFicha("Excluir…", () => ExcluirAlerta(linha)));
     }
 
     private ContextMenu MenuContexto(AlertaLinha linha)
     {
         var alerta = linha.Origem;
         var menu = new ContextMenu();
-        menu.Items.Add(ItemMenu("Detalhes", () => MostrarInformacao("Alerta", Detalhes(linha))));
+        menu.Items.Add(ItemMenu("Abrir ficha", () => AbrirFicha(linha)));
         menu.Items.Add(new Separator());
         menu.Items.Add(ItemMenu("Marcar como ciente", () => TomarCienciaAlerta(alerta), alerta.Status == StatusAlerta.Aberto));
         menu.Items.Add(ItemMenu("Resolver", () => ResolverAlerta(alerta), alerta.EstaAcionavel()));

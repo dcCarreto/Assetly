@@ -1,4 +1,4 @@
-#if DEBUG
+﻿#if DEBUG
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -23,7 +23,6 @@ internal static class GaleriaTema
         raiz.Children.Add(Secao("Menu lateral — bloco de marca + itens", MenuLateralDemo()));
         raiz.Children.Add(Secao("Cards de resumo", CardsEIndicadoresDemo()));
         raiz.Children.Add(Secao("Tabela — tingimento por status (OK sem tingimento)", TabelaDemo()));
-        raiz.Children.Add(Secao("Barra contextual de ações (destrutiva à direita)", BarraContextualDemo()));
         raiz.Children.Add(Secao("Inputs, botões e chips de filtro", FaixaControlesDemo()));
         raiz.Children.Add(Secao("Diálogo com scrim", DialogoComScrimDemo()));
 
@@ -186,39 +185,6 @@ internal static class GaleriaTema
         tabela.MaxHeight = 220;
 
         return new Border { Style = (Style)Application.Current.Resources["CardPanelStyle"], Child = tabela };
-    }
-
-    private static FrameworkElement BarraContextualDemo()
-    {
-        var recursos = Application.Current.Resources;
-        var limpar = new Button { Style = (Style)recursos["BotaoLimparSelecaoStyle"], VerticalAlignment = VerticalAlignment.Center };
-        var contagem = new TextBlock { Text = "1 selecionado", FontFamily = (FontFamily)recursos["FontUi"], FontSize = 11, Foreground = (Brush)recursos["TextTitle"], VerticalAlignment = VerticalAlignment.Center };
-        var divisor = new Border { Width = 1, Height = 18, Background = (Brush)recursos["InputBorder"], VerticalAlignment = VerticalAlignment.Center };
-        var detalhes = new Button { Content = "Detalhes", Style = (Style)recursos["BotaoSecundarioStyle"] };
-        var editar = new Button { Content = "Editar", Style = (Style)recursos["BotaoSecundarioStyle"] };
-        var esquerda = UiApoio.Linha(10, limpar, contagem, divisor, detalhes, editar);
-
-        var descartar = new Button { Content = "Descartar", Style = (Style)recursos["BotaoPerigoStyle"] };
-        var arquivar = new Button { Content = "Arquivar", Style = (Style)recursos["BotaoPerigoStyle"] };
-        var direita = UiApoio.Linha(8, descartar, arquivar);
-
-        var grade = new Grid();
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(esquerda, 0);
-        Grid.SetColumn(direita, 1);
-        grade.Children.Add(esquerda);
-        grade.Children.Add(direita);
-
-        return new Border
-        {
-            Background = (Brush)recursos["SelectionBarBg"],
-            BorderBrush = (Brush)recursos["InputBorder"],
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(14, 0, 12, 0),
-            Height = 46,
-            Child = grade
-        };
     }
 
     private static FrameworkElement FaixaControlesDemo()

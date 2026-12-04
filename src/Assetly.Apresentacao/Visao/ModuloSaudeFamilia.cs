@@ -23,8 +23,6 @@ internal sealed class ModuloSaudeFamilia : IModulo
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<CompromissoLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
@@ -40,12 +38,10 @@ internal sealed class ModuloSaudeFamilia : IModulo
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Pessoa", nameof(CompromissoLinha.Pessoa), Estrela(1.1), estiloBase: "CelulaDestaqueStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(CompromissoLinha.Situacao), nameof(CompromissoLinha.SituacaoClasse), new DataGridLength(120)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(CompromissoLinha.Tipo), new DataGridLength(100)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(CompromissoLinha.Tipo), new DataGridLength(100), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(CompromissoLinha.Descricao), Estrela(2)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(CompromissoLinha.Data), new DataGridLength(104), nameof(CompromissoLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Válido até", nameof(CompromissoLinha.Validade), new DataGridLength(104)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Local ou profissional", nameof(CompromissoLinha.Local), Estrela(1.2), estiloBase: "CelulaSecundariaStyle"));
-        TabelaApoio.ConfigurarLinhas<CompromissoLinha>(_tabela, l => l.LinhaClasse, l => Menu(l.Origem), l => AbrirFormulario(l.Origem));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(CompromissoLinha.Data), new DataGridLength(110), nameof(CompromissoLinha.DataOrdenacao)));
+        TabelaApoio.ConfigurarLinhas<CompromissoLinha>(_tabela, l => l.LinhaClasse, l => Menu(l.Origem), aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
 
         var (direita, busca) = CabecalhoBuscaCriacao("Buscar por pessoa, descrição ou local", "Novo compromisso", () => AbrirFormulario(null));
         _filtro = new FiltroTabela<CompromissoLinha>(_tabela, l => l.Id, l => $"{l.Pessoa} {l.Tipo} {l.Descricao} {l.Local}",
@@ -57,16 +53,8 @@ internal sealed class ModuloSaudeFamilia : IModulo
             new("Todos", _ => true)
         ]) { TextoSemRegistros = "Nada marcado. Registre consultas e exames marcados, vacinas (com a data do reforço) e receitas com validade — tudo entra na Agenda." };
         _filtro.ConectarBusca(busca);
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Editar", () => AbrirFormulario(Selecionado().Origem)),
-            ("Feito", () => MarcarFeito(Selecionado().Origem))
-        ],
-        [
-            ("Excluir", () => Excluir(Selecionado().Origem))
-        ]);
-        Conteudo = TelaComTabela(TituloModulo, "Consultas, exames, vacinas e receitas da família.", direita, _filtro.Barra, _tabela, contextual,
-            BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela(TituloModulo, "Consultas, exames, vacinas e receitas da família. Clique num item para ver e marcar como feito.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => AbrirFormulario(Selecionado().Origem), () => Excluir(Selecionado().Origem));
     }
 
@@ -79,8 +67,6 @@ internal sealed class ModuloSaudeFamilia : IModulo
         var compromissos = _contexto.Familia().Compromissos();
         var pendentes = compromissos.Where(c => !c.Concluido).ToList();
         _contador = pendentes.Count(c => c.Data <= hoje.AddDays(7));
-        _resumoEsquerda.Text = $"{pendentes.Count} pendente(s) · {_contador} nos próximos 7 dias ou atrasado(s)";
-        _resumoDireita.Text = $"{compromissos.Count} no total";
         var atrasados = pendentes.Count(c => c.ValidoAte is { } v ? v < hoje : c.Data < hoje);
         var vacinas = pendentes.Count(c => c.Tipo == TipoCompromissoSaude.Vacina);
         var proximo = pendentes.Where(c => c.Data >= hoje).MinBy(c => c.Data);
@@ -112,6 +98,29 @@ internal sealed class ModuloSaudeFamilia : IModulo
     };
 
     private CompromissoLinha Selecionado() => Selecionado<CompromissoLinha>(_tabela, "Selecione um compromisso.");
+
+    private void AbrirFicha(CompromissoLinha linha)
+    {
+        var c = linha.Origem;
+        var editar = new AcaoFicha("Editar", () => AbrirFormulario(c));
+        var hoje = Hoje();
+        var prazo = c.Concluido ? null
+            : c.ValidoAte is { } validade ? (validade < hoje ? "venceu " : "vence ") + Formatador.Prazo(validade, hoje)
+            : (c.Data < hoje ? "atrasado " : string.Empty) + Formatador.Prazo(c.Data, hoje);
+        FichaDialogo.Mostrar(new Ficha(c.Descricao, linha.Situacao, linha.SituacaoClasse, prazo,
+                $"{linha.Tipo} · {linha.Pessoa} · {linha.Data}",
+            [
+                new SecaoFicha(linha.Tipo,
+                [
+                    new CampoFicha("Pessoa", linha.Pessoa),
+                    new CampoFicha("Data", linha.Data),
+                    new CampoFicha("Válido até", linha.Validade),
+                    new CampoFicha("Local ou profissional", linha.Local)
+                ])
+            ]),
+            c.Concluido ? editar : new AcaoFicha("Marcar como feito", () => MarcarFeito(c)), c.Concluido ? [] : [editar], [],
+            new AcaoFicha("Excluir…", () => Excluir(c)));
+    }
 
     private ContextMenu Menu(CompromissoSaude c)
     {

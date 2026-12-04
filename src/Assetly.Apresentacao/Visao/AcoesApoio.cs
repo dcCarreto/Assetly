@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -105,82 +105,6 @@ internal static class AcoesApoio
             menu.IsOpen = true;
         };
         return botao;
-    }
-
-    /// <summary>
-    /// Barra de ações ancorada no rodapé do contêiner da tabela — só aparece quando há seleção.
-    /// Ações seguras ficam à esquerda; destrutivas, encostadas na borda direita, bem afastadas das
-    /// seguras para que um erro de clique não seja plausível.
-    /// </summary>
-    internal static Border BarraContextual(DataGrid tabela, (string Texto, Action Acao)[] seguras, (string Texto, Action Acao)[] destrutivas)
-    {
-        var recursos = Application.Current.Resources;
-
-        var contagem = new TextBlock
-        {
-            Text = "1 selecionado",
-            FontFamily = (FontFamily)recursos["FontUi"],
-            FontSize = 11,
-            Foreground = (Brush)recursos["TextTitle"],
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
-        var limpar = new Button { Style = (Style)recursos["BotaoLimparSelecaoStyle"], VerticalAlignment = VerticalAlignment.Center };
-        limpar.Click += (_, _) => tabela.SelectedItem = null;
-
-        var divisor = new Border { Width = 1, Height = 18, Background = (Brush)recursos["InputBorder"], VerticalAlignment = VerticalAlignment.Center };
-
-        var elementosEsquerda = new List<UIElement> { limpar, contagem, divisor };
-        elementosEsquerda.AddRange(seguras.Select(a => (UIElement)BotaoSecundario(a.Texto, a.Acao)));
-        var painelEsquerda = UiApoio.Linha(10, elementosEsquerda.ToArray());
-
-        var painelDireita = UiApoio.Linha(8, destrutivas.Select(a => (UIElement)BotaoPerigo(a.Texto, a.Acao)).ToArray());
-
-        // Sem seleção, a barra não some: diz que ações existem e como chegar nelas (antes nada indicava que havia ações).
-        var nomesAcoes = seguras.Concat(destrutivas).Select(a => a.Texto.ToLowerInvariant()).ToList();
-        var dica = new TextBlock
-        {
-            Text = $"Selecione uma linha para {string.Join(", ", nomesAcoes.Take(nomesAcoes.Count - 1))}{(nomesAcoes.Count > 1 ? " ou " : string.Empty)}{nomesAcoes.LastOrDefault()} — ou clique com o botão direito.",
-            FontSize = 11.5,
-            Foreground = (Brush)recursos["TextMuted"],
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-
-        var grade = new Grid();
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(painelEsquerda, 0);
-        Grid.SetColumn(painelDireita, 1);
-        Grid.SetColumnSpan(dica, 2);
-        grade.Children.Add(painelEsquerda);
-        grade.Children.Add(painelDireita);
-        grade.Children.Add(dica);
-
-        var barra = new Border
-        {
-            Background = (Brush)recursos["SelectionBarBg"],
-            BorderBrush = (Brush)recursos["InputBorder"],
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(14, 0, 12, 0),
-            Height = 46,
-            Child = grade
-        };
-
-        void Atualizar()
-        {
-            // Tabela vazia: nada a selecionar, a barra some (o aviso de tabela vazia já orienta).
-            barra.Visibility = tabela.Items.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            var selecionado = tabela.SelectedItem is not null;
-            painelEsquerda.Visibility = painelDireita.Visibility = selecionado ? Visibility.Visible : Visibility.Collapsed;
-            dica.Visibility = selecionado ? Visibility.Collapsed : Visibility.Visible;
-            barra.Background = (Brush)recursos[selecionado ? "SelectionBarBg" : "TableFooterBg"];
-        }
-
-        tabela.SelectionChanged += (_, _) => Atualizar();
-        ((System.Collections.Specialized.INotifyCollectionChanged)tabela.Items).CollectionChanged += (_, _) => Atualizar();
-        Atualizar();
-        return barra;
     }
 
     /// <summary>Atalhos de teclado comuns às telas de tabela: Ctrl+N cria, Ctrl+F foca a busca,

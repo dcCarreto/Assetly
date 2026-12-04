@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using Assetly.Aplicacao.Dados;
 using Assetly.Dominio.Saude;
@@ -14,8 +14,6 @@ internal sealed class ModuloSaude : IModulo
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<SaudeLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
@@ -42,18 +40,8 @@ internal sealed class ModuloSaude : IModulo
         ]) { TextoSemRegistros = "Nenhum convênio. Cadastre planos de saúde e odontológicos para ser avisado do vencimento." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Detalhes", () => MostrarInformacao("Convênio", Detalhes(SelecionadoAtual()))),
-            ("Editar", () => AbrirDialogoSaude(SelecionadoAtual().Origem))
-        ],
-        [
-            ("Cancelar", () => CancelarSaude(SelecionadoAtual().Origem)),
-            ("Excluir", () => ExcluirSaude(SelecionadoAtual()))
-        ]);
-
-        Conteudo = TelaComTabela("Convênios", "Planos de saúde, ortodontia e coberturas vigentes.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela("Convênios", "Planos de saúde e odontológicos. Clique num convênio para ver cobertura e contato.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoSaude(null),
             () => AbrirDialogoSaude(SelecionadoAtual().Origem), () => ExcluirSaude(SelecionadoAtual()));
@@ -74,14 +62,11 @@ internal sealed class ModuloSaude : IModulo
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Titular", nameof(SaudeLinha.Bem), Estrela(1.5), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(SaudeLinha.Status), nameof(SaudeLinha.StatusClasse), new DataGridLength(170)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(SaudeLinha.Tipo), new DataGridLength(120)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Fornecedor", nameof(SaudeLinha.Fornecedor), Estrela(1.4)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Início", nameof(SaudeLinha.Inicio), new DataGridLength(104), nameof(SaudeLinha.InicioOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Fim", nameof(SaudeLinha.Fim), new DataGridLength(104), nameof(SaudeLinha.FimOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(SaudeLinha.Status), nameof(SaudeLinha.StatusClasse), new DataGridLength(170)));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Fornecedor", nameof(SaudeLinha.Fornecedor), Estrela(1.4), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(SaudeLinha.Fim), new DataGridLength(110), nameof(SaudeLinha.FimOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Mensalidade", nameof(SaudeLinha.Mensalidade), new DataGridLength(120)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Contato", nameof(SaudeLinha.Contato), new DataGridLength(140), estiloBase: "CelulaSecundariaStyle"));
-        TabelaApoio.ConfigurarLinhas<SaudeLinha>(_tabela, l => l.LinhaClasse, MenuContexto, AoDarDuploClique);
+        TabelaApoio.ConfigurarLinhas<SaudeLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private IReadOnlyList<SaudeLinha> ConstruirLinhas(IReadOnlyList<Saude> registros)
@@ -91,8 +76,6 @@ internal sealed class ModuloSaude : IModulo
         var vencidos = registros.Count(s => s.StatusEm(hoje) == StatusSaude.Vencida);
         var proximos = registros.Count(s => s.StatusEm(hoje) == StatusSaude.PertoDoVencimento);
         var vigentes = registros.Count(s => s.StatusEm(hoje) is StatusSaude.Ativa or StatusSaude.PertoDoVencimento);
-        _resumoEsquerda.Text = $"{registros.Count} convênios · {vencidos} vencido{(vencidos == 1 ? "" : "s")} · {proximos} vence{(proximos == 1 ? "" : "m")} em até 30 dias";
-        _resumoDireita.Text = $"{vigentes} vigente{(vigentes == 1 ? "" : "s")} hoje";
         var mensalidades = registros.Where(s => s.StatusEm(hoje) is StatusSaude.Ativa or StatusSaude.PertoDoVencimento).Select(s => s.Plano.Mensalidade).ToList();
         _indicadores.Mostrar(
             new Indicador("Vigentes", vigentes.ToString(), $"de {registros.Count} cadastrado(s)"),
@@ -129,31 +112,24 @@ internal sealed class ModuloSaude : IModulo
 
     private static bool Cancelado(Saude saude) => saude.DataCancelamento.HasValue;
 
-    private void AoDarDuploClique(SaudeLinha linha)
-    {
-        if (Cancelado(linha.Origem))
-        {
-            MostrarInformacao("Convênio", Detalhes(linha));
-        }
-        else
-        {
-            AbrirDialogoSaude(linha.Origem);
-        }
-    }
-
-    private static string Detalhes(SaudeLinha linha)
+    private void AbrirFicha(SaudeLinha linha)
     {
         var saude = linha.Origem;
-        var cancelamento = saude.DataCancelamento is null ? string.Empty : $"\nCancelado em: {Formatador.Data(saude.DataCancelamento)}";
-        return $"""
-            Titular: {linha.Bem}
-            Status: {linha.Status}
-            Tipo: {Formatador.TextoEnum(saude.Tipo)}
-            Fornecedor: {Formatador.TextoOuTraco(saude.Fornecedor)}
-            Início: {Formatador.Data(saude.Periodo.IniciaEm)}
-            Fim: {Formatador.Data(saude.Periodo.TerminaEm)}
-            Contato: {Formatador.TextoOuTraco(saude.Contato)}
-            """ + cancelamento;
+        var cancelado = Cancelado(saude);
+        FichaDialogo.Mostrar(new Ficha(linha.Bem, linha.Status, linha.StatusClasse, linha.Mensalidade == "—" ? null : $"{linha.Mensalidade}/mês",
+                $"{linha.Tipo}" + (saude.Fornecedor.Length > 0 ? $" · {saude.Fornecedor}" : string.Empty),
+            [
+                new SecaoFicha("Cobertura",
+                [
+                    new CampoFicha("Começa em", linha.Inicio),
+                    new CampoFicha("Termina em", linha.Fim),
+                    new CampoFicha("Mensalidade", linha.Mensalidade),
+                    new CampoFicha("Cancelado em", cancelado ? Formatador.Data(saude.DataCancelamento) : null)
+                ]),
+                new SecaoFicha("Contato", [new CampoFicha("Telefone, site ou e-mail", saude.Contato)])
+            ]),
+            cancelado ? null : new AcaoFicha("Editar", () => AbrirDialogoSaude(saude)), [],
+            [new AcaoFicha("Cancelar convênio", () => CancelarSaude(saude), !cancelado)], new AcaoFicha("Excluir…", () => ExcluirSaude(linha)));
     }
 
     private ContextMenu MenuContexto(SaudeLinha linha)
@@ -161,7 +137,7 @@ internal sealed class ModuloSaude : IModulo
         var cancelado = Cancelado(linha.Origem);
         var menu = new ContextMenu();
         menu.Items.Add(ItemMenu("Editar", () => AbrirDialogoSaude(linha.Origem), !cancelado));
-        menu.Items.Add(ItemMenu("Detalhes", () => MostrarInformacao("Convênio", Detalhes(linha))));
+        menu.Items.Add(ItemMenu("Abrir ficha", () => AbrirFicha(linha)));
         menu.Items.Add(new Separator());
         menu.Items.Add(ItemMenu("Cancelar", () => CancelarSaude(linha.Origem), !cancelado));
         menu.Items.Add(ItemMenu("Excluir…", () => ExcluirSaude(linha)));

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using Assetly.Aplicacao.Financeiro;
@@ -87,7 +87,7 @@ internal sealed class PaginaRelatoriosFinanceiros : IPagina
 
         var direita = UiApoio.Linha(8, _relatorio, _periodo, _pessoa);
         Conteudo = TelaComTabela(Titulo, "Para onde vai o dinheiro.", direita,
-            _filtro.Barra, _tabela, new System.Windows.Controls.Border(), BarraResumoTabela(_resumoEsquerda, _resumoDireita));
+            _filtro.Barra, _tabela, null, BarraResumoTabela(_resumoEsquerda, _resumoDireita));
     }
 
     public void Atualizar()

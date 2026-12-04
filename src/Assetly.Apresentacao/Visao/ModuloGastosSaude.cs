@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using Assetly.Aplicacao.Dados;
 using Assetly.Dominio.Saude;
@@ -14,8 +14,6 @@ internal sealed class ModuloGastosSaude : IModulo
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<GastoSaudeLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
@@ -46,18 +44,8 @@ internal sealed class ModuloGastosSaude : IModulo
         ]) { TextoSemRegistros = "Nenhum gasto de saúde. Registre consultas e exames com o CPF/CNPJ do prestador — eles entram no relatório para o Imposto de Renda." };
         _filtro.ConectarBusca(busca);
 
-        var contextual = BarraContextual(_tabela,
-        [
-            ("Editar", () => AbrirDialogoGastoSaude(SelecionadoAtual().Origem)),
-            ("Anexar recibo", () => AnexarRecibo(SelecionadoAtual().Origem)),
-            ("Ver recibo", () => ComprovanteApoio.Abrir(_contexto, Vinculo(SelecionadoAtual().Origem)))
-        ],
-        [
-            ("Excluir", () => ExcluirGasto(SelecionadoAtual()))
-        ]);
-
-        Conteudo = TelaComTabela("Gastos de saúde", "Farmácia, consultas, exames e demais despesas.", direita,
-            _filtro.Barra, _tabela, contextual, BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela("Gastos de saúde", "Farmácia, consultas, exames e plano. Clique num gasto para ver prestador, reembolso e recibo.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores, []);
 
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogoGastoSaude(null),
             () => AbrirDialogoGastoSaude(SelecionadoAtual().Origem), () => ExcluirGasto(SelecionadoAtual()));
@@ -78,12 +66,10 @@ internal sealed class ModuloGastosSaude : IModulo
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Titular", nameof(GastoSaudeLinha.Bem), Estrela(1.3), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(GastoSaudeLinha.Tipo), new DataGridLength(140)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(GastoSaudeLinha.Descricao), Estrela(2.2), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(GastoSaudeLinha.Data), new DataGridLength(104), nameof(GastoSaudeLinha.DataOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(GastoSaudeLinha.Data), new DataGridLength(110), nameof(GastoSaudeLinha.DataOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(GastoSaudeLinha.Valor), new DataGridLength(132), nameof(GastoSaudeLinha.ValorOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Reembolso", nameof(GastoSaudeLinha.Reembolso), new DataGridLength(120), estiloBase: "CelulaSecundariaStyle"));
-        TabelaApoio.ConfigurarLinhas<GastoSaudeLinha>(_tabela, _ => "linha-neutra", MenuContexto, gasto => AbrirDialogoGastoSaude(gasto.Origem));
+        TabelaApoio.ConfigurarLinhas<GastoSaudeLinha>(_tabela, _ => "linha-neutra", MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
     private IReadOnlyList<GastoSaudeLinha> ConstruirLinhas(IReadOnlyList<GastoSaude> gastos)
@@ -92,8 +78,6 @@ internal sealed class ModuloGastosSaude : IModulo
         var comRecibo = ComprovanteApoio.ComComprovante(_contexto, Dominio.Documento.TipoVinculoDocumento.GastoSaude);
         var anoAtual = Hoje().Year;
         var doAno = gastos.Where(g => g.Data.Year == anoAtual).ToList();
-        _resumoEsquerda.Text = $"{gastos.Count} gastos · {doAno.Count} em {anoAtual} ({Formatador.Total(doAno.Select(g => (Dominio.Compartilhado.Dinheiro?)g.Valor))})";
-        _resumoDireita.Text = $"Total geral {Formatador.Total(gastos.Select(g => (Dominio.Compartilhado.Dinheiro?)g.Valor))}";
         var emReais = doAno.Where(g => g.Valor.CodigoMoeda == "BRL").ToList();
         var dedutivel = emReais.Sum(g => g.ValorDedutivel);
         var reembolsado = emReais.Sum(g => g.ValorReembolsado ?? 0);
@@ -112,6 +96,33 @@ internal sealed class ModuloGastosSaude : IModulo
             Formatador.Data(g.Data),
             Formatador.Dinheiro(g.Valor),
             g)).ToList();
+    }
+
+    private void AbrirFicha(GastoSaudeLinha linha)
+    {
+        var gasto = linha.Origem;
+        FichaDialogo.Mostrar(new Ficha(gasto.Descricao, null, null, linha.Valor, $"{linha.Tipo} · {linha.Bem} · {linha.Data}",
+            [
+                new SecaoFicha("Gasto",
+                [
+                    new CampoFicha("Pessoa", linha.Bem),
+                    new CampoFicha("Tipo", linha.Tipo),
+                    new CampoFicha("Data", linha.Data),
+                    new CampoFicha("Prestador", gasto.Prestador),
+                    new CampoFicha("CPF ou CNPJ do prestador", gasto.DocumentoPrestador)
+                ]),
+                new SecaoFicha("Reembolso",
+                [
+                    new CampoFicha("Situação", linha.Reembolso),
+                    new CampoFicha("Pedido em", gasto.ReembolsoPedidoEm is null ? null : Formatador.Data(gasto.ReembolsoPedidoEm)),
+                    new CampoFicha("Valor reembolsado", gasto.ValorReembolsado is { } valor ? Formatador.Valor(valor, gasto.Valor.CodigoMoeda) : null)
+                ])
+            ]),
+            new AcaoFicha("Editar", () => AbrirDialogoGastoSaude(gasto)), [],
+            [
+                new AcaoFicha("Anexar recibo…", () => AnexarRecibo(gasto)),
+                new AcaoFicha("Ver recibo", () => ComprovanteApoio.Abrir(_contexto, Vinculo(gasto)))
+            ], new AcaoFicha("Excluir…", () => ExcluirGasto(linha)));
     }
 
     private ContextMenu MenuContexto(GastoSaudeLinha linha)

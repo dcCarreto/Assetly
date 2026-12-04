@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -28,8 +28,6 @@ internal sealed class ModuloAgenda : IModulo
     private readonly Action<string> _irParaModulo;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<AgendaLinha> _filtro;
-    private readonly TextBlock _resumoEsquerda = new();
-    private readonly TextBlock _resumoDireita = new();
     private readonly FaixaResumo _indicadores = new();
 
     public string Titulo => TituloModulo;
@@ -46,17 +44,10 @@ internal sealed class ModuloAgenda : IModulo
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(AgendaLinha.Data), new DataGridLength(96), nameof(AgendaLinha.DataOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Quando", nameof(AgendaLinha.Quando), nameof(AgendaLinha.QuandoClasse), new DataGridLength(130)));
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("O quê", nameof(AgendaLinha.Titulo), Estrela(2), 180, estiloBase: "CelulaDestaqueStyle"));
-        var detalhe = TabelaApoio.ColunaTexto("Detalhe", nameof(AgendaLinha.Detalhe), Estrela(1), 90, estiloBase: "CelulaSecundariaStyle");
-        _tabela.Columns.Add(detalhe);
         _tabela.Columns.Add(TabelaApoio.ColunaTexto("Onde", nameof(AgendaLinha.Modulo), new DataGridLength(120), estiloBase: "CelulaSecundariaStyle"));
-        TabelaApoio.ColunasOpcionais(_tabela, detalhe);
-        TabelaApoio.ConfigurarLinhas<AgendaLinha>(_tabela, l => l.LinhaClasse, null, l => _irParaModulo(l.Modulo));
+        TabelaApoio.ConfigurarLinhas<AgendaLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
 
         var (direita, busca) = CabecalhoBuscaCriacao("Buscar na agenda", "Exportar para o calendário", ExportarIcs, comSinalMais: false);
-        var sempre = BotaoSecundario("Manter sempre atualizado…", ConfigurarExportacaoAutomatica);
-        sempre.ToolTip = "Regrava o .ics numa pasta sua a cada mudança — numa pasta da nuvem, o calendário do celular fica em dia.";
-        InserirNoCabecalho(direita, 1, sempre);
-        busca.Width = 170;
         _filtro = new FiltroTabela<AgendaLinha>(_tabela, l => l.Chave, l => $"{l.Titulo} {l.Detalhe} {l.Modulo}",
         [
             new("Próximos 30 dias", l => l.Origem.Pendente && l.Origem.Data >= Hoje() && l.Origem.Data <= Hoje().AddDays(30)),
@@ -67,11 +58,16 @@ internal sealed class ModuloAgenda : IModulo
         ]) { TextoSemRegistros = "Nada na agenda. Garantias, documentos com validade, manutenções, contas, licenciamento, seguros e faturas aparecem aqui pela data." };
         _filtro.ConectarBusca(busca);
 
-        Conteudo = TelaComTabela(Titulo, "Vencimentos e compromissos de todos os módulos, por data.", direita, _filtro.Barra, _tabela,
-            BarraContextual(_tabela, [("Ir para o módulo", () => _irParaModulo(Selecionado<AgendaLinha>(_tabela, "Selecione um item.").Modulo))], []),
-            BarraResumoTabela(_resumoEsquerda, _resumoDireita), _indicadores);
+        Conteudo = TelaComTabela(Titulo, "Vencimentos e compromissos de todos os módulos, por data. Clique num item para ver e ir até ele.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores,
+            [("Manter o calendário sempre atualizado (pasta da nuvem)…", ConfigurarExportacaoAutomatica, true)]);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, ExportarIcs, null, null);
     }
+
+    private void AbrirFicha(AgendaLinha linha) =>
+        FichaDialogo.Mostrar(new Ficha(linha.Titulo, linha.Quando, linha.QuandoClasse, null, $"{linha.Data} · {linha.Modulo}",
+            [new SecaoFicha("Detalhe", [], linha.Detalhe == Formatador.TextoOuTraco(null) ? null : linha.Detalhe)]),
+            new AcaoFicha($"Abrir {linha.Modulo}", () => _irParaModulo(linha.Modulo)), [], [], null);
 
     public void Atualizar()
     {
@@ -87,8 +83,6 @@ internal sealed class ModuloAgenda : IModulo
             new Indicador("Próximos 7 dias", semana.ToString(), semana == 0 ? "semana livre" : "inclui hoje", semana > 0 ? "StatusAviso" : null),
             new Indicador("Próximos 30 dias", mes.ToString(), "compromissos em aberto"),
             new Indicador("Próximo compromisso", proximo is null ? "—" : Formatador.Prazo(proximo.Data, hoje), proximo?.Titulo, Dica: proximo is null ? null : $"{Formatador.Data(proximo.Data)} · {proximo.Titulo}"));
-        _resumoEsquerda.Text = $"{eventos.Count} itens entre {DiasPassados} dias atrás e {DiasFuturos} dias à frente";
-        _resumoDireita.Text = "Duplo clique leva ao módulo do item";
         _filtro.AtualizarDados(eventos.Select(e =>
         {
             var dias = e.Data.DayNumber - hoje.DayNumber;
