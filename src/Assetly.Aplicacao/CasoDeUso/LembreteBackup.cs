@@ -27,7 +27,7 @@ public static class LembreteBackup
 
         if (configuracao.UltimoBackupEm is not { } ultimo)
         {
-            return new AvisoBackup("Você ainda não fez nenhum backup. Se este computador falhar, seus cadastros e documentos se perdem.", true);
+            return new AvisoBackup("Nenhum backup ainda. Se este computador falhar, seus cadastros e documentos se perdem.", true);
         }
 
         var dias = (int)(agora - ultimo).TotalDays;

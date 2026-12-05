@@ -114,6 +114,13 @@
 
     <!-- ================= Gráficos ================= -->
     <!-- Receita = Série 1; despesa = SerieDespesa (nunca vermelho); resultado negativo = StatusVencido abaixo do zero. -->
+    <!-- Painel: célula que falta na barra segmentada de Cadastros (âmbar e vermelho escuros) e a listra escura do "a pagar". -->
+    <Color x:Key="CelulaFaltaAvisoColor">#5A4528</Color>
+    <Color x:Key="CelulaFaltaVencidoColor">#5B2F33</Color>
+    <Color x:Key="HachuraColor">#3A5260</Color>
+    <SolidColorBrush x:Key="CelulaFaltaAviso" Color="{StaticResource CelulaFaltaAvisoColor}"/>
+    <SolidColorBrush x:Key="CelulaFaltaVencido" Color="{StaticResource CelulaFaltaVencidoColor}"/>
+
     <Color x:Key="Serie1Color">#5CE0C6</Color>
     <Color x:Key="Serie2Color">#79A8F7</Color>
     <Color x:Key="Serie3Color">#B49CF5</Color>
