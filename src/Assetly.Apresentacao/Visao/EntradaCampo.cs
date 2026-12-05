@@ -40,14 +40,15 @@ internal static partial class EntradaCampo
     ];
 
     /// <summary>Aceita: caracteres permitidos. Formatar: o texto como foi entendido, ou null se não confere.</summary>
-    private sealed record Regra(Func<char, bool> Aceita, int Maximo, Func<string, string?> Formatar, string Erro, bool Maiusculas = false);
+    private sealed record Regra(Func<char, bool> Aceita, int Maximo, Func<string, string?> Formatar, string Erro, bool Maiusculas = false,
+        Func<string, string?>? ErroDoTexto = null);
 
     private static readonly Dictionary<Entrada, Regra> Regras = new()
     {
         [Entrada.Dinheiro] = new(c => char.IsAsciiDigit(c) || c is ',' or '.', 18, t => LerNumero(t, negativo: false) is { } v ? DialogoApoio.TextoValor(v) : null,
-            "valor inválido. Exemplos: 1234,56 · 1.234,56"),
+            "valor inválido. Exemplos: 1234,56 · 1.234,56", ErroDoTexto: CentavosSemVirgula),
         [Entrada.DinheiroComSinal] = new(c => char.IsAsciiDigit(c) || c is ',' or '.' or '-', 19, t => LerNumero(t, negativo: true) is { } v ? DialogoApoio.TextoValor(v) : null,
-            "valor inválido. Exemplos: 1234,56 · -350,00"),
+            "valor inválido. Exemplos: 1234,56 · -350,00", ErroDoTexto: CentavosSemVirgula),
         [Entrada.Numero] = new(c => char.IsAsciiDigit(c) || c is ',' or '.', 18, t => LerNumero(t, negativo: false) is { } v ? v.ToString("#,##0.########", PtBr) : null,
             "número inválido. Use vírgula para os decimais (ex.: 40,5)"),
         [Entrada.Inteiro] = new(c => char.IsAsciiDigit(c) || c == '.', 11, t => long.TryParse(t.Replace(".", string.Empty), out var v) ? v.ToString("#,##0", PtBr) : null,
@@ -128,6 +129,7 @@ internal static partial class EntradaCampo
         }
 
         var errado = formatado is null;
+        var erro = errado ? regra.ErroDoTexto?.Invoke(texto) ?? regra.Erro : string.Empty;
         SetComErro(campo, errado);
 
         if (Ajudas.TryGetValue(campo, out var ajuda))
@@ -139,7 +141,7 @@ internal static partial class EntradaCampo
                 var icone = Icone.Criar("circle-alert", 13, (System.Windows.Media.Brush)Application.Current.Resources["StatusVencidoText"]);
                 icone.Margin = new Thickness(0, 0, 6, -2);
                 ajuda.Inlines.Add(new System.Windows.Documents.InlineUIContainer(icone));
-                ajuda.Inlines.Add(char.ToUpper(regra.Erro[0], PtBr) + regra.Erro[1..]);
+                ajuda.Inlines.Add(char.ToUpper(erro[0], PtBr) + erro[1..]);
             }
             else
             {
@@ -150,7 +152,7 @@ internal static partial class EntradaCampo
             ajuda.Visibility = errado || !string.IsNullOrEmpty((string)ajuda.Tag) ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        System.Windows.Automation.AutomationProperties.SetHelpText(campo, errado ? regra.Erro : string.Empty);
+        System.Windows.Automation.AutomationProperties.SetHelpText(campo, erro);
     }
 
     private static decimal? LerNumero(string texto, bool negativo)
@@ -164,6 +166,19 @@ internal static partial class EntradaCampo
         {
             return null;
         }
+    }
+
+    /// <summary>"4.100.00": o último separador com 2 dígitos depois é dos centavos; o aviso já diz como escrever.</summary>
+    internal static string? CentavosSemVirgula(string texto)
+    {
+        var separador = texto.LastIndexOfAny([',', '.']);
+        if (separador < 0 || texto.Length - separador - 1 != 2
+            || !decimal.TryParse($"{Digitos(texto[..separador])}.{texto[(separador + 1)..]}", NumberStyles.Number, CultureInfo.InvariantCulture, out var valor))
+        {
+            return null;
+        }
+
+        return $"use vírgula nos centavos: {(texto.TrimStart().StartsWith('-') ? "-" : string.Empty)}{DialogoApoio.TextoValor(valor)}";
     }
 
     private static string Digitos(string texto) => new(texto.Where(char.IsAsciiDigit).ToArray());

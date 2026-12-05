@@ -143,7 +143,7 @@ internal sealed class TelaPrincipal
         PreferenciasTabelas.Arquivo = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_contexto.Bloqueio.Arquivo)!, "interface.json");
 
         // 9 módulos (mais Backup e Configurações): o que sempre pertence a outro vira aba dele.
-        _bens = new ModuloBens(_contexto);
+        _bens = new ModuloBens(_contexto) { Navegar = IrPara };
         var agenda = new ModuloAgenda(_contexto, IrPara);
         var compromissos = new ModuloSaudeFamilia(_contexto);
         _modulos.Add(new ModuloPainel(_contexto, IrPara));

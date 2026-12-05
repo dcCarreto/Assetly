@@ -35,6 +35,13 @@ public static class ValorMonetario
             var outroSeparadorPresente = limpo.Contains(separador == ',' ? '.' : ',');
             var digitosDepois = limpo.Length - indiceDecimal - 1;
 
+            // "4.100.00" ou "4,100,00": o mesmo separador repetido só é milhar com grupos de 3 no fim; senão são centavos
+            // com o separador errado, e adivinhar daria 100 vezes o valor.
+            if (ocorrencias > 1 && !outroSeparadorPresente && digitosDepois != 3)
+            {
+                throw Invalido();
+            }
+
             // "1.234" ou "1.234.567" (um único tipo de separador, grupos de 3) é milhar, não decimal.
             var ehMilhar = !outroSeparadorPresente && digitosDepois == 3 && (ocorrencias > 1 || separador == '.');
             if (ehMilhar || (ocorrencias > 1 && !outroSeparadorPresente))

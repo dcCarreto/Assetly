@@ -271,7 +271,7 @@ internal static class FichaDialogo
                             FontSize = 15,
                             FontWeight = FontWeights.SemiBold,
                             Foreground = (Brush)recursos["Text1"],
-                            TextTrimming = TextTrimming.CharacterEllipsis,
+                            TextWrapping = TextWrapping.Wrap,
                             Margin = new Thickness(0, 4, 0, 0)
                         }
                     }

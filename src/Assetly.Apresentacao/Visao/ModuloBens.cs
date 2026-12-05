@@ -248,59 +248,96 @@ internal sealed class ModuloBens : IModulo, IPagina
         var nome = CampoTexto("Nome", bem?.Nome.Valor ?? string.Empty);
         var tipo = Combo(bem?.Tipo ?? tipoNovo);
         var compradoEm = DataPicker(bem?.CompradoEm);
-        var preco = CampoTexto("Preço (ex.: 1.234,56)", TextoValor(bem?.PrecoCompra?.Valor), Entrada.Dinheiro);
+        var preco = CampoTexto("R$ 0,00", TextoValor(bem?.PrecoCompra?.Valor), Entrada.Dinheiro);
         var moeda = ComboMoeda(bem?.PrecoCompra?.CodigoMoeda ?? bem?.ValorInformado?.CodigoMoeda);
         var observacoes = AreaTexto(bem?.Observacoes ?? string.Empty);
         var responsavel = ComboResponsavel(bem);
         var inventario = bem?.Inventario ?? InventarioBem.Vazio;
         var marca = CampoTexto("Marca", inventario.Marca);
         var modelo = CampoTexto("Modelo", inventario.Modelo);
-        var numeroSerie = CampoTexto("Número de série (etiqueta do produto ou nota)", inventario.NumeroSerie);
-        var localizacao = CampoTexto("Onde fica (cômodo, endereço, garagem...)", inventario.Localizacao);
+        var numeroSerie = CampoTexto("Na etiqueta do produto ou na nota", inventario.NumeroSerie);
+        var localizacao = CampoTexto("Cômodo, endereço, garagem…", inventario.Localizacao);
         var loja = CampoTexto("Loja onde foi comprado", inventario.Loja);
-        var valorAtual = CampoTexto("Valor de hoje (avaliação, tabela FIPE...). Vazio = estimar pela depreciação", TextoValor(bem?.ValorInformado?.Valor), Entrada.Dinheiro);
+        var valorAtual = CampoTexto("R$ 0,00", TextoValor(bem?.ValorInformado?.Valor), Entrada.Dinheiro);
         var avaliadoEm = DataPicker(bem?.ValorInformado is null ? null : bem.ValorInformadoEm);
         var taxa = CampoTexto("Depreciação própria em % ao ano. Vazio = a padrão do tipo", TextoValor(bem?.TaxaDepreciacao * 100), Entrada.Numero);
-        string? imagemNota = null;
+        string? arquivoNota = null;
         DadosNotaFiscal? dadosNota = null;
-        var situacaoNota = UiApoio.Texto("Foto ou imagem escaneada da nota: lê o QR Code da NFC-e e o texto impresso (OCR do Windows, sem internet) e preenche data e valor.",
-            11.5, FontWeights.Normal, (System.Windows.Media.Brush)Application.Current.Resources["TextMuted"]);
-        situacaoNota.TextWrapping = TextWrapping.Wrap;
-        var lerNota = BotaoSecundario("Preencher pela nota (foto)…", () =>
+        var recursos = Application.Current.Resources;
+        var explicacaoNota = UiApoio.Texto("Arraste o XML da NF-e ou a foto da NFC-e. A leitura é feita neste computador, sem internet.",
+            (double)recursos["FontSizeCaption"], FontWeights.Normal, (System.Windows.Media.Brush)recursos["Text2"]);
+        explicacaoNota.TextWrapping = TextWrapping.Wrap;
+        void LerNota(string caminho)
         {
-            var caminho = SelecionarImagem();
-            if (caminho is null)
-            {
-                return;
-            }
-
             var cursor = System.Windows.Input.Mouse.OverrideCursor;
             System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
-            LeituraImagemNota leitura;
+            string resumo;
             try
             {
-                leitura = LeitorNotaImagem.Ler(caminho, ContextoApoio.Hoje());
+                if (System.IO.Path.GetExtension(caminho).Equals(".xml", StringComparison.OrdinalIgnoreCase))
+                {
+                    var xml = Aplicacao.CasoDeUso.ImportarNotaFiscalXml.Ler(caminho);
+                    var item = xml.Itens.FirstOrDefault();
+                    dadosNota = new DadosNotaFiscal(Dominio.Documento.ChaveAcessoNfe.TentarCriar(xml.Chave), null, xml.Emissao,
+                        xml.Itens.Count == 1 || item is null ? xml.ValorTotal : item.Valor, xml.CnpjEmitente);
+                    if (nome.Text.Length == 0 && item is not null)
+                    {
+                        nome.Text = item.Descricao.Length > 100 ? item.Descricao[..100] : item.Descricao;
+                    }
+
+                    if (loja.Text.Length == 0)
+                    {
+                        loja.Text = xml.Emitente;
+                    }
+
+                    resumo = $"Nota de {xml.Emitente}, emitida em {Formatador.Data(xml.Emissao)}." + (xml.Itens.Count > 1
+                        ? $" Ela tem {xml.Itens.Count} itens: veio o primeiro; para cadastrar todos, use Mais › Importar nota fiscal eletrônica (XML)."
+                        : string.Empty);
+                }
+                else
+                {
+                    var leitura = LeitorNotaImagem.Ler(caminho, ContextoApoio.Hoje());
+                    dadosNota = leitura.Dados;
+                    resumo = LeitorNotaImagem.Descrever(leitura);
+                }
             }
             finally
             {
                 System.Windows.Input.Mouse.OverrideCursor = cursor;
             }
 
-            imagemNota = caminho;
-            dadosNota = leitura.Dados;
-            if (leitura.Dados.Emissao is { } emissao)
+            arquivoNota = caminho;
+            if (dadosNota.Emissao is { } emissao)
             {
                 compradoEm.SelectedDate = emissao.ToDateTime(TimeOnly.MinValue);
             }
 
-            if (leitura.Dados.ValorTotal is { } total)
+            if (dadosNota.ValorTotal is { } total)
             {
                 preco.Text = TextoValor(total);
                 EscolherMoeda(moeda, "BRL");
             }
 
-            situacaoNota.Text = LeitorNotaImagem.Descrever(leitura) + " A imagem será anexada como nota fiscal ao salvar.";
+            explicacaoNota.Text = resumo + " O arquivo será anexado como nota fiscal ao salvar.";
+        }
+
+        var escolherNota = BotaoSecundario("Escolher arquivo…", () =>
+        {
+            if (SelecionarNota() is { } caminho)
+            {
+                LerNota(caminho);
+            }
         });
+        escolherNota.VerticalAlignment = VerticalAlignment.Center;
+        var faixaNota = FaixaNota(explicacaoNota, escolherNota);
+        faixaNota.AllowDrop = true;
+        faixaNota.Drop += (_, e) =>
+        {
+            if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } arquivos)
+            {
+                ExecutarComTratamento(() => LerNota(arquivos[0]));
+            }
+        };
         var dadosPessoa = bem is null ? null : _contexto.Familia().Dados(bem.Id);
         var cpf = CampoTexto("CPF (para o IR de dependentes e de saúde)", dadosPessoa?.Cpf is { Length: 11 } c ? Dominio.Compartilhado.CpfCnpj.Formatar(c) : string.Empty, Entrada.CpfCnpj);
         var nascimento = DataPicker(dadosPessoa?.Nascimento);
@@ -314,35 +351,58 @@ internal sealed class ModuloBens : IModulo, IPagina
         AdicionarCampo(gradePessoa, 1, 1, "Imposto de Renda", dependente);
         secaoPessoa.Children.Add(gradePessoa);
         // O bloco inteiro (rótulo + campos) aparece só para o tipo Pessoa.
-        void AjustarPessoa() => ((secaoPessoa.Parent as UIElement) ?? secaoPessoa).Visibility =
-            ValorEnum<TipoBem>(tipo) == TipoBem.Pessoa ? Visibility.Visible : Visibility.Collapsed;
+        void AjustarPessoa()
+        {
+            var ehPessoa = ValorEnum<TipoBem>(tipo) == TipoBem.Pessoa;
+            ((secaoPessoa.Parent as UIElement) ?? secaoPessoa).Visibility = ehPessoa ? Visibility.Visible : Visibility.Collapsed;
+            faixaNota.Visibility = ehPessoa ? Visibility.Collapsed : Visibility.Visible;
+        }
         tipo.SelectionChanged += (_, _) => AjustarPessoa();
         AjustarPessoa();
-        var garantiaLegal = CaixaMarcacao($"Registrar a garantia legal de {GarantiaLegalDias} dias (Código de Defesa do Consumidor) a partir da compra", true);
-        garantiaLegal.ToolTip = "Todo produto durável tem 90 dias de garantia legal, mesmo sem garantia do fabricante. Só vale com a data de compra.";
-        garantiaLegal.Visibility = bem is null ? Visibility.Visible : Visibility.Collapsed;
+        var garantiaLegal = CaixaMarcacao($"Registrar a garantia legal de {GarantiaLegalDias} dias", true);
+        garantiaLegal.Margin = new Thickness(0);
+        var ajudaGarantia = UiApoio.Texto("Código de Defesa do Consumidor, a partir da data de compra.", (double)recursos["FontSizeCaption"],
+            FontWeights.Normal, (System.Windows.Media.Brush)recursos["Text2"]);
+        var blocoGarantia = new Border
+        {
+            Background = (System.Windows.Media.Brush)recursos["Ink4"],
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(0, 14, 0, 0),
+            Child = UiApoio.Coluna(0, garantiaLegal, ajudaGarantia),
+            Visibility = bem is null ? Visibility.Visible : Visibility.Collapsed
+        };
+        ajudaGarantia.Margin = new Thickness(28, 2, 0, 0); // alinhada ao texto da caixa, não à caixa
+        avaliadoEm.ToolTip = "Vazio = hoje";
         var grade = GradeFormulario();
-        AdicionarCampo(grade, 0, 0, "Nome *", nome, ocupaLinhaToda: true);
-        AdicionarCampo(grade, 1, 0, "Tipo *", tipo);
-        AdicionarCampo(grade, 1, 1, "Responsável (modo família)", responsavel);
-        AdicionarCampo(grade, 2, 0, "Marca", marca);
-        AdicionarCampo(grade, 2, 1, "Modelo", modelo);
-        AdicionarCampo(grade, 3, 0, "Número de série", numeroSerie);
-        AdicionarCampo(grade, 3, 1, "Localização", localizacao);
-        AdicionarCampo(grade, 4, 0, "Dados da pessoa", secaoPessoa, ocupaLinhaToda: true);
+        grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        faixaNota.Margin = new Thickness(0, 0, 0, 24);
+        Grid.SetColumnSpan(faixaNota, 2);
+        grade.Children.Add(faixaNota);
+        AdicionarSecao(grade, 1, "Identificação", primeira: true);
+        AdicionarCampo(grade, 2, 0, "Nome *", nome, ocupaLinhaToda: true);
+        AdicionarCampo(grade, 3, 0, "Tipo *", tipo);
+        AdicionarCampo(grade, 3, 1, "Responsável", responsavel);
+        AdicionarCampo(grade, 4, 0, "Marca", marca);
+        AdicionarCampo(grade, 4, 1, "Modelo", modelo);
+        AdicionarCampo(grade, 5, 0, "Número de série", numeroSerie);
+        AdicionarCampo(grade, 5, 1, "Onde fica", localizacao);
+        AdicionarCampo(grade, 6, 0, "Dados da pessoa", secaoPessoa, ocupaLinhaToda: true);
         AjustarPessoa();
-        AdicionarSecao(grade, 5, "Compra");
-        AdicionarCampo(grade, 6, 0, "Data de compra", compradoEm);
-        AdicionarCampo(grade, 6, 1, "Preço de compra", preco);
-        AdicionarCampo(grade, 7, 0, "Moeda", moeda);
-        AdicionarCampo(grade, 7, 1, "Loja", loja);
-        AdicionarCampo(grade, 8, 0, "Nota fiscal", UiApoio.Coluna(6, lerNota, situacaoNota, garantiaLegal), ocupaLinhaToda: true);
-        AdicionarSecao(grade, 9, "Valor atual (opcional)");
-        AdicionarCampo(grade, 10, 0, "Valor atual informado", valorAtual);
-        AdicionarCampo(grade, 10, 1, "Avaliado em (vazio = hoje)", avaliadoEm);
-        AdicionarCampo(grade, 11, 0, "Depreciação própria (% ao ano)", taxa);
-        AdicionarCampo(grade, 12, 0, "Observações", observacoes, ocupaLinhaToda: true);
-        lerNota.HorizontalAlignment = HorizontalAlignment.Left;
+        AdicionarSecao(grade, 7, "Compra");
+        AdicionarCampo(grade, 8, 0, "Data de compra", compradoEm);
+        AdicionarCampo(grade, 8, 1, "Preço pago", preco);
+        AdicionarCampo(grade, 9, 0, "Loja", loja);
+        AdicionarCampo(grade, 9, 1, "Moeda", moeda);
+        grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(blocoGarantia, 10);
+        Grid.SetColumnSpan(blocoGarantia, 2);
+        grade.Children.Add(blocoGarantia);
+        AdicionarSecao(grade, 11, "Valor atual", "opcional · vazio = estimar pela depreciação");
+        AdicionarCampo(grade, 12, 0, "Valor informado", valorAtual);
+        AdicionarCampo(grade, 12, 1, "Avaliado em", avaliadoEm);
+        AdicionarCampo(grade, 13, 0, "Depreciação própria (% ao ano)", taxa);
+        AdicionarCampo(grade, 14, 0, "Observações", observacoes, ocupaLinhaToda: true);
 
         var salvou = MostrarFormulario(bem is null ? "Novo bem" : "Editar bem", grade, () =>
         {
@@ -370,18 +430,58 @@ internal sealed class ModuloBens : IModulo, IPagina
                     loja.Text.Length > 0 ? loja.Text : "Código de Defesa do Consumidor", compra, compra.AddDays(GarantiaLegalDias), "Procon ou a loja"));
             }
 
-            if (imagemNota is not null)
+            if (arquivoNota is not null)
             {
                 _contexto.RegistrarDocumento().Executar(new RegistrarDocumentoComando(salvo.Id, Dominio.Documento.TipoDocumento.NotaFiscal,
-                    "Nota fiscal" + (dadosNota?.Chave is { } chave ? $" nº {chave.Numero}" : string.Empty), imagemNota,
+                    "Nota fiscal" + (dadosNota?.Chave is { } chave ? $" nº {chave.Numero}" : string.Empty), arquivoNota,
                     dadosNota?.Emissao ?? ContextoApoio.Hoje(), dadosNota?.Chave?.Valor, dadosNota?.UrlConsulta));
             }
-        });
+        }, 720, "Salvar bem");
 
         if (salvou)
         {
             _contexto.NotificarAlteracao();
         }
+    }
+    /// <summary>Faixa tracejada no topo do formulário: "Tem a nota fiscal? Comece por ela." e o botão de escolher o arquivo.</summary>
+    private static FrameworkElement FaixaNota(TextBlock explicacao, Button escolher)
+    {
+        var recursos = Application.Current.Resources;
+        var icone = Icone.Criar("scan-line", 22, (System.Windows.Media.Brush)recursos["Teal"]);
+        icone.VerticalAlignment = VerticalAlignment.Center;
+        icone.Margin = new Thickness(0, 0, 14, 0);
+        DockPanel.SetDock(icone, Dock.Left);
+        escolher.Margin = new Thickness(14, 0, 0, 0);
+        DockPanel.SetDock(escolher, Dock.Right);
+        var titulo = UiApoio.Texto("Tem a nota fiscal? Comece por ela.", 14, FontWeights.Medium, (System.Windows.Media.Brush)recursos["Text1"]);
+        var conteudo = new DockPanel { Margin = new Thickness(16, 14, 16, 14), LastChildFill = true };
+        conteudo.Children.Add(icone);
+        conteudo.Children.Add(escolher);
+        conteudo.Children.Add(UiApoio.Coluna(2, titulo, explicacao));
+        // Border do WPF não tem traço tracejado: o retângulo atrás faz a moldura (como no estado vazio).
+        var moldura = new System.Windows.Shapes.Rectangle
+        {
+            Fill = (System.Windows.Media.Brush)recursos["FieldBg"],
+            Stroke = (System.Windows.Media.Brush)recursos["LineHover"],
+            StrokeThickness = 1,
+            StrokeDashArray = [4, 3],
+            RadiusX = 10,
+            RadiusY = 10,
+            SnapsToDevicePixels = true
+        };
+        return new Grid { Children = { moldura, conteudo } };
+    }
+
+    private static string? SelecionarNota()
+    {
+        var dialogo = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "XML da NF-e ou foto da nota fiscal",
+            CheckFileExists = true,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+            Filter = "XML da NF-e ou imagem|*.xml;" + string.Join(';', LeitorNotaImagem.Extensoes.Select(e => "*" + e)) + "|Todos os arquivos|*.*"
+        };
+        return dialogo.ShowDialog(Application.Current.MainWindow) == true ? dialogo.FileName : null;
     }
 
     private void AlterarStatusBem(Bem bem, StatusBem status)
@@ -434,51 +534,57 @@ internal sealed class ModuloBens : IModulo, IPagina
         _contexto.NotificarAlteracao();
     }
 
+    /// <summary>Leva a outra tela (dada pela tela principal): os cartões da ficha abrem a aba dona do número.</summary>
+    internal Action<string>? Navegar { get; init; }
+
     /// <summary>Ficha do bem em modal: tudo o que a lista não mostra, em seções, e as ações dele no rodapé.</summary>
     internal void AbrirFicha(Bem bem)
     {
-        static string Quantos(int n) => n == 0 ? string.Empty : n.ToString();
         var pessoa = bem.Tipo == TipoBem.Pessoa;
         var hoje = ContextoApoio.Hoje();
         var estimado = Depreciacao.ValorEstimado(bem, hoje);
+        var regra = Depreciacao.Regra(bem);
+        var contexto = new List<string> { pessoa ? "Pessoa da família" : Formatador.TextoEnum(bem.Tipo) };
+        if (NomeResponsavel(bem) is { } responsavel)
+        {
+            contexto.Add(responsavel);
+        }
+
+        if (!pessoa)
+        {
+            contexto.Add($"etiqueta {Aplicacao.CasoDeUso.Impressos.CodigoEtiqueta(bem.Id)}");
+        }
+
         var ficha = new Ficha(bem.Nome.Valor, Formatador.TextoEnum(bem.Status), Formatador.ClasseEtiqueta(bem.Status),
-            pessoa || estimado is null ? null : Formatador.Dinheiro(estimado),
-            pessoa ? "Pessoa da família" : $"{Formatador.TextoEnum(bem.Tipo)} · {(estimado is null ? "sem preço de compra" : bem.ValorInformado is null ? "valor estimado hoje" : $"valor informado em {Formatador.Data(bem.ValorInformadoEm)}")}",
+            pessoa || estimado is null ? null : Formatador.Dinheiro(estimado), string.Join(" · ", contexto),
         [
             new SecaoFicha("Identificação",
             [
                 new CampoFicha("Marca e modelo", $"{bem.Inventario.Marca} {bem.Inventario.Modelo}".Trim()),
                 new CampoFicha("Número de série", bem.Inventario.NumeroSerie),
-                new CampoFicha("Onde fica", bem.Inventario.Localizacao),
-                new CampoFicha("Responsável", NomeResponsavel(bem)),
-                new CampoFicha("Código da etiqueta", pessoa ? null : Aplicacao.CasoDeUso.Impressos.CodigoEtiqueta(bem.Id))
+                new CampoFicha("Onde fica", bem.Inventario.Localizacao)
             ]),
-            new SecaoFicha("Compra e valor",
+            new SecaoFicha("Compra e valor", pessoa ? [] :
             [
                 new CampoFicha("Comprado em", Formatador.Data(bem.CompradoEm)),
-                new CampoFicha("Loja", bem.Inventario.Loja),
                 new CampoFicha("Preço pago", Formatador.Dinheiro(bem.PrecoCompra)),
-                new CampoFicha(bem.ValorInformado is null ? "Vale hoje (estimativa)" : "Vale hoje (informado)", pessoa ? null : Formatador.Dinheiro(estimado)),
-                new CampoFicha("Depreciação própria", bem.TaxaDepreciacao is { } taxa ? $"{taxa:P0} ao ano" : null)
-            ]),
-            new SecaoFicha("Ligado a este bem",
-            [
-                new CampoFicha("Garantias", Quantos(_contexto.RepositorioGarantia.ListarPorBem(bem.Id).Count)),
-                new CampoFicha("Manutenções", Quantos(_contexto.RepositorioManutencao.ListarPorBem(bem.Id).Count)),
-                new CampoFicha("Documentos", Quantos(_contexto.RepositorioDocumento.ListarPorBem(bem.Id).Count)),
-                new CampoFicha("Convênios", Quantos(_contexto.RepositorioSaude.ListarPorBem(bem.Id).Count)),
-                new CampoFicha("Gastos de saúde", Quantos(_contexto.RepositorioGastoSaude.ListarPorBem(bem.Id).Count)),
-                new CampoFicha("Abastecimentos", Quantos(_contexto.RepositorioAbastecimento.ListarPorBem(bem.Id).Count)),
-                new CampoFicha("Despesas e contas", Quantos(_contexto.RepositorioDespesa.ListarPorBem(bem.Id).Count)),
-                new CampoFicha("Alertas abertos", Quantos(_contexto.RepositorioAlerta.ListarPorBem(bem.Id).Count(a => a.Status != StatusAlerta.Resolvido)))
+                new CampoFicha("Depreciação", !regra.Deprecia ? $"{Formatador.TextoEnum(bem.Tipo)} não deprecia"
+                    : $"{regra.TaxaAnual.ToString("P0", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))} ao ano{(bem.TaxaDepreciacao is null ? string.Empty : " (própria)")}"),
+                new CampoFicha("Loja", bem.Inventario.Loja)
             ]),
             new SecaoFicha("Observações", [], bem.Observacoes)
-        ]);
+        ])
+        {
+            Icone = IconeDoBem(bem),
+            Contexto = pessoa ? "Configurações · Pessoa da família" : "Bens · Ficha do bem",
+            LegendaDestaque = estimado is null ? null : bem.ValorInformado is null ? "vale hoje (estimativa)" : $"valor informado em {Formatador.Data(bem.ValorInformadoEm)}",
+            Ligacoes = LigacoesDoBem(bem, hoje)
+        };
 
         var secundarias = new List<AcaoFicha>();
         if (!pessoa && bem.Status == StatusBem.Ativo)
         {
-            secundarias.Add(new AcaoFicha("Em manutenção", () => AlterarStatusBem(bem, StatusBem.EmManutencao)));
+            secundarias.Add(new AcaoFicha("Marcar em manutenção", () => AlterarStatusBem(bem, StatusBem.EmManutencao)));
         }
         else if (bem.Status is StatusBem.EmManutencao or StatusBem.Arquivado)
         {
@@ -498,6 +604,62 @@ internal sealed class ModuloBens : IModulo, IPagina
             new AcaoFicha("Descartar", () => AlterarStatusBem(bem, StatusBem.Descartado), !pessoa && bem.Status != StatusBem.Descartado)
         ], new AcaoFicha("Excluir…", () => ExcluirBem(bem)));
     }
+
+    /// <summary>Até três cartões do que está ligado ao bem (contas, pendências, garantias, manutenções; convênios e gastos
+    /// da pessoa) e sempre Documentos por último.</summary>
+    private List<LigacaoFicha> LigacoesDoBem(Bem bem, DateOnly hoje)
+    {
+        void Ir(string destino) => Navegar?.Invoke(destino);
+        var ligacoes = new List<LigacaoFicha>();
+        var despesas = _contexto.RepositorioDespesa.ListarPorBem(bem.Id);
+        if (despesas.Count > 0)
+        {
+            var abertas = despesas.Where(d => d.StatusEm(hoje) != Dominio.Despesa.StatusDespesa.Paga).ToList();
+            // As contas e despesas moram na ficha do veículo ou do imóvel.
+            var destino = bem.Tipo == TipoBem.Imovel ? "Imóveis" : "Veículos";
+            ligacoes.Add(new LigacaoFicha("Despesas e contas", abertas.Count == 0 ? $"{despesas.Count} · todas pagas"
+                : $"{despesas.Count} · {abertas.Sum(d => d.Valor.Valor).ToString("C2", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))} em aberto", () => Ir(destino)));
+        }
+
+        var alertas = _contexto.RepositorioAlerta.ListarPorBem(bem.Id).Where(a => a.EstaAcionavel()).ToList();
+        if (alertas.Count > 0)
+        {
+            var vencidas = alertas.Count(a => a.PrazoEm < hoje);
+            ligacoes.Add(new LigacaoFicha("Pendências", vencidas == 0 ? alertas.Count.ToString() : $"{alertas.Count} · {vencidas} vencida{(vencidas == 1 ? "" : "s")}",
+                () => Ir("Pendências"), vencidas > 0));
+        }
+
+        var garantias = _contexto.RepositorioGarantia.ListarPorBem(bem.Id);
+        if (garantias.Count > 0)
+        {
+            var vencidas = garantias.Count(g => g.StatusEm(hoje) == Dominio.Garantia.StatusGarantia.Vencida);
+            ligacoes.Add(new LigacaoFicha("Garantias", vencidas == 0 ? $"{garantias.Count} · em vigor" : $"{garantias.Count} · {vencidas} vencida{(vencidas == 1 ? "" : "s")}", () => Ir("Garantias")));
+        }
+
+        var manutencoes = _contexto.RepositorioManutencao.ListarPorBem(bem.Id);
+        if (manutencoes.Count > 0)
+        {
+            var atrasadas = manutencoes.Count(m => m.StatusEm(hoje) == Dominio.Manutencao.StatusManutencao.Atrasada);
+            ligacoes.Add(new LigacaoFicha("Manutenções", atrasadas == 0 ? manutencoes.Count.ToString() : $"{manutencoes.Count} · {atrasadas} atrasada{(atrasadas == 1 ? "" : "s")}", () => Ir("Manutenções")));
+        }
+
+        var convenios = _contexto.RepositorioSaude.ListarPorBem(bem.Id).Count;
+        if (convenios > 0)
+        {
+            ligacoes.Add(new LigacaoFicha("Convênios", convenios.ToString(), () => Ir("Convênios")));
+        }
+
+        var gastos = _contexto.RepositorioGastoSaude.ListarPorBem(bem.Id).Count;
+        if (gastos > 0)
+        {
+            ligacoes.Add(new LigacaoFicha("Gastos de saúde", gastos.ToString(), () => Ir("Gastos")));
+        }
+
+        var documentos = _contexto.RepositorioDocumento.ListarPorBem(bem.Id);
+        var nomes = string.Join(", ", documentos.Take(2).Select(d => d.Nome.Valor)) + (documentos.Count > 2 ? $" e mais {documentos.Count - 2}" : string.Empty);
+        return [.. ligacoes.Take(2), new LigacaoFicha("Documentos", documentos.Count == 0 ? "nenhum ainda" : nomes, () => Ir("Documentos"))];
+    }
+
     private string? NomeResponsavel(Bem bem) =>
         bem.ResponsavelId is { } id ? _contexto.RepositorioBem.BuscarPorId(id)?.Nome.Valor : null;
 
@@ -514,8 +676,7 @@ internal sealed class ModuloBens : IModulo, IPagina
             Style = (Style)Application.Current.Resources["ComboDialogoStyle"],
             ItemsSource = itens,
             SelectedItem = itens.FirstOrDefault(i => i.Pessoa is not null && i.Pessoa.Id.Equals(bem?.ResponsavelId)) ?? itens[0],
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            ToolTip = "Cadastre as pessoas da família como bens do tipo \"Pessoa (titular)\" para escolhê-las aqui."
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
     }
 

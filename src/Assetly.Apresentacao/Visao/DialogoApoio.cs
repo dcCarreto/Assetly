@@ -254,8 +254,9 @@ internal static class DialogoApoio
         Margin = new Thickness(0, 8, 0, 0)
     };
 
-    /// <summary>Título de seção dentro de um formulário em grade (ocupa a linha inteira).</summary>
-    internal static void AdicionarSecao(Grid grade, int linha, string titulo)
+    /// <summary>Título de seção dentro de um formulário em grade (ocupa a linha inteira); <paramref name="detalhe"/> vai ao lado,
+    /// em texto apagado ("opcional · …"). <paramref name="primeira"/> tira a linha de cima quando há algo antes que não é seção.</summary>
+    internal static void AdicionarSecao(Grid grade, int linha, string titulo, string? detalhe = null, bool primeira = false)
     {
         while (grade.RowDefinitions.Count <= linha)
         {
@@ -264,12 +265,23 @@ internal static class DialogoApoio
 
         // Seção do modal: título 13/600 em texto intermediário; da segunda em diante, uma linha em cima separa da anterior.
         var texto = new TextBlock { Text = titulo, Style = (Style)Application.Current.Resources["SecaoModalTituloStyle"] };
+        if (detalhe is not null)
+        {
+            texto.Inlines.Add(new System.Windows.Documents.Run("  " + detalhe)
+            {
+                FontWeight = FontWeights.Normal,
+                FontSize = (double)Application.Current.Resources["FontSizeCaption"],
+                Foreground = (Brush)Application.Current.Resources["Text3"]
+            });
+        }
+
+        var separa = linha != 0 && !primeira;
         var separador = new Border
         {
             BorderBrush = (Brush)Application.Current.Resources["Line"],
-            BorderThickness = new Thickness(0, linha == 0 ? 0 : 1, 0, 0),
-            Padding = new Thickness(0, linha == 0 ? 0 : 20, 0, 0),
-            Margin = new Thickness(0, linha == 0 ? 0 : 24, 0, 0),
+            BorderThickness = new Thickness(0, separa ? 1 : 0, 0, 0),
+            Padding = new Thickness(0, separa ? 20 : 0, 0, 0),
+            Margin = new Thickness(0, separa ? 24 : 0, 0, 0),
             Child = texto
         };
         Grid.SetRow(separador, linha);

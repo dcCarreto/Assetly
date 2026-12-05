@@ -30,6 +30,7 @@ public class EntradaCampoTests
 
     [Theory]
     [InlineData("Dinheiro", "-5")]
+    [InlineData("Dinheiro", "4.100.00")]
     [InlineData("Dia", "32")]
     [InlineData("Ano", "1850")]
     [InlineData("CpfCnpj", "11111111111")]
@@ -42,6 +43,13 @@ public class EntradaCampoTests
         campo.Text.ShouldBe(digitado);
         EntradaCampo.GetComErro(campo).ShouldBeTrue();
     });
+
+    [Theory]
+    [InlineData("4.100.00", "use vírgula nos centavos: 4.100,00")]
+    [InlineData("4,100,00", "use vírgula nos centavos: 4.100,00")]
+    [InlineData("12.5", null)]
+    public void SugereAVirgulaNosCentavos(string digitado, string? esperado) =>
+        EntradaCampo.CentavosSemVirgula(digitado).ShouldBe(esperado);
 
     private static TextBox SairDoCampo(string entrada, string digitado)
     {
