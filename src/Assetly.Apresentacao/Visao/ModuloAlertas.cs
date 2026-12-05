@@ -11,7 +11,7 @@ namespace Assetly.Apresentacao.Visao;
 
 /// <summary>Lista de alertas. A geração/resolução automática acontece uma vez por ciclo na
 /// <see cref="TelaPrincipal"/>, antes de todos os módulos — este módulo só exibe e permite agir.</summary>
-internal sealed class ModuloAlertas : IModulo
+internal sealed class ModuloAlertas : IModulo, IPagina
 {
     private readonly ContextoAplicacao _contexto;
     private DataGridColumn _colunaStatus = null!;
@@ -20,7 +20,7 @@ internal sealed class ModuloAlertas : IModulo
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
-    public string Titulo => "Alertas";
+    public string Titulo => "Pendências";
     public string Descricao => "Pendências abertas";
     public bool ComContador => true;
     public UIElement Conteudo { get; }

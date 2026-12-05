@@ -63,7 +63,9 @@ internal sealed class PaginaLancamentos : IPagina
                         AbrirFormulario(null, sugestao);
                     }
                 }, true),
-                ("Importar extrato do banco ou cartão (OFX, CSV)…", () => ImportacaoExtratoDialogo.Mostrar(_contexto), true)
+                ("Importar extrato do banco ou cartão (OFX, CSV)…", () => ImportacaoExtratoDialogo.Mostrar(_contexto), true),
+                ("", null, true),
+                ("Categorias…", () => AbrirPaginaEmJanela(new PaginaCategorias(_contexto), _contexto), true)
             ]);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(null), () => Editar(Selecionada().Movimento), () => Excluir(Selecionada().Movimento));
     }

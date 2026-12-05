@@ -9,7 +9,7 @@ using static Assetly.Apresentacao.Visao.LayoutApoio;
 
 namespace Assetly.Apresentacao.Visao;
 
-internal sealed class ModuloSaude : IModulo
+internal sealed class ModuloSaude : IModulo, IPagina
 {
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();

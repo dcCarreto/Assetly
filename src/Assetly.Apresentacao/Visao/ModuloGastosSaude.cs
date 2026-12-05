@@ -9,7 +9,7 @@ using static Assetly.Apresentacao.Visao.LayoutApoio;
 
 namespace Assetly.Apresentacao.Visao;
 
-internal sealed class ModuloGastosSaude : IModulo
+internal sealed class ModuloGastosSaude : IModulo, IPagina
 {
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
@@ -17,7 +17,7 @@ internal sealed class ModuloGastosSaude : IModulo
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
-    public string Titulo => "Gastos de saúde";
+    public string Titulo => "Gastos";
     public string Descricao => "Farmácia e despesas";
     public bool ComContador => true;
     public UIElement Conteudo { get; }

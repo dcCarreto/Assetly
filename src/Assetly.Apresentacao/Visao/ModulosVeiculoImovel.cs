@@ -5,7 +5,7 @@ namespace Assetly.Apresentacao.Visao;
 /// <summary>Montagem dos módulos "Automóveis" e "Imóveis" a partir das suas páginas.</summary>
 internal static class ModulosVeiculoImovel
 {
-    internal const string TituloAutomoveis = "Automóveis";
+    internal const string TituloAutomoveis = "Veículos";
     internal const string TituloImoveis = "Imóveis";
 
     internal static ModuloComAbas Automoveis(ContextoAplicacao contexto)

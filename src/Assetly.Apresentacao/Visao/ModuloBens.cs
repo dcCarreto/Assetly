@@ -11,7 +11,7 @@ using static Assetly.Apresentacao.Visao.LayoutApoio;
 
 namespace Assetly.Apresentacao.Visao;
 
-internal sealed class ModuloBens : IModulo
+internal sealed class ModuloBens : IModulo, IPagina
 {
     private readonly ContextoAplicacao _contexto;
     private readonly DataGrid _tabela = new();
@@ -36,13 +36,11 @@ internal sealed class ModuloBens : IModulo
         _filtro = new FiltroTabela<BemLinha>(_tabela, l => l.Id, l => $"{l.Nome} {l.Tipo} {l.Responsavel} {l.Observacoes} {l.Origem.Inventario.Marca} {l.Origem.Inventario.Modelo} " +
             $"{l.Origem.Inventario.NumeroSerie} {l.Origem.Inventario.Loja} {l.Origem.Inventario.Localizacao} {Aplicacao.CasoDeUso.Impressos.CodigoEtiqueta(l.Id)}",
         [
-            // As pessoas da família (tipo "Pessoa") ficam no filtro próprio: não são itens do inventário.
-            new("Bens", l => !EhPessoa(l)),
-            new("Ativos", l => !EhPessoa(l) && l.Origem.Status == StatusBem.Ativo),
-            new("Em manutenção", l => !EhPessoa(l) && l.Origem.Status == StatusBem.EmManutencao),
-            new("Arquivados", l => !EhPessoa(l) && l.Origem.Status == StatusBem.Arquivado),
-            new("Descartados", l => !EhPessoa(l) && l.Origem.Status == StatusBem.Descartado),
-            new("Pessoas", EhPessoa)
+            new("Bens", _ => true),
+            new("Ativos", l => l.Origem.Status == StatusBem.Ativo),
+            new("Em manutenção", l => l.Origem.Status == StatusBem.EmManutencao),
+            new("Arquivados", l => l.Origem.Status == StatusBem.Arquivado),
+            new("Descartados", l => l.Origem.Status == StatusBem.Descartado)
         ]) { TextoSemRegistros = "Nenhum bem cadastrado. Clique em \"Novo bem\" ou use \"Importar planilha…\" para trazer vários de uma vez." };
         _filtro.ConectarBusca(busca);
 
@@ -110,7 +108,8 @@ internal sealed class ModuloBens : IModulo
         var nomes = bens.ToDictionary(b => b.Id, b => b.Nome.Valor);
         var fotos = _contexto.Impressos().Fotos();
 
-        return bens.Select(bem => new BemLinha(
+        // As pessoas da família (tipo Pessoa) moram em Configurações › Pessoas da família: não são itens do inventário.
+        return itens.Select(bem => new BemLinha(
             bem.Id,
             bem.Nome.Valor,
             Formatador.TextoEnum(bem.Tipo),
@@ -124,8 +123,6 @@ internal sealed class ModuloBens : IModulo
             bem) { Foto = MiniaturaApoio.Carregar(fotos.GetValueOrDefault(bem.Id)) }).ToList();
     }
 
-    private static bool EhPessoa(BemLinha linha) => linha.Origem.Tipo == TipoBem.Pessoa;
-
     private static string ClasseLinha(StatusBem status) => status switch
     {
         StatusBem.Ativo => "linha-ok",
@@ -135,7 +132,7 @@ internal sealed class ModuloBens : IModulo
         _ => "linha-neutra"
     };
 
-    private ContextMenu MenuContextoBem(Bem bem)
+    internal ContextMenu MenuContextoBem(Bem bem)
     {
         var menu = new ContextMenu();
         menu.Items.Add(ItemMenu("Editar", () => AbrirDialogoBem(bem)));
@@ -220,10 +217,10 @@ internal sealed class ModuloBens : IModulo
     /// <summary>Garantia legal de produto durável (CDC, art. 26, II).</summary>
     private const int GarantiaLegalDias = 90;
 
-    internal void AbrirDialogoBem(Bem? bem)
+    internal void AbrirDialogoBem(Bem? bem, TipoBem tipoNovo = TipoBem.Eletronico)
     {
         var nome = CampoTexto("Nome", bem?.Nome.Valor ?? string.Empty);
-        var tipo = Combo(bem?.Tipo ?? TipoBem.Eletronico);
+        var tipo = Combo(bem?.Tipo ?? tipoNovo);
         var compradoEm = DataPicker(bem?.CompradoEm);
         var preco = CampoTexto("Preço (ex.: 1.234,56)", TextoValor(bem?.PrecoCompra?.Valor), Entrada.Dinheiro);
         var moeda = ComboMoeda(bem?.PrecoCompra?.CodigoMoeda ?? bem?.ValorInformado?.CodigoMoeda);
@@ -382,7 +379,7 @@ internal sealed class ModuloBens : IModulo
         _contexto.NotificarAlteracao();
     }
 
-    private void ExcluirBem(Bem bem)
+    internal void ExcluirBem(Bem bem)
     {
         var garantias = _contexto.RepositorioGarantia.ListarPorBem(bem.Id).Count;
         var manutencoes = _contexto.RepositorioManutencao.ListarPorBem(bem.Id).Count;

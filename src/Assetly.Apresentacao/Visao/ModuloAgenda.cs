@@ -18,7 +18,7 @@ internal sealed record AgendaLinha(string Chave, string Data, string Quando, str
 
 /// <summary>Agenda: todas as datas (garantias, documentos, manutenções, contas, faturas, licenciamento, seguro...) num lugar só,
 /// com exportação para o calendário do celular. Duplo clique leva ao módulo do item.</summary>
-internal sealed class ModuloAgenda : IModulo
+internal sealed class ModuloAgenda : IModulo, IPagina
 {
     internal const string TituloModulo = "Agenda";
     private const int DiasPassados = 365;
@@ -30,7 +30,7 @@ internal sealed class ModuloAgenda : IModulo
     private readonly FiltroTabela<AgendaLinha> _filtro;
     private readonly FaixaResumo _indicadores = new();
 
-    public string Titulo => TituloModulo;
+    public string Titulo => "Próximos";
     public string Descricao => "Vencimentos por data";
     public bool ComContador => true;
     public UIElement Conteudo { get; }
@@ -58,7 +58,7 @@ internal sealed class ModuloAgenda : IModulo
         ]) { TextoSemRegistros = "Nada na agenda. Garantias, documentos com validade, manutenções, contas, licenciamento, seguros e faturas aparecem aqui pela data." };
         _filtro.ConectarBusca(busca);
 
-        Conteudo = TelaComTabela(Titulo, "Vencimentos e compromissos de todos os módulos, por data. Clique num item para ver e ir até ele.", direita,
+        Conteudo = TelaComTabela(TituloModulo, "Vencimentos e compromissos de todos os módulos, por data. Clique num item para ver e ir até ele.", direita,
             _filtro.Barra, _tabela, null, null, _indicadores,
             [("Manter o calendário sempre atualizado (pasta da nuvem)…", ConfigurarExportacaoAutomatica, true)]);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, ExportarIcs, null, null);

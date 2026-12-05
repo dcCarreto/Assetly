@@ -18,14 +18,12 @@ internal interface IPagina
     void Atualizar();
 
     bool Localizar(object chave) => false;
-
-    /// <summary>Quantos registros vencidos a página tem: aparece em vermelho ao lado do nome da aba (0 = nada).</summary>
-    int Vencidos => 0;
 }
 
 /// <summary>
-/// Módulo da barra lateral que agrupa várias páginas em abas (ex.: Automóveis = Veículos, Abastecimentos
-/// e Despesas). Evita encher a barra lateral com uma entrada por tabela, mantendo tudo de um assunto junto.
+/// Módulo da barra lateral que agrupa várias páginas em abas (ex.: Bens = Bens, Garantias, Manutenções e Documentos).
+/// Evita encher a barra lateral com uma entrada por tabela, mantendo tudo de um assunto junto. Cabeçalho único: o título
+/// de todas as abas é o nome do módulo; o subtítulo é o da aba ativa.
 /// </summary>
 internal sealed class ModuloComAbas : IModulo
 {
@@ -43,6 +41,8 @@ internal sealed class ModuloComAbas : IModulo
     public bool ComContador => true;
     public UIElement Conteudo { get; }
     public int Contador => _contador();
+
+    internal IReadOnlyList<IPagina> Paginas => _paginas;
 
     internal ModuloComAbas(string titulo, string descricao, Func<int> contador, params IPagina[] paginas)
     {
@@ -69,7 +69,6 @@ internal sealed class ModuloComAbas : IModulo
             {
                 Background = (Brush)recursos["StatusVencidoTab"],
                 CornerRadius = (CornerRadius)recursos["RadiusBadge"],
-                Margin = new Thickness(6, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 Visibility = Visibility.Collapsed,
                 Child = selo
@@ -78,7 +77,7 @@ internal sealed class ModuloComAbas : IModulo
             var aba = new ToggleButton
             {
                 Style = (Style)recursos["AbaStyle"],
-                Content = UiApoio.Linha(0, new TextBlock { Text = paginas[i].Titulo, VerticalAlignment = VerticalAlignment.Center }, fundoSelo),
+                Content = UiApoio.Linha(6, new TextBlock { Text = paginas[i].Titulo, VerticalAlignment = VerticalAlignment.Center }, fundoSelo),
                 IsChecked = i == 0
             };
             AutomationProperties.SetName(aba, $"Aba {paginas[i].Titulo}");
@@ -93,6 +92,14 @@ internal sealed class ModuloComAbas : IModulo
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = barra
         };
+        foreach (var pagina in paginas)
+        {
+            if (LayoutApoio.TituloDaTela(pagina.Conteudo) is { } tituloTela)
+            {
+                tituloTela.Text = titulo;
+            }
+        }
+
         _faixaNoTopo.Child = null;
         DockPanel.SetDock(_faixaNoTopo, Dock.Top);
 
@@ -115,12 +122,20 @@ internal sealed class ModuloComAbas : IModulo
 
     public void Atualizar()
     {
+        foreach (var pagina in _paginas)
+        {
+            pagina.Atualizar();
+        }
+    }
+
+    /// <summary>Número vermelho ao lado do nome da aba: quantos vencidos a página tem (0 esconde).</summary>
+    internal void MostrarVencidos(Func<IPagina, int> vencidos)
+    {
         for (var i = 0; i < _paginas.Count; i++)
         {
-            _paginas[i].Atualizar();
-            var vencidos = _paginas[i].Vencidos;
-            _selos[i].Text = vencidos.ToString(System.Globalization.CultureInfo.CurrentCulture);
-            ((FrameworkElement)_selos[i].Parent).Visibility = vencidos > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var quantidade = vencidos(_paginas[i]);
+            _selos[i].Text = quantidade.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            ((FrameworkElement)_selos[i].Parent).Visibility = quantidade > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 

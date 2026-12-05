@@ -29,7 +29,13 @@ internal sealed class TelaPrincipal
     private readonly Dictionary<string, ToggleButton> _botoesPorTitulo = [];
     private readonly Dictionary<string, TextBlock> _contadoresNavegacao = [];
     private readonly TextBlock _rodapeBackup = new();
-    private readonly Border _pontoBackup = new() { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _pontoBackup = new() { Width = 7, Height = 7, CornerRadius = new CornerRadius(3.5), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _barraLateral = new();
+    private readonly List<ItemNavegacao> _itensNavegacao = [];
+    private readonly List<UIElement> _somenteLarga = [];
+    private readonly List<UIElement> _somenteTrilho = [];
+    private bool? _emTrilho;
+    private readonly ModuloBens _bens;
     private readonly Border _painelEspera = new();
     private readonly TextBlock _textoEspera = new();
     private readonly DockPanel _estrutura = new();
@@ -68,16 +74,59 @@ internal sealed class TelaPrincipal
         }
     }
 
-    /// <summary>Mostra um módulo mesmo que esteja oculto na barra lateral (usado pelo autoteste).</summary>
+    /// <summary>Leva ao módulo (e à aba) de um título: de módulo, de aba ou um nome antigo, de antes do agrupamento em 9 módulos
+    /// (o Painel, a Agenda e os alertas ainda falam "Garantias", "Alertas", "Automóveis"). Mostra o módulo mesmo que esteja oculto
+    /// na barra lateral (Ctrl+K e o autoteste).</summary>
     internal void IrPara(string titulo)
     {
-        if (_botoesPorTitulo.ContainsKey(titulo))
+        if (Resolver(titulo) is not { } alvo)
         {
-            IrParaModulo(titulo);
             return;
         }
 
-        SelecionarConteudo(_modulos.First(m => m.Titulo == titulo).Conteudo);
+        if (_botoesPorTitulo.TryGetValue(alvo.Modulo.Titulo, out var botao))
+        {
+            botao.IsChecked = true;
+            SelecionarPorBotao(botao, alvo.Modulo.Conteudo);
+        }
+        else
+        {
+            SelecionarPorBotao(null, alvo.Modulo.Conteudo);
+        }
+
+        if (alvo.Pagina is not null)
+        {
+            ((ModuloComAbas)alvo.Modulo).MostrarPagina(alvo.Pagina);
+        }
+    }
+
+    private static readonly Dictionary<string, string> NomesAntigos = new()
+    {
+        ["Alertas"] = "Pendências",
+        ["Gastos de saúde"] = "Gastos",
+        [ModuloSaudeFamilia.TituloModulo] = "Compromissos",
+        ["Automóveis"] = ModulosVeiculoImovel.TituloAutomoveis,
+        ["Cartões"] = "Contas e cartões"
+    };
+
+    /// <summary>O módulo de um título e, quando ele é o nome de uma aba (ou a aba que tem o nome do próprio módulo, como Bens › Bens), a aba.</summary>
+    private (IModulo Modulo, IPagina? Pagina)? Resolver(string titulo)
+    {
+        titulo = NomesAntigos.GetValueOrDefault(titulo, titulo);
+        if (_modulos.FirstOrDefault(m => m.Titulo == titulo) is { } modulo)
+        {
+            return (modulo, (modulo as ModuloComAbas)?.Paginas.FirstOrDefault(p => p.Titulo == titulo));
+        }
+
+        foreach (var abas in _modulos.OfType<ModuloComAbas>())
+        {
+            if (abas.Paginas.FirstOrDefault(p => p.Titulo == titulo) is { } pagina)
+            {
+                return (abas, pagina);
+            }
+        }
+
+        return null;
     }
 
     internal TelaPrincipal(ContextoAplicacao contexto, Action aplicarAparenciaEReconstruir, string? selecaoForcada = null, GerenciadorAtualizacoes? atualizacoes = null)
@@ -93,27 +142,28 @@ internal sealed class TelaPrincipal
         OperacaoEmSegundoPlano.AlternarEspera = AlternarEspera;
         PreferenciasTabelas.Arquivo = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(_contexto.Bloqueio.Arquivo)!, "interface.json");
 
-        _modulos.Add(new ModuloPainel(_contexto, IrParaModulo));
-        _modulos.Add(new ModuloAgenda(_contexto, IrParaModulo));
-        _modulos.Add(new ModuloBens(_contexto));
+        // 9 módulos (mais Backup e Configurações): o que sempre pertence a outro vira aba dele.
+        _bens = new ModuloBens(_contexto);
+        var agenda = new ModuloAgenda(_contexto, IrPara);
+        var compromissos = new ModuloSaudeFamilia(_contexto);
+        _modulos.Add(new ModuloPainel(_contexto, IrPara));
+        _modulos.Add(new ModuloComAbas(ModuloAgenda.TituloModulo, "Prazos e pendências", () => agenda.Contador, agenda, new ModuloAlertas(_contexto)));
         _modulos.Add(new ModuloPatrimonio(_contexto));
-        _modulos.Add(ModuloFinancas.Criar(_contexto));
-        _modulos.Add(ModuloInvestimentos.Criar(_contexto));
-        _modulos.Add(new ModuloGarantias(_contexto));
-        _modulos.Add(new ModuloManutencoes(_contexto));
-        _modulos.Add(new ModuloDocumentos(_contexto));
-        _modulos.Add(new ModuloAlertas(_contexto));
-        _modulos.Add(new ModuloSaude(_contexto));
-        _modulos.Add(new ModuloGastosSaude(_contexto));
-        _modulos.Add(new ModuloSaudeFamilia(_contexto));
+        _modulos.Add(new ModuloComAbas("Bens", "Inventário, garantias, manutenções e documentos", () => _bens.Contador,
+            _bens, new ModuloGarantias(_contexto), new ModuloManutencoes(_contexto), new ModuloDocumentos(_contexto)));
         _modulos.Add(ModulosVeiculoImovel.Automoveis(_contexto));
         _modulos.Add(ModulosVeiculoImovel.Imoveis(_contexto));
+        _modulos.Add(ModuloFinancas.Criar(_contexto));
+        _modulos.Add(ModuloInvestimentos.Criar(_contexto));
+        _modulos.Add(new ModuloComAbas("Saúde", "Compromissos, gastos e convênios", () => compromissos.Contador,
+            compromissos, new ModuloGastosSaude(_contexto), new ModuloSaude(_contexto)));
         _modulos.Add(new ModuloBackup(_contexto));
 
         var titulos = _modulos.Select(modulo => modulo.Titulo).ToList();
         var preferencias = _contexto.SincronizarModulosPreferencias().Executar(titulos);
 
-        _modulos.Add(new ModuloConfiguracoes(_contexto, aplicarAparenciaEReconstruir, AtualizarIntervaloAtualizacao, atualizacoes));
+        _modulos.Add(new ModuloConfiguracoes(_contexto, aplicarAparenciaEReconstruir, AtualizarIntervaloAtualizacao,
+            new PaginaPessoas(_contexto, _bens), new PaginaCategorias(_contexto), atualizacoes));
 
         ConfigurarRaiz(preferencias, selecaoForcada);
         // Também na janela: depois de excluir (a tabela é recarregada) ou de fechar um diálogo, o foco pode ficar na própria
@@ -193,6 +243,13 @@ internal sealed class TelaPrincipal
             return;
         }
 
+        // Pessoa da família: mora em Configurações, então a busca abre a ficha dela direto.
+        if (resultado.Area == Aplicacao.CasoDeUso.AreaBusca.Bem && _contexto.RepositorioBem.BuscarPorId(resultado.BemId) is { Tipo: Dominio.Bem.TipoBem.Pessoa } pessoa)
+        {
+            _bens.AbrirFicha(pessoa);
+            return;
+        }
+
         var titulo = resultado.Area switch
         {
             Aplicacao.CasoDeUso.AreaBusca.Bem => "Bens",
@@ -209,7 +266,7 @@ internal sealed class TelaPrincipal
             _ => ModulosVeiculoImovel.TituloAutomoveis
         };
         IrPara(titulo);
-        _modulos.First(m => m.Titulo == titulo).Localizar(resultado.Chave);
+        Resolver(titulo)?.Modulo.Localizar(resultado.Chave);
     }
 
     /// <summary>Para o timer de atualização antes desta instância ser descartada — chamado pelo App
@@ -288,14 +345,9 @@ internal sealed class TelaPrincipal
         DockPanel.SetDock(navegacao, Dock.Left);
         _estrutura.Background = (Brush)recursos["BgSidebar"];
         _estrutura.Children.Add(navegacao);
-        _estrutura.Children.Add(new Border
-        {
-            Background = (Brush)recursos["BgBase"],
-            BorderBrush = (Brush)recursos["CardBorder"],
-            BorderThickness = new Thickness(1, 1, 0, 0),
-            CornerRadius = new CornerRadius(14, 0, 0, 0),
-            Child = _areaConteudo
-        });
+        _estrutura.Children.Add(new Border { Background = (Brush)recursos["Ink1"], Child = _areaConteudo });
+        // Abaixo de 1180 px a barra lateral vira o trilho de ícones de 64 px.
+        _raizComScrim.SizeChanged += (_, e) => AplicarTrilho(e.NewSize.Width < (double)recursos["SidebarRailBreakpoint"]);
         // Algarismos tabulares em todo o conteúdo: valores e datas alinham em coluna sem fonte monoespaçada.
         System.Windows.Documents.Typography.SetNumeralAlignment(_raizComScrim, FontNumeralAlignment.Tabular);
         System.Windows.Documents.TextElement.SetForeground(_raizComScrim, (Brush)recursos["TextBody"]); // a janela já faz isso; aqui vale também para o autoteste, que desenha a raiz sem janela
@@ -443,17 +495,19 @@ internal sealed class TelaPrincipal
         return new Border { Child = UiApoio.Linha(6, ponto, texto), VerticalAlignment = VerticalAlignment.Center };
     }
 
-    /// <summary>Grupo de cada módulo na barra lateral. Dentro do grupo vale a ordem escolhida em Configurações.</summary>
+    /// <summary>Grupo de cada módulo na barra lateral ("" = o primeiro, sem rótulo). Dentro do grupo vale a ordem escolhida em Configurações.</summary>
     internal static string GrupoModulo(string titulo) => titulo switch
     {
-        "Painel" or ModuloAgenda.TituloModulo or "Alertas" => "Início",
+        "Painel" or ModuloAgenda.TituloModulo => "",
         FinancasApoio.TituloModulo or "Investimentos" => "Dinheiro",
-        "Convênios" or "Gastos de saúde" or ModuloSaudeFamilia.TituloModulo => "Saúde",
+        "Saúde" => "Família",
         "Backup" or "Configurações" => "Sistema",
         _ => "Patrimônio"
     };
 
-    private static readonly string[] OrdemGrupos = ["Início", "Patrimônio", "Dinheiro", "Saúde"];
+    private static readonly string[] OrdemGrupos = ["", "Patrimônio", "Dinheiro", "Família"];
+
+    private sealed record ItemNavegacao(FrameworkElement Icone, TextBlock Titulo, Border? Selo, FrameworkElement Linha);
 
     private UIElement NavegacaoLateral(ConfiguracaoPreferencias preferencias, string? selecaoForcada)
     {
@@ -474,14 +528,24 @@ internal sealed class TelaPrincipal
                 continue;
             }
 
-            grupos.Children.Add(new TextBlock { Text = grupo, Style = (Style)recursos["GrupoMenuLateralStyle"] });
+            if (grupo.Length > 0)
+            {
+                // No trilho o rótulo dá lugar a uma divisória fina.
+                var rotulo = new TextBlock { Text = grupo, Style = (Style)recursos["GrupoMenuLateralStyle"] };
+                var divisoria = new Border { Height = 1, Background = (Brush)recursos["Line"], Margin = new Thickness(8, 10, 8, 10), Visibility = Visibility.Collapsed };
+                _somenteLarga.Add(rotulo);
+                _somenteTrilho.Add(divisoria);
+                grupos.Children.Add(rotulo);
+                grupos.Children.Add(divisoria);
+            }
+
             foreach (var modulo in doGrupo)
             {
                 grupos.Children.Add(RegistrarBotao(modulo));
             }
         }
 
-        // Backup (se visível) e Configurações ficam fixos no rodapé, junto do estado dos dados.
+        // Backup (se visível) e Configurações ficam fixos no rodapé, junto do estado do backup.
         var sistema = new StackPanel();
         foreach (var modulo in visiveisNaOrdem.Where(m => GrupoModulo(m.Titulo) == "Sistema").Append(modulosPorTitulo["Configurações"]))
         {
@@ -496,24 +560,30 @@ internal sealed class TelaPrincipal
         _botoesPorTitulo[moduloSelecionado.Titulo].IsChecked = true;
         SelecionarConteudo(moduloSelecionado.Conteudo);
 
-        // Uma linha só (ponto na cor da situação + texto): a lateral precisa caber inteira numa tela de ~770 px.
+        // "● Nenhum backup ainda": vermelho sem backup ou com backup antigo, verde em dia.
         _rodapeBackup.VerticalAlignment = VerticalAlignment.Center;
+        _rodapeBackup.FontSize = 12;
+        _rodapeBackup.TextTrimming = TextTrimming.CharacterEllipsis;
         var estadoDados = UiApoio.LinhaComCrescimento(8, _pontoBackup, _rodapeBackup);
         estadoDados.ToolTip = "Seus dados ficam só neste computador; o backup é a cópia de segurança.";
         estadoDados.Background = Brushes.Transparent;
-        var conteudoRodape = UiApoio.Coluna(0, sistema, estadoDados);
-        estadoDados.Margin = new Thickness(16, 8, 8, 0); // depois de Coluna, que zera a margem dos filhos
+        estadoDados.Margin = new Thickness(10, 8, 10, 2);
+        _somenteLarga.Add(estadoDados);
         var rodape = new Border
         {
-            BorderBrush = (Brush)recursos["CardBorder"],
+            BorderBrush = (Brush)recursos["LineSoft"],
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(0, 6, 0, 10),
-            Child = conteudoRodape
+            Padding = new Thickness(0, 10, 0, 0),
+            Child = new StackPanel { Children = { sistema, estadoDados } }
         };
         DockPanel.SetDock(rodape, Dock.Bottom);
 
         var buscar = BotaoBusca(recursos);
-        DockPanel.SetDock(buscar, Dock.Top);
+        var buscarTrilho = BotaoBuscaTrilho(recursos);
+        _somenteLarga.Add(buscar);
+        _somenteTrilho.Add(buscarTrilho);
+        var topo = new StackPanel { Children = { buscar, buscarTrilho } };
+        DockPanel.SetDock(topo, Dock.Top);
 
         // A lista rola quando não cabe na altura (janela pequena); busca e rodapé ficam sempre fixos.
         var listaRolavel = new ScrollViewer
@@ -522,14 +592,56 @@ internal sealed class TelaPrincipal
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false,
-            Margin = new Thickness(0, 2, 0, 8)
+            Margin = new Thickness(0, 0, 0, 8)
         };
-        var menu = new DockPanel { Width = 224, LastChildFill = true };
-        menu.Children.Add(buscar);
+        var menu = new DockPanel { LastChildFill = true };
+        menu.Children.Add(topo);
         menu.Children.Add(rodape);
         menu.Children.Add(listaRolavel);
 
-        return new Border { Padding = new Thickness(10, 10, 10, 0), Child = menu };
+        _barraLateral.Background = (Brush)recursos["Ink0"];
+        _barraLateral.BorderBrush = (Brush)recursos["LineSoft"];
+        _barraLateral.BorderThickness = new Thickness(0, 0, 1, 0);
+        _barraLateral.Padding = new Thickness(12, 8, 12, 12);
+        _barraLateral.Child = menu;
+        AplicarTrilho(false);
+        return _barraLateral;
+    }
+
+    /// <summary>Barra de 232 px com nomes ou trilho de 64 px só com ícones (o número de vencidos fica no canto do ícone e o nome
+    /// na dica). Some: busca larga, rótulos dos grupos e a linha do backup; aparece: a lupa e as divisórias.</summary>
+    private void AplicarTrilho(bool trilho)
+    {
+        if (_emTrilho == trilho)
+        {
+            return;
+        }
+
+        _emTrilho = trilho;
+        var recursos = Application.Current.Resources;
+        _barraLateral.Width = (double)recursos[trilho ? "SidebarRailWidth" : "SidebarWidth"];
+        foreach (var elemento in _somenteLarga)
+        {
+            elemento.Visibility = trilho ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        foreach (var elemento in _somenteTrilho)
+        {
+            elemento.Visibility = trilho ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        foreach (var item in _itensNavegacao)
+        {
+            item.Titulo.Visibility = trilho ? Visibility.Collapsed : Visibility.Visible;
+            item.Icone.Margin = new Thickness(0, 0, trilho ? 0 : 10, 0);
+            item.Linha.HorizontalAlignment = trilho ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            if (item.Selo is { } selo)
+            {
+                // No trilho, sobreposto no canto de cima à direita do item (2 px das bordas).
+                selo.VerticalAlignment = trilho ? VerticalAlignment.Top : VerticalAlignment.Center;
+                selo.Margin = trilho ? new Thickness(0, -9, -14, 0) : new Thickness(0);
+            }
+        }
     }
 
     private ToggleButton RegistrarBotao(IModulo modulo)
@@ -543,18 +655,17 @@ internal sealed class TelaPrincipal
     /// <summary>Atalho visível para a busca geral, com cara de campo de busca (Ctrl+K).</summary>
     private Button BotaoBusca(ResourceDictionary recursos)
     {
-        var lupa = Icone.Criar("search", 16, (Brush)recursos["Text3"]);
-        var texto = new TextBlock { Text = "Buscar em tudo", FontWeight = FontWeights.Normal, Foreground = (Brush)recursos["TextMuted"], VerticalAlignment = VerticalAlignment.Center };
+        var lupa = Icone.Criar("search", 15, (Brush)recursos["Text3"]);
+        var texto = new TextBlock { Text = "Buscar em tudo", FontSize = 13, Foreground = (Brush)recursos["Text3"], VerticalAlignment = VerticalAlignment.Center };
         var tecla = new Border
         {
-            BorderBrush = (Brush)recursos["InputBorder"],
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(5),
-            Padding = new Thickness(5, 0, 5, 1),
+            Background = (Brush)recursos["Ink5"],
+            CornerRadius = (CornerRadius)recursos["RadiusBadge"],
+            Padding = new Thickness(6, 2, 6, 2),
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = "Ctrl K", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = (Brush)recursos["TextMuted"] }
+            Child = new TextBlock { Text = "Ctrl K", FontFamily = (FontFamily)recursos["FontMono"], FontSize = 11, Foreground = (Brush)recursos["Text2"] }
         };
-        var grade = UiApoio.LinhaComCrescimento(9, lupa, texto);
+        var grade = UiApoio.LinhaComCrescimento(8, lupa, texto);
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(tecla, 2);
         grade.Children.Add(tecla);
@@ -562,13 +673,32 @@ internal sealed class TelaPrincipal
         var buscar = new Button
         {
             Style = (Style)recursos["BotaoSecundarioStyle"],
-            Background = (Brush)recursos["InputBg"],
+            Background = (Brush)recursos["Ink2"],
+            BorderBrush = (Brush)recursos["Line"],
             Content = grade,
-            Height = 34,
-            Padding = new Thickness(11, 0, 7, 0),
+            Height = 36,
+            Padding = new Thickness(10, 0, 8, 0),
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(0, 0, 0, 4),
-            ToolTip = "Busca em bens, garantias, manutenções, documentos, alertas, saúde, veículos, imóveis e contas (Ctrl+K)"
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        System.Windows.Automation.AutomationProperties.SetName(buscar, "Buscar em tudo");
+        System.Windows.Automation.AutomationProperties.SetHelpText(buscar, "Ctrl+K");
+        buscar.Click += (_, _) => AcoesApoio.ExecutarComTratamento(AbrirBuscaGeral);
+        return buscar;
+    }
+
+    /// <summary>No trilho, a busca vira só a lupa, do tamanho de um item.</summary>
+    private Button BotaoBuscaTrilho(ResourceDictionary recursos)
+    {
+        var buscar = new Button
+        {
+            Style = (Style)recursos["BotaoIconeStyle"],
+            Content = Icone.Criar("search", 18, (Brush)recursos["Text3"]),
+            Width = double.NaN,
+            Height = 38,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, 0, 0, 10),
+            ToolTip = "Buscar em tudo (Ctrl+K)"
         };
         System.Windows.Automation.AutomationProperties.SetName(buscar, "Buscar em tudo");
         buscar.Click += (_, _) => AcoesApoio.ExecutarComTratamento(AbrirBuscaGeral);
@@ -580,20 +710,14 @@ internal sealed class TelaPrincipal
     {
         "Painel" => "layout-dashboard",
         "Agenda" => "calendar-days",
-        "Bens" => "package",
         "Patrimônio" => "chart-pie",
+        "Bens" => "package",
+        "Veículos" => "car",
+        "Imóveis" => "house",
         "Finanças" => "wallet",
         "Investimentos" => "trending-up",
-        "Garantias" => "shield-check",
-        "Manutenções" => "wrench",
-        "Documentos" => "file-text",
-        "Alertas" => "circle-alert",
-        "Convênios" => "heart-pulse",
-        "Gastos de saúde" => "receipt",
-        "Automóveis" => "car",
-        "Imóveis" => "house",
+        "Saúde" => "heart-pulse",
         "Backup" => "hard-drive-download",
-        "Saúde da família" => "users",
         "Configurações" => "settings",
         _ => "package"
     };
@@ -601,53 +725,67 @@ internal sealed class TelaPrincipal
     private ToggleButton BotaoNavegacao(IModulo modulo)
     {
         var recursos = Application.Current.Resources;
-        var icone = Icone.Criar(IconeModulo(modulo.Titulo), 18, (Brush)recursos["SidebarIconNormal"]);
-        icone.Margin = new Thickness(0, 0, 11, 0);
-
+        var icone = Icone.Criar(IconeModulo(modulo.Titulo), 18, (Brush)recursos["Text3"]);
+        icone.Margin = new Thickness(0, 0, 10, 0);
         var titulo = new TextBlock { Text = modulo.Titulo, Style = (Style)recursos["ItemMenuLateralTextoStyle"], VerticalAlignment = VerticalAlignment.Center };
 
-        var grade = new Grid();
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(icone, 0);
+        var linha = new Grid();
+        linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Grid.SetColumn(titulo, 1);
-        grade.Children.Add(icone);
-        grade.Children.Add(titulo);
+        linha.Children.Add(icone);
+        linha.Children.Add(titulo);
+        var conteudo = new Grid { Children = { linha } };
 
+        Border? selo = null;
         if (modulo.ComContador)
         {
-            // Pílula de pendências: some quando não há nada a fazer no módulo (ver AtualizarContadoresNavegacao).
-            var contador = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            var pilula = new Border
+            // Só vencidos, em vermelho; some quando não há nenhum (ver AtualizarContadoresNavegacao).
+            var contador = new TextBlock
             {
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(6, 0, 6, 1),
-                MinWidth = 20,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = (Brush)recursos["StatusVencidoText"],
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            // Fundo opaco por baixo do vermelho a 16%: no trilho o selo fica sobre o ícone, que não pode aparecer através do número.
+            selo = new Border
+            {
+                Background = (Brush)recursos["Ink0"],
+                CornerRadius = (CornerRadius)recursos["RadiusBadge"],
+                HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center,
                 Visibility = Visibility.Collapsed,
-                Child = contador
+                Child = new Border
+                {
+                    Background = (Brush)recursos["StatusVencidoTab"],
+                    CornerRadius = (CornerRadius)recursos["RadiusBadge"],
+                    Padding = new Thickness(6, 0, 6, 0),
+                    MinWidth = 20,
+                    Height = 20,
+                    Child = contador
+                }
             };
-            contador.HorizontalAlignment = HorizontalAlignment.Center;
-            Grid.SetColumn(pilula, 2);
-            grade.Children.Add(pilula);
+            conteudo.Children.Add(selo);
             _contadoresNavegacao[modulo.Titulo] = contador;
         }
 
+        _itensNavegacao.Add(new ItemNavegacao(icone, titulo, selo, linha));
         var botao = new ToggleButton
         {
             Style = (Style)recursos["SidebarItemStyle"],
-            Content = grade,
-            Margin = new Thickness(0, 0, 0, 1),
-            ToolTip = modulo.Descricao
+            Content = conteudo,
+            Margin = new Thickness(0, 0, 0, 4),
+            ToolTip = $"{modulo.Titulo} · {modulo.Descricao}"
         };
         System.Windows.Automation.AutomationProperties.SetName(botao, modulo.Titulo);
 
         void AtualizarEstadoVisual()
         {
             var selecionado = botao.IsChecked == true;
-            icone.Stroke = (Brush)recursos[selecionado ? "SidebarIconSelected" : "SidebarIconNormal"];
-            titulo.Foreground = (Brush)recursos[selecionado ? "TextTitle" : "TextSecondary"];
+            icone.Stroke = (Brush)recursos[selecionado ? "Teal" : "Text3"];
+            titulo.Foreground = (Brush)recursos[selecionado ? "Text1" : "Text2"];
             titulo.FontWeight = selecionado ? FontWeights.SemiBold : FontWeights.Normal;
         }
 
@@ -668,7 +806,7 @@ internal sealed class TelaPrincipal
         return botao;
     }
 
-    private void SelecionarPorBotao(ToggleButton botao, UIElement conteudo)
+    private void SelecionarPorBotao(ToggleButton? botao, UIElement conteudo)
     {
         foreach (var outro in _botoesNavegacao)
         {
@@ -681,69 +819,78 @@ internal sealed class TelaPrincipal
         SelecionarConteudo(conteudo);
     }
 
-    private void IrParaModulo(string titulo)
-    {
-        if (!_botoesPorTitulo.TryGetValue(titulo, out var botao) || botao.IsChecked == true)
-        {
-            return;
-        }
-
-        var modulo = _modulos.First(m => m.Titulo == titulo);
-        botao.IsChecked = true;
-        SelecionarPorBotao(botao, modulo.Conteudo);
-    }
-
-    /// <summary>O contador de cada módulo mostra o que pede ação nele (alertas abertos que se resolvem ali), em vermelho se
-    /// algum é crítico, e some quando não há nada — o total de registros fica na dica do botão. Antes, a maioria contava o
-    /// total e só Alertas contava pendências, com o mesmo visual.</summary>
+    /// <summary>O número de cada módulo é só o de vencidos (alertas e contas do financeiro que passaram do prazo), em vermelho, e some
+    /// quando não há nenhum; a Agenda mostra o total. As abas mostram o mesmo número da parte delas. O total de registros fica na dica.</summary>
     private void AtualizarContadoresNavegacao()
     {
         var recursos = Application.Current.Resources;
         var veiculos = _contexto.ListarVeiculos().Executar().Select(v => v.BemId).ToHashSet();
         var imoveis = _contexto.ListarImoveis().Executar().Select(i => i.BemId).ToHashSet();
-        var pendentes = _contexto.ListarAlertas().Executar().Where(a => a.EstaAcionavel()).ToList();
-        var porModulo = pendentes.ToLookup(a => ModuloDoAlerta.Titulo(a, veiculos, imoveis));
-        var financeiras = _contexto.PlanejamentoFinanceiro().Pendencias(DateOnly.FromDateTime(DateTime.Now));
+        // Vencido = passou do prazo, a mesma regra do "O que fazer agora" do Painel.
+        var hoje = ContextoApoio.Hoje();
+        var vencidos = _contexto.ListarAlertas().Executar()
+            .Where(a => a.EstaAcionavel() && ModuloPainel.GrupoPrazo(a.PrazoEm, hoje) == 0).ToList();
+        var financeiras = _contexto.PlanejamentoFinanceiro().Pendencias(hoje).Count(p => ModuloPainel.GrupoPrazo(p.Prazo, hoje) == 0);
+
+        var porModulo = new Dictionary<IModulo, int>();
+        var porPagina = new Dictionary<IPagina, int>();
+        var agenda = Resolver(ModuloAgenda.TituloModulo)?.Modulo;
+        foreach (var alerta in vencidos)
+        {
+            if (Resolver(ModuloDoAlerta.Titulo(alerta, veiculos, imoveis)) is { } alvo && !ReferenceEquals(alvo.Modulo, agenda))
+            {
+                porModulo[alvo.Modulo] = porModulo.GetValueOrDefault(alvo.Modulo) + 1;
+                if (alvo.Pagina is not null)
+                {
+                    porPagina[alvo.Pagina] = porPagina.GetValueOrDefault(alvo.Pagina) + 1;
+                }
+            }
+        }
+
+        if (Resolver(FinancasApoio.TituloModulo)?.Modulo is { } financas)
+        {
+            porModulo[financas] = financeiras;
+        }
+
+        if (agenda is not null)
+        {
+            porModulo[agenda] = vencidos.Count + financeiras;
+        }
+
+        if (Resolver("Pendências")?.Pagina is { } pendencias)
+        {
+            porPagina[pendencias] = vencidos.Count;
+        }
 
         foreach (var modulo in _modulos.Where(m => m.ComContador))
         {
             if (_botoesPorTitulo.TryGetValue(modulo.Titulo, out var botao))
             {
-                botao.ToolTip = $"{modulo.Descricao} · {modulo.Contador} cadastrado{(modulo.Contador == 1 ? "" : "s")}";
+                botao.ToolTip = $"{modulo.Titulo} · {modulo.Descricao} · {modulo.Contador} cadastrado{(modulo.Contador == 1 ? "" : "s")}";
             }
 
+            (modulo as ModuloComAbas)?.MostrarVencidos(pagina => porPagina.GetValueOrDefault(pagina));
             if (!_contadoresNavegacao.TryGetValue(modulo.Titulo, out var contador))
             {
                 continue;
             }
 
-            var alertas = modulo.Titulo == "Alertas" ? pendentes : porModulo[modulo.Titulo].ToList();
-            var quantidade = alertas.Count;
-            var critico = alertas.Any(a => a.Severidade == Dominio.Alerta.SeveridadeAlerta.Critico);
-            if (modulo.Titulo == FinancasApoio.TituloModulo)
-            {
-                quantidade += financeiras.Count;
-                critico |= financeiras.Any(p => p.Critico);
-            }
-
-            contador.Text = quantidade.ToString();
-            contador.Foreground = (Brush)recursos[critico ? "StatusPerigoText" : "StatusAvisoText"];
-            var pilula = (Border)contador.Parent;
-            pilula.Background = (Brush)recursos[critico ? "StatusPerigoBg" : "StatusAvisoBg"];
-            pilula.Visibility = quantidade == 0 ? Visibility.Collapsed : Visibility.Visible;
+            var quantidade = porModulo.GetValueOrDefault(modulo);
+            contador.Text = quantidade.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            ((Border)((Border)contador.Parent).Parent).Visibility = quantidade == 0 ? Visibility.Collapsed : Visibility.Visible;
             if (botao is not null)
             {
-                System.Windows.Automation.AutomationProperties.SetHelpText(botao, quantidade == 0 ? "nada pendente" : $"{quantidade} pendência(s)");
+                System.Windows.Automation.AutomationProperties.SetHelpText(botao, quantidade == 0 ? "nada vencido" : $"{quantidade} vencido(s)");
             }
         }
 
         var ultimo = _contexto.ObterConfiguracaoBackup().Executar().UltimoBackupEm;
         var dias = ultimo is null ? -1 : (int)(DateTimeOffset.Now - ultimo.Value).TotalDays;
-        _rodapeBackup.Text = ultimo is null ? "nenhum backup ainda" : dias == 0 ? "último backup hoje" : dias == 1 ? "último backup ontem" : $"último backup há {dias} dias";
-        _rodapeBackup.FontSize = 11.5;
+        _rodapeBackup.Text = ultimo is null ? "Nenhum backup ainda" : dias == 0 ? "Último backup hoje" : dias == 1 ? "Último backup ontem" : $"Último backup há {dias} dias";
         var atrasado = ultimo is null || dias > Aplicacao.CasoDeUso.LembreteBackup.DiasSemBackup;
-        _rodapeBackup.Foreground = (Brush)recursos[atrasado ? "StatusAvisoText" : "TextMuted"];
-        _pontoBackup.Background = (Brush)recursos[atrasado ? "StatusAvisoBorder" : "StatusOkBorder"];
+        var cor = (Brush)recursos[atrasado ? "StatusVencido" : "StatusEmDia"];
+        _rodapeBackup.Foreground = cor;
+        _pontoBackup.Background = cor;
     }
 
     /// <summary>Troca o conteúdo e leva o foco do teclado para ele — sem isso o foco ficava no botão

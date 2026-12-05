@@ -34,7 +34,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
     public int Contador => 0;
 
     internal ModuloConfiguracoes(ContextoAplicacao contexto, Action aplicarAparenciaEReconstruir, Action<TimeSpan> aplicarIntervaloAtualizacao,
-        GerenciadorAtualizacoes? atualizacoes = null)
+        IPagina pessoas, IPagina categorias, GerenciadorAtualizacoes? atualizacoes = null)
     {
         _contexto = contexto;
         _aplicarAparenciaEReconstruir = aplicarAparenciaEReconstruir;
@@ -65,6 +65,11 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         var cardAparencia = CardConfiguracao("Aparência", "Cor de destaque e densidade das tabelas.", grade);
 
         var cardModulos = CardConfiguracao("Módulos", "Quais aparecem na barra lateral, em que ordem e qual abre primeiro.", _modulosSlot);
+        // Cadastros de apoio que saíram das telas de leitura: abrem a tela inteira numa janela.
+        var cardPessoas = CardConfiguracao("Pessoas da família", "Quem é da família: responsável pelos bens, titular de contas e convênios, dependentes no IR.",
+            () => AbrirPaginaEmJanela(pessoas, _contexto));
+        var cardCategorias = CardConfiguracao("Categorias", "Categorias e subcategorias dos lançamentos e o grupo de cada uma. Também no \"Mais\" de Lançamentos.",
+            () => AbrirPaginaEmJanela(categorias, _contexto));
 
         var intervaloCombo = Combo(preferenciasIniciais.IntervaloAtualizacao);
         System.Windows.Automation.AutomationProperties.SetName(intervaloCombo, "Intervalo de atualização");
@@ -80,7 +85,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         var cabecalho = CabecalhoTela("Configurações", "Personalize aparência, navegação e comportamento do Assetly.", null);
         cabecalho.Margin = new Thickness(0, 0, 0, 14);
 
-        var cartoes = UiApoio.Coluna(14, CardVersao(preferenciasIniciais.AtualizarAutomaticamente), cardAparencia, cardModulos, cardAtualizacao, CardAvisos(), CardServicosOnline(), CardSegundoPlanoPrivacidade(), CardDadosLocais());
+        var cartoes = UiApoio.Coluna(14, CardVersao(preferenciasIniciais.AtualizarAutomaticamente), cardAparencia, cardModulos, cardPessoas, cardCategorias, cardAtualizacao, CardAvisos(), CardServicosOnline(), CardSegundoPlanoPrivacidade(), CardDadosLocais());
 
         var rolagem = new ScrollViewer { Content = cartoes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         var raiz = new Grid { Margin = UiApoio.MargemPagina };

@@ -17,7 +17,7 @@ internal sealed record CompromissoLinha(Guid Id, string Pessoa, string Tipo, str
 
 /// <summary>Consultas e exames marcados, vacinas e receitas com validade de cada pessoa da família — tudo aparece na Agenda e no
 /// calendário exportado.</summary>
-internal sealed class ModuloSaudeFamilia : IModulo
+internal sealed class ModuloSaudeFamilia : IModulo, IPagina
 {
     internal const string TituloModulo = "Saúde da família";
     private readonly ContextoAplicacao _contexto;
@@ -26,7 +26,7 @@ internal sealed class ModuloSaudeFamilia : IModulo
     private readonly FaixaResumo _indicadores = new();
     private int _contador;
 
-    public string Titulo => TituloModulo;
+    public string Titulo => "Compromissos";
     public string Descricao => "Consultas e vacinas";
     public bool ComContador => true;
     public UIElement Conteudo { get; }

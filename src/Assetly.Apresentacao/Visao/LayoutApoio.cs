@@ -141,6 +141,27 @@ internal static class LayoutApoio
         return raiz;
     }
 
+    /// <summary>O título grande do cabeçalho de uma tela (o primeiro texto em TituloPaginaStyle), para o módulo com abas
+    /// trocar pelo nome dele.</summary>
+    internal static TextBlock? TituloDaTela(DependencyObject raiz)
+    {
+        var estilo = Application.Current.Resources["TituloPaginaStyle"];
+        foreach (var filho in LogicalTreeHelper.GetChildren(raiz).OfType<DependencyObject>())
+        {
+            if (filho is TextBlock { } texto && ReferenceEquals(texto.Style, estilo))
+            {
+                return texto;
+            }
+
+            if (TituloDaTela(filho) is { } achado)
+            {
+                return achado;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>O lugar das abas numa tela montada por <see cref="TelaComTabela"/> (nulo em outras telas).</summary>
     internal static ContentControl? LugarDasAbas(UIElement tela) => (tela as FrameworkElement)?.Tag as ContentControl;
 
@@ -217,13 +238,17 @@ internal static class LayoutApoio
 
     /// <summary>Seção de Configurações ou Backup: na página fica só uma linha (título, o que tem dentro e "Abrir"); o conteúdo
     /// abre numa janela. Assim a página é um índice curto em vez de uma rolagem longa de opções.</summary>
-    internal static Border CardConfiguracao(string titulo, string descricao, FrameworkElement conteudo)
+    internal static Border CardConfiguracao(string titulo, string descricao, FrameworkElement conteudo) =>
+        CardConfiguracao(titulo, descricao, () => AbrirSecao(titulo, conteudo));
+
+    /// <summary>Linha de seção que abre outra coisa (ex.: uma tela inteira numa janela, ver <see cref="AbrirPaginaEmJanela"/>).</summary>
+    internal static Border CardConfiguracao(string titulo, string descricao, Action abrirSecao)
     {
         var recursos = Application.Current.Resources;
         var tituloLabel = new TextBlock { Text = titulo, Style = (Style)recursos["PanelTituloStyle"] };
         var descricaoLabel = new TextBlock { Text = descricao, FontSize = 12.5, Foreground = (Brush)recursos["TextSecondary"], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         var textos = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { tituloLabel, descricaoLabel } };
-        var abrir = AcoesApoio.BotaoSecundario("Abrir", () => AbrirSecao(titulo, conteudo));
+        var abrir = AcoesApoio.BotaoSecundario("Abrir", abrirSecao);
         System.Windows.Automation.AutomationProperties.SetName(abrir, "Abrir: " + titulo);
         abrir.VerticalAlignment = VerticalAlignment.Center;
         abrir.Margin = new Thickness(16, 0, 0, 0);
@@ -238,7 +263,7 @@ internal static class LayoutApoio
         {
             if (e.OriginalSource is DependencyObject origem && !EhDescendente(origem, abrir))
             {
-                AcoesApoio.ExecutarComTratamento(() => AbrirSecao(titulo, conteudo));
+                AcoesApoio.ExecutarComTratamento(abrirSecao);
             }
         };
         return linha;
@@ -257,9 +282,48 @@ internal static class LayoutApoio
         return false;
     }
 
-    /// <summary>Mostra o conteúdo da seção numa janela. O mesmo elemento volta a ser usado na próxima abertura, por isso é
-    /// solto do lugar anterior antes (uma janela fechada, ou o desenho em memória do autoteste).</summary>
-    private static void AbrirSecao(string titulo, FrameworkElement conteudo)
+    /// <summary>Uma tela inteira (tabela, filtros, ficha ao clicar) numa janela, para o que saiu das abas e mora em
+    /// Configurações ou no "Mais" (Categorias, Pessoas da família, Faturas dos cartões). Recarrega quando os dados mudam.</summary>
+    internal static void AbrirPaginaEmJanela(IPagina pagina, ContextoAplicacao contexto)
+    {
+        var conteudo = (FrameworkElement)pagina.Conteudo;
+        Soltar(conteudo);
+        pagina.Atualizar();
+        var recursos = Application.Current.Resources;
+        var janela = new Window
+        {
+            Title = pagina.Titulo,
+            Width = 1040,
+            Height = Math.Min(760, SystemParameters.WorkArea.Height - 60),
+            WindowStartupLocation = DialogoApoio.Posicao(),
+            Owner = DialogoApoio.DonoDialogo(),
+            ResizeMode = ResizeMode.NoResize
+        };
+        var fechar = new Button { Content = "Fechar", Style = (Style)recursos["BotaoSecundarioStyle"], IsCancel = true };
+        fechar.Click += (_, _) => janela.Close();
+        var rodape = new Border
+        {
+            Background = (Brush)recursos["FieldBg"],
+            BorderBrush = (Brush)recursos["Line"],
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(20, 14, 20, 14),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Children = { fechar } }
+        };
+        DockPanel.SetDock(rodape, Dock.Bottom);
+        var corpo = new Border { Child = conteudo };
+        var raiz = new DockPanel { Children = { rodape, corpo } };
+        void Recarregar() => pagina.Atualizar();
+        contexto.DadosAlterados += Recarregar;
+        janela.Closed += (_, _) =>
+        {
+            contexto.DadosAlterados -= Recarregar;
+            corpo.Child = null;
+        };
+        JanelaEscura.PrepararDialogo(janela, pagina.Titulo, raiz);
+        DialogoApoio.ExibirModal(janela);
+    }
+
+    private static void Soltar(FrameworkElement conteudo)
     {
         switch (conteudo.Parent)
         {
@@ -273,6 +337,13 @@ internal static class LayoutApoio
                 painel.Children.Remove(conteudo);
                 break;
         }
+    }
+
+    /// <summary>Mostra o conteúdo da seção numa janela. O mesmo elemento volta a ser usado na próxima abertura, por isso é
+    /// solto do lugar anterior antes (uma janela fechada, ou o desenho em memória do autoteste).</summary>
+    private static void AbrirSecao(string titulo, FrameworkElement conteudo)
+    {
+        Soltar(conteudo);
 
         var recursos = Application.Current.Resources;
         var janela = new Window

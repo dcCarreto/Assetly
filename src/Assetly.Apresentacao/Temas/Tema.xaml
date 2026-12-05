@@ -481,8 +481,8 @@
          ============================================================ -->
     <Style x:Key="SidebarItemStyle" TargetType="ToggleButton">
         <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Padding" Value="12,0,10,0"/>
-        <Setter Property="Height" Value="34"/>
+        <Setter Property="Padding" Value="10,0"/>
+        <Setter Property="Height" Value="38"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoSimplesStyle}"/>
@@ -516,7 +516,7 @@
         <Setter Property="FontFamily" Value="{DynamicResource FontUi}"/>
         <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}"/>
         <Setter Property="Foreground" Value="{DynamicResource Text3}"/>
-        <Setter Property="Margin" Value="12,16,0,6"/>
+        <Setter Property="Margin" Value="10,10,0,6"/>
     </Style>
 
     <!-- ============================================================

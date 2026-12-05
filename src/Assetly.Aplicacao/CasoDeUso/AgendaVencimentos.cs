@@ -86,9 +86,9 @@ public sealed class AgendaVencimentos(FonteDados dados)
 
         foreach (var v in _dados.Veiculos.Listar().Where(v => emUso.Contains(v.BemId)))
         {
-            Adicionar($"licenciamento-{v.BemId.Valor}", v.VencimentoLicenciamento, $"Licenciamento: {Nome(v.BemId)}", v.PlacaFormatada, "Automóveis", atrasavel: true);
-            Adicionar($"seguro-veiculo-{v.BemId.Valor}", v.VencimentoSeguro, $"Seguro do veículo: {Nome(v.BemId)}", v.Seguradora, "Automóveis", atrasavel: true);
-            Adicionar($"revisao-{v.BemId.Valor}", v.ProximaRevisaoEm, $"Revisão: {Nome(v.BemId)}", v.PlacaFormatada, "Automóveis", atrasavel: true);
+            Adicionar($"licenciamento-{v.BemId.Valor}", v.VencimentoLicenciamento, $"Licenciamento: {Nome(v.BemId)}", v.PlacaFormatada, "Veículos", atrasavel: true);
+            Adicionar($"seguro-veiculo-{v.BemId.Valor}", v.VencimentoSeguro, $"Seguro do veículo: {Nome(v.BemId)}", v.Seguradora, "Veículos", atrasavel: true);
+            Adicionar($"revisao-{v.BemId.Valor}", v.ProximaRevisaoEm, $"Revisão: {Nome(v.BemId)}", v.PlacaFormatada, "Veículos", atrasavel: true);
         }
 
         foreach (var i in _dados.Imoveis.Listar().Where(i => emUso.Contains(i.BemId)))
@@ -106,7 +106,7 @@ public sealed class AgendaVencimentos(FonteDados dados)
         foreach (var d in _dados.Despesas.Listar())
         {
             Adicionar($"despesa-{d.Id.Valor}", d.Vencimento, $"{d.Descricao} ({Valor(d.Valor.Valor, d.Valor.CodigoMoeda)})", Nome(d.BemId),
-                veiculos.Contains(d.BemId) ? "Automóveis" : "Imóveis", d.PagaEm is null, atrasavel: true);
+                veiculos.Contains(d.BemId) ? "Veículos" : "Imóveis", d.PagaEm is null, atrasavel: true);
         }
 
         if (_dados.Financeiro is { } financeiro)

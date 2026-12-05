@@ -22,7 +22,7 @@ internal sealed class PaginaContas : IPagina
     private readonly FiltroTabela<ContaLinha> _filtro;
     private readonly FaixaResumo _indicadores = new();
 
-    public string Titulo => "Contas";
+    public string Titulo => "Contas e cartões";
     public UIElement Conteudo { get; }
     internal int Quantidade { get; private set; }
 
@@ -42,8 +42,9 @@ internal sealed class PaginaContas : IPagina
         ]) { TextoSemRegistros = "Nenhuma conta. Cadastre sua conta corrente, poupança, carteira e cartões com o saldo de hoje — a partir daí o saldo acompanha os lançamentos." };
         _filtro.ConectarBusca(busca);
 
-        Conteudo = TelaComTabela(Titulo, "Onde o dinheiro está. Clique numa conta para ver saldos, dados do cartão e ações.", direita,
-            _filtro.Barra, _tabela, null, null, _indicadores, []);
+        Conteudo = TelaComTabela("Contas", "Onde o dinheiro está. Clique numa conta para ver saldos, dados do cartão e ações.", direita,
+            _filtro.Barra, _tabela, null, null, _indicadores,
+            [("Faturas dos cartões…", () => AbrirPaginaEmJanela(new PaginaFaturas(_contexto), _contexto), true)]);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(_contexto, null, TipoConta.ContaCorrente),
             () => AbrirFormulario(_contexto, Selecionada().Origem, Selecionada().Origem.Tipo), () => Excluir(Selecionada().Origem));
     }

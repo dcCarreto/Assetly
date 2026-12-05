@@ -113,7 +113,7 @@ internal static class Autoteste
                     tela.Encerrar();
                 }
 
-                return secoes == 13 ? "13 seções" : throw new InvalidOperationException($"esperadas 13 seções, abertas {secoes}");
+                return secoes == 15 ? "15 seções" : throw new InvalidOperationException($"esperadas 15 seções, abertas {secoes}");
             });
             Etapa("Telas com o banco vazio (primeiro uso)", () =>
             {
@@ -248,8 +248,10 @@ internal static class Autoteste
             abertos++;
             DesenharJanela(janela, pastaTelas, $"formulario-{abertos:D2}-{janela.Title}");
         };
-        var bens = tela.Modulos.OfType<ModuloBens>().Single();
-        var documentos = tela.Modulos.OfType<ModuloDocumentos>().Single();
+        // Bens e Documentos são abas do módulo Bens.
+        var paginas = tela.Modulos.OfType<ModuloComAbas>().SelectMany(m => m.Paginas).ToList();
+        var bens = paginas.OfType<ModuloBens>().Single();
+        var documentos = paginas.OfType<ModuloDocumentos>().Single();
         bens.AbrirDialogoBem(null);
         bens.AbrirDialogoBem(contexto.ListarBens().Executar().First(b => b.ResponsavelId is not null));
         documentos.AbrirDialogoDocumento(null);
