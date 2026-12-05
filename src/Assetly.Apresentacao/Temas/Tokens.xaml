@@ -94,6 +94,14 @@
     <Color x:Key="StatusVencidoTabColor">#29F27C7C</Color>  <!-- 16%: número de vencidos na aba -->
     <Color x:Key="StatusVencidoCardColor">#12F27C7C</Color>  <!-- 7%: atalho "Pendências" da ficha -->
     <Color x:Key="StatusVencidoCardLineColor">#40F27C7C</Color>  <!-- 25%: borda desse atalho -->
+    <Color x:Key="StatusInfoFaixaColor">#1479A8F7</Color>  <!-- 8%: faixa informativa (cotações não buscadas) -->
+    <Color x:Key="StatusInfoFaixaLineColor">#4079A8F7</Color>  <!-- 25%: borda dessa faixa -->
+    <Color x:Key="StatusInfoBotaoLineColor">#6679A8F7</Color>  <!-- 40%: borda do botão da faixa -->
+    <Color x:Key="StatusInfoBotaoColor">#A9C6FA</Color>  <!-- texto do botão da faixa -->
+    <SolidColorBrush x:Key="StatusInfoFaixa" Color="{StaticResource StatusInfoFaixaColor}"/>
+    <SolidColorBrush x:Key="StatusInfoFaixaLine" Color="{StaticResource StatusInfoFaixaLineColor}"/>
+    <SolidColorBrush x:Key="StatusInfoBotaoLine" Color="{StaticResource StatusInfoBotaoLineColor}"/>
+    <SolidColorBrush x:Key="StatusInfoBotao" Color="{StaticResource StatusInfoBotaoColor}"/>
     <SolidColorBrush x:Key="StatusVencido" Color="{StaticResource StatusVencidoColor}"/>
     <SolidColorBrush x:Key="StatusVencidoText" Color="{StaticResource StatusVencidoTextColor}"/>
     <SolidColorBrush x:Key="StatusEmBreve" Color="{StaticResource StatusEmBreveColor}"/>

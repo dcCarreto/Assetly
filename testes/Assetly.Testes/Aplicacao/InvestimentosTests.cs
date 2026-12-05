@@ -44,6 +44,41 @@ public class InvestimentosTests
     }
 
     [Fact]
+    public void PesoDeCadaAtivoEComposicaoPorClasse()
+    {
+        var f = Novo();
+        var cdb = f.Investimentos.CriarAtivo(new AtivoComando("CDB 110% CDI", "", ClasseAtivo.RendaFixa, "BRL", null, null));
+        var lci = f.Investimentos.CriarAtivo(new AtivoComando("LCI", "", ClasseAtivo.RendaFixa, "BRL", null, null));
+        var petr = f.Investimentos.CriarAtivo(new AtivoComando("Petrobras PN", "PETR4", ClasseAtivo.Acao, "BRL", null, null));
+        var hglg = f.Investimentos.CriarAtivo(new AtivoComando("CSHG Logística", "HGLG11", ClasseAtivo.Fii, "BRL", null, null));
+        var ivv = f.Investimentos.CriarAtivo(new AtivoComando("iShares S&P 500", "IVV", ClasseAtivo.Etf, "USD", null, null));
+        var vendido = f.Investimentos.CriarAtivo(new AtivoComando("Vale ON", "VALE3", ClasseAtivo.Acao, "BRL", null, null));
+        foreach (var (ativo, valor) in new[] { (cdb, 10000m), (lci, 5000m), (petr, 4818m), (hglg, 1584m), (ivv, 900m), (vendido, 700m) })
+        {
+            f.Investimentos.RegistrarOperacao(new OperacaoComando(ativo.Id, TipoOperacao.Compra, new DateOnly(2026, 1, 5), 1, valor));
+            f.Investimentos.InformarCotacao(ativo.Id, valor, DateTimeOffset.Now);
+        }
+
+        f.Investimentos.RegistrarOperacao(new OperacaoComando(vendido.Id, TipoOperacao.Venda, new DateOnly(2026, 2, 5), 1, 750m));
+        var carteira = f.Investimentos.Carteira(Hoje);
+
+        // Só o que está aberto e em reais: 21.402, como no protótipo (47%, 23%, 23%, 7%); o ETF em dólar e a venda ficam fora.
+        var pesos = Carteira.Pesos(carteira, "BRL");
+        pesos.Count.ShouldBe(4);
+        Math.Round(pesos[cdb.Id], 2).ShouldBe(0.47m);
+        Math.Round(pesos[lci.Id], 2).ShouldBe(0.23m);
+        Math.Round(pesos[petr.Id], 2).ShouldBe(0.23m);
+        Math.Round(pesos[hglg.Id], 2).ShouldBe(0.07m);
+        pesos.Values.Sum().ShouldBe(1m, 0.0000001m);
+
+        var composicao = Carteira.Composicao(carteira, "BRL");
+        composicao.Select(c => c.Classe).ShouldBe([ClasseAtivo.RendaFixa, ClasseAtivo.Acao, ClasseAtivo.Fii]);
+        composicao[0].Valor.ShouldBe(15000m);
+        Math.Round(composicao[0].Peso, 2).ShouldBe(0.70m);
+        Carteira.Composicao([], "BRL").ShouldBeEmpty();
+    }
+
+    [Fact]
     public void VendaNaoPodeDeixarQuantidadeNegativaNemExcluirAtivoComOperacoes()
     {
         var f = Novo();

@@ -29,6 +29,9 @@ public sealed record PosicaoAtivo(
     public bool Encerrada => Quantidade <= 0;
 }
 
+/// <summary>Uma fatia da carteira: a classe, quanto vale e o peso dela no total.</summary>
+public sealed record FatiaCarteira(ClasseAtivo Classe, decimal Valor, decimal Peso);
+
 /// <summary>
 /// Posição de cada investimento a partir das operações: quantidade, preço médio (compras somam quantidade e custo; vendas
 /// tiram quantidade pelo preço médio, sem mudá-lo — a regra da Receita), resultado das vendas, proventos e valor atual.
@@ -37,6 +40,28 @@ public sealed record PosicaoAtivo(
 /// </summary>
 public static class Carteira
 {
+    /// <summary>Peso de cada posição aberta no valor da carteira, só na moeda dada (não soma reais com dólares).</summary>
+    public static IReadOnlyDictionary<AtivoId, decimal> Pesos(IEnumerable<PosicaoAtivo> posicoes, string moeda)
+    {
+        var abertas = Abertas(posicoes, moeda);
+        var total = abertas.Sum(p => p.ValorAtual);
+        return abertas.ToDictionary(p => p.Ativo.Id, p => p.ValorAtual / total);
+    }
+
+    /// <summary>Quanto vale cada classe e o peso dela na carteira, da maior para a menor (a rosca da carteira).</summary>
+    public static IReadOnlyList<FatiaCarteira> Composicao(IEnumerable<PosicaoAtivo> posicoes, string moeda)
+    {
+        var abertas = Abertas(posicoes, moeda);
+        var total = abertas.Sum(p => p.ValorAtual);
+        return abertas.GroupBy(p => p.Ativo.Classe)
+            .Select(g => new FatiaCarteira(g.Key, g.Sum(p => p.ValorAtual), g.Sum(p => p.ValorAtual) / total))
+            .OrderByDescending(f => f.Valor).ToList();
+    }
+
+    // Só valores positivos: o total nunca é zero quando há alguma posição.
+    private static List<PosicaoAtivo> Abertas(IEnumerable<PosicaoAtivo> posicoes, string moeda) =>
+        posicoes.Where(p => !p.Encerrada && p.Ativo.Moeda == moeda && p.ValorAtual > 0).ToList();
+
     public static PosicaoAtivo Posicao(Ativo ativo, IEnumerable<OperacaoInvestimento> operacoes, Func<SerieIndice, IReadOnlyList<ValorIndice>> indices, DateOnly hoje)
     {
         ArgumentNullException.ThrowIfNull(ativo);

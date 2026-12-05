@@ -1,9 +1,13 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using Assetly.Aplicacao.Financeiro;
 using Assetly.Dominio.Financeiro;
 using static Assetly.Apresentacao.Visao.AcoesApoio;
+using static Assetly.Apresentacao.Visao.CartaoApoio;
 using static Assetly.Apresentacao.Visao.ContextoApoio;
 using static Assetly.Apresentacao.Visao.DialogoApoio;
 using static Assetly.Apresentacao.Visao.FinancasApoio;
@@ -32,6 +36,13 @@ internal sealed record PosicaoLinha(
     AtivoId Id, string Nome, string Classe, string Quantidade, string PrecoMedio, string Investido, string Atual, string Resultado, string Rentabilidade,
     string Proventos, string Fonte, string LinhaClasse, PosicaoAtivo Origem)
 {
+    public string Detalhe { get; init; } = string.Empty;
+    public Brush? Cor { get; init; }
+    public Brush? CorResultado { get; init; }
+    public decimal Peso { get; init; }
+    public string PesoTexto { get; init; } = string.Empty;
+    public GridLength PesoCheio => new((double)Peso, GridUnitType.Star);
+    public GridLength PesoResto => new(1 - (double)Peso, GridUnitType.Star);
     public decimal InvestidoOrdenacao => Origem.Investido;
     public decimal AtualOrdenacao => Origem.ValorAtual;
     public decimal ResultadoOrdenacao => Origem.ResultadoAberto;
@@ -45,7 +56,10 @@ internal sealed class PaginaCarteira : IPagina
     private readonly PaginaOperacoes _operacoes;
     private readonly DataGrid _tabela = new();
     private readonly FiltroTabela<PosicaoLinha> _filtro;
-    private readonly FaixaResumo _indicadores = new();
+    private readonly Border _resumo = Card(new Thickness(24, 20, 24, 20));
+    private readonly Border _faixa;
+    private readonly TextBlock _textoFaixa = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _nota = new() { FontSize = 12, Foreground = Pincel("Text3"), Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap };
 
     public string Titulo => "Carteira";
     public UIElement Conteudo { get; }
@@ -63,15 +77,47 @@ internal sealed class PaginaCarteira : IPagina
             new("Em carteira", l => !l.Origem.Encerrada && !l.Origem.Ativo.Arquivado),
             new("Renda variável", l => !l.Origem.Encerrada && l.Origem.Ativo.EhRendaVariavel),
             new("Renda fixa e Tesouro", l => !l.Origem.Encerrada && l.Origem.Ativo.UsaIndexador),
-            new("Outros", l => !l.Origem.Encerrada && !l.Origem.Ativo.EhRendaVariavel && !l.Origem.Ativo.UsaIndexador),
-            new("Encerrados", l => l.Origem.Encerrada),
-            new("Todos", _ => true)
+            new("Encerrados", l => l.Origem.Encerrada)
         ]) { TextoSemRegistros = "Nenhum investimento. Cadastre ações, FIIs, CDBs, Tesouro, fundos, cripto ou previdência e registre as compras — preço médio, resultado e proventos são calculados." };
         _filtro.ConectarBusca(busca);
 
-        Conteudo = TelaComTabela(Titulo, "Quanto vale hoje e o resultado. Clique num investimento para ver a posição e registrar operações.", direita,
-            _filtro.Barra, _tabela, null, null, _indicadores,
+        var raiz = (Grid)TelaComTabela(Titulo, "Quanto vale hoje e o resultado. Clique num investimento para ver a posição e registrar operações.", direita,
+            _filtro.Barra, _tabela, null, null, null,
             [("Obter cotações agora (Yahoo Finance e Banco Central)…", () => CotacoesApoio.ObterAgora(_contexto), true)]);
+
+        // Desenho do protótipo: faixa das cotações no lugar dos indicadores; embaixo, o resumo em 340 px e, ao lado, chips, tabela e nota.
+        var filtros = raiz.Children.OfType<FrameworkElement>().Single(e => Grid.GetRow(e) == 3);
+        var moldura = raiz.Children.OfType<FrameworkElement>().Single(e => Grid.GetRow(e) == 4);
+        raiz.Children.Remove(filtros);
+        raiz.Children.Remove(moldura);
+        var lista = new Grid();
+        lista.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        lista.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        lista.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetRow(filtros, 0);
+        lista.Children.Add(filtros);
+        Grid.SetRow(moldura, 1);
+        lista.Children.Add(moldura);
+        Grid.SetRow(_nota, 2);
+        lista.Children.Add(_nota);
+
+        var corpo = new Grid();
+        corpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(340) });
+        corpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+        corpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _resumo.VerticalAlignment = VerticalAlignment.Top;
+        corpo.Children.Add(new ScrollViewer { Content = _resumo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
+        Grid.SetColumn(lista, 2);
+        corpo.Children.Add(lista);
+        Grid.SetRow(corpo, 4);
+        raiz.Children.Add(corpo);
+        // Na janela mínima o nome não caberia: o peso sai da tabela (a rosca ao lado já mostra a composição).
+        corpo.SizeChanged += (_, e) => _tabela.Columns[1].Visibility = e.NewSize.Width < 960 ? Visibility.Collapsed : Visibility.Visible;
+
+        _faixa = FaixaCotacoes();
+        Grid.SetRow(_faixa, 2);
+        raiz.Children.Add(_faixa);
+        Conteudo = raiz;
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirFormulario(_contexto, null), () => AbrirFormulario(_contexto, Selecionada().Origem.Ativo),
             () => Excluir(Selecionada().Origem.Ativo));
     }
@@ -80,39 +126,230 @@ internal sealed class PaginaCarteira : IPagina
 
     public void Atualizar()
     {
-        var posicoes = _contexto.Investimentos().Carteira(Hoje());
+        var hoje = Hoje();
+        var moeda = ApoioFichas.MoedaPadrao;
+        var posicoes = _contexto.Investimentos().Carteira(hoje);
         Quantidade = posicoes.Count(p => !p.Encerrada);
-        var abertas = posicoes.Where(p => !p.Encerrada).ToList();
-        var emReais = abertas.Where(p => p.Ativo.Moeda == ApoioFichas.MoedaPadrao).ToList();
-        var investido = emReais.Sum(p => p.Investido);
-        var resultado = emReais.Sum(p => p.ValorAtual) - investido;
-        var proventos = posicoes.Where(p => p.Ativo.Moeda == ApoioFichas.MoedaPadrao).Sum(p => p.Proventos);
-        var valorTotal = emReais.Sum(p => p.ValorAtual);
-        var rendaVariavel = emReais.Where(p => p.Ativo.Classe is ClasseAtivo.Acao or ClasseAtivo.Fii or ClasseAtivo.Etf or ClasseAtivo.Bdr or ClasseAtivo.Cripto).Sum(p => p.ValorAtual);
+        var composicao = Carteira.Composicao(posicoes, moeda);
+        var pesos = Carteira.Pesos(posicoes, moeda);
+        // A cor de cada classe segue a ordem da rosca (maior primeiro), para o traço da tabela bater com a fatia.
+        var cores = composicao.Select((f, i) => (f.Classe, Cor: i < 5 ? $"Serie{i + 1}" : "SerieDespesa")).ToDictionary(c => c.Classe, c => c.Cor);
         var configuracao = _contexto.RepositorioConfiguracaoFinanceira.Obter();
-        _indicadores.Mostrar(
-            new Indicador("Investido", Formatador.TotalComSinal(abertas.Select(p => (p.Investido, p.Ativo.Moeda))), $"{abertas.Count} posição(ões)"),
-            new Indicador("Vale hoje", Formatador.TotalComSinal(abertas.Select(p => (p.ValorAtual, p.Ativo.Moeda))),
-                valorTotal > 0 ? $"{rendaVariavel / valorTotal:P0} em renda variável" : null,
-                Dica: "Renda variável: ações, FIIs, ETFs, BDRs e cripto. O restante é renda fixa, Tesouro, fundos e previdência."),
-            new Indicador("Resultado", (resultado > 0 ? "+" : "") + Formatador.Valor(resultado, ApoioFichas.MoedaPadrao),
-                investido > 0 ? $"{resultado / investido:+0.0%;-0.0%;0,0%} sobre o investido" : null, resultado < 0 ? "StatusAviso" : null),
-            new Indicador("Proventos recebidos", Formatador.Valor(proventos, ApoioFichas.MoedaPadrao),
-                investido > 0 ? $"retorno total {(resultado + proventos) / investido:+0.0%;-0.0%;0,0%}" : null,
-                Dica: "Dividendos, JCP e rendimentos líquidos. Retorno total = resultado + proventos, sobre o investido."),
-            new Indicador("Cotações", configuracao.CotacoesAtualizadasEm is { } em ? Formatador.DataHora(em.LocalDateTime) : "não buscadas",
-                configuracao.CotacoesAutomaticas ? "atualizadas sozinhas" : "busque em Mais › Obter cotações",
-                Dica: "Preço de ações, FIIs, ETFs, BDRs e cripto (Yahoo Finance) e índices CDI, Selic e IPCA (Banco Central). Só os códigos são enviados. Sem cotação, informe o preço na ficha do investimento."));
+
+        _resumo.Child = Resumo(posicoes, composicao, cores, hoje);
+        var codigos = posicoes.Where(p => !p.Encerrada && p.Ativo.EhRendaVariavel && p.Ativo.Codigo.Length > 0).Select(p => p.Ativo.Codigo).ToList();
+        _faixa.Visibility = configuracao.CotacoesAtualizadasEm is null && codigos.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _textoFaixa.Inlines.Clear();
+        _textoFaixa.Inlines.Add(new System.Windows.Documents.Run("Cotações não buscadas. ") { Foreground = Pincel("Text1"), FontWeight = FontWeights.SemiBold });
+        _textoFaixa.Inlines.Add(new System.Windows.Documents.Run(
+            $"{Lista(codigos)} {(codigos.Count == 1 ? "usa" : "usam")} o último preço informado. Buscar envia só os códigos dos ativos ao serviço de cotações.")
+            { Foreground = Pincel("TextMid") });
+        _nota.Text = "Renda fixa rende pelo CDI informado em Configurações · " + (configuracao.CotacoesAutomaticas
+            ? "cotações e CDI são atualizados sozinhos"
+            : "cotações e CDI são buscados só quando você pede")
+            + (configuracao.CotacoesAtualizadasEm is { } em ? $" · última busca {Formatador.DataHora(em.LocalDateTime)}." : ".");
 
         _filtro.AtualizarDados(posicoes.Select(p =>
         {
-            var moeda = p.Ativo.Moeda;
+            var moedaAtivo = p.Ativo.Moeda;
+            string Valor(decimal valor) => moedaAtivo == moeda ? Centavos(valor) : Formatador.Valor(valor, moedaAtivo);
             var linha = p.Encerrada ? "linha-neutra" : p.ResultadoAberto < 0 ? "linha-aviso" : "linha-ok";
+            var peso = pesos.GetValueOrDefault(p.Ativo.Id);
+            var (um, _) = NomeDaClasse(p.Ativo.Classe);
             return new PosicaoLinha(p.Ativo.Id, p.Ativo.Codigo.Length > 0 ? $"{p.Ativo.Codigo} · {p.Ativo.Nome}" : p.Ativo.Nome, Formatador.TextoEnum(p.Ativo.Classe),
-                ModuloInvestimentos.Quantidade(p.Quantidade), Formatador.Valor(p.PrecoMedio, moeda), Formatador.Valor(p.Investido, moeda),
-                Formatador.Valor(p.ValorAtual, moeda), Formatador.Valor(p.ResultadoAberto, moeda), ModuloInvestimentos.Percentual(p.Rentabilidade),
-                Formatador.Valor(p.Proventos, moeda), p.OrigemValor, linha, p);
-        }).OrderBy(l => l.Origem.Encerrada).ThenByDescending(l => l.Origem.ValorAtual).ToList());
+                ModuloInvestimentos.Quantidade(p.Quantidade), Valor(p.PrecoMedio), Valor(p.Investido), Valor(p.ValorAtual),
+                FinancasApoio.ValorComSinalTexto(p.ResultadoAberto, moedaAtivo), (p.Rentabilidade ?? 0).ToString("+0.00%;−0.00%;0.00%", PtBr),
+                Valor(p.Proventos), p.OrigemValor, linha, p)
+            {
+                Detalhe = um + (p.Encerrada ? " · encerrado" : p.Ativo.Arquivado ? " · arquivado" : string.Empty),
+                Cor = Pincel(cores.GetValueOrDefault(p.Ativo.Classe, "SerieDespesa")),
+                CorResultado = Pincel(p.ResultadoAberto > 0 ? "StatusEmDia" : p.ResultadoAberto < 0 ? "StatusVencidoText" : "Text2"),
+                Peso = peso,
+                PesoTexto = pesos.ContainsKey(p.Ativo.Id) ? peso.ToString("0%", PtBr) : "—"
+            };
+        }).OrderBy(l => l.Origem.Encerrada).ThenByDescending(l => l.Peso).ThenByDescending(l => l.Origem.ValorAtual).ToList());
+    }
+
+    /// <summary>Nome da classe na tabela (singular) e na legenda da rosca (plural).</summary>
+    internal static (string Um, string Varios) NomeDaClasse(ClasseAtivo classe) => classe switch
+    {
+        ClasseAtivo.Acao => ("Ação", "Ações"),
+        ClasseAtivo.Fii => ("Fundo imobiliário", "Fundos imobiliários"),
+        ClasseAtivo.Etf => ("ETF", "ETFs"),
+        ClasseAtivo.Bdr => ("BDR", "BDRs"),
+        ClasseAtivo.RendaFixa => ("Renda fixa", "Renda fixa"),
+        ClasseAtivo.TesouroDireto => ("Tesouro Direto", "Tesouro Direto"),
+        ClasseAtivo.Fundo => ("Fundo", "Fundos"),
+        ClasseAtivo.Cripto => ("Cripto", "Cripto"),
+        ClasseAtivo.Previdencia => ("Previdência", "Previdência"),
+        _ => ("Outro", "Outros")
+    };
+
+    private static string Lista(IReadOnlyList<string> codigos) => codigos.Count switch
+    {
+        0 => string.Empty,
+        1 => codigos[0],
+        <= 3 => $"{string.Join(", ", codigos.Take(codigos.Count - 1))} e {codigos[^1]}",
+        _ => $"{string.Join(", ", codigos.Take(2))} e mais {codigos.Count - 2}"
+    };
+
+    /// <summary>Faixa azul: as cotações nunca foram buscadas e a renda variável usa o último preço informado.</summary>
+    private Border FaixaCotacoes()
+    {
+        var buscar = new Button
+        {
+            Style = (Style)Recursos["BotaoSecundarioStyle"],
+            Height = 30,
+            Padding = new Thickness(12, 0, 12, 0),
+            Margin = new Thickness(12, 0, 0, 0),
+            Background = Brushes.Transparent,
+            BorderBrush = Pincel("StatusInfoBotaoLine"),
+            Content = UiApoio.Linha(6, Icone.Criar("refresh-cw", 13, Pincel("StatusInfoBotao")), Texto("Buscar cotações", 13, "StatusInfoBotao", FontWeights.SemiBold))
+        };
+        System.Windows.Automation.AutomationProperties.SetName(buscar, "Buscar cotações");
+        buscar.Click += (_, _) => ExecutarComTratamento(() => CotacoesApoio.ObterAgora(_contexto));
+        var icone = Margem(Icone.Criar("wifi-off", 16, Pincel("StatusInfo")), new Thickness(0, 0, 12, 0));
+        DockPanel.SetDock(icone, Dock.Left);
+        DockPanel.SetDock(buscar, Dock.Right);
+        return new Border
+        {
+            Background = Pincel("StatusInfoFaixa"),
+            BorderBrush = Pincel("StatusInfoFaixaLine"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 10, 14, 10),
+            Margin = new Thickness(0, 0, 0, 18),
+            Child = new DockPanel { Children = { icone, buscar, _textoFaixa } }
+        };
+    }
+
+    /// <summary>Coluna de 340 px: quanto vale, o resultado sobre o investido, a rosca por classe, proventos do ano e o IR.</summary>
+    private StackPanel Resumo(IReadOnlyList<PosicaoAtivo> posicoes, IReadOnlyList<FatiaCarteira> composicao, IReadOnlyDictionary<ClasseAtivo, string> cores, DateOnly hoje)
+    {
+        var moeda = ApoioFichas.MoedaPadrao;
+        var abertas = posicoes.Where(p => !p.Encerrada).ToList();
+        var emReais = abertas.Where(p => p.Ativo.Moeda == moeda).ToList();
+        var valor = emReais.Sum(p => p.ValorAtual);
+        var investido = emReais.Sum(p => p.Investido);
+        var resultado = valor - investido;
+
+        var topo = new StackPanel();
+        topo.Children.Add(Texto("Vale hoje", 13, "Text2"));
+        topo.Children.Add(Margem(Encolher(Texto(Centavos(valor), 32, "Text1", FontWeights.SemiBold)), new Thickness(0, 4, 0, 0)));
+        if (investido > 0)
+        {
+            var linha = Texto($"{FinancasApoio.ValorComSinalTexto(resultado, moeda)} ({(resultado / investido).ToString("+0.00%;−0.00%;0.00%", PtBr)}) sobre {Centavos(investido)} investidos",
+                13, resultado > 0 ? "StatusEmDia" : resultado < 0 ? "StatusVencidoText" : "Text2");
+            linha.TextWrapping = TextWrapping.Wrap;
+            topo.Children.Add(Margem(linha, new Thickness(0, 4, 0, 0)));
+        }
+
+        var fora = abertas.Where(p => p.Ativo.Moeda != moeda).ToList();
+        if (fora.Count > 0)
+        {
+            var outras = Texto($"fora isso, {Formatador.TotalComSinal(fora.Select(p => (p.ValorAtual, p.Ativo.Moeda)))} em outras moedas", 12, "Text3");
+            outras.TextWrapping = TextWrapping.Wrap;
+            topo.Children.Add(Margem(outras, new Thickness(0, 4, 0, 0)));
+        }
+
+        var legenda = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        foreach (var fatia in composicao)
+        {
+            var marca = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(2), Background = Pincel(cores[fatia.Classe]), Margin = new Thickness(0, 0, 6, 0) };
+            var nome = UiApoio.Linha(0, marca, Texto(NomeDaClasse(fatia.Classe).Varios, 13, "Text2"));
+            var item = new StackPanel { Margin = new Thickness(0, legenda.Children.Count == 0 ? 0 : 10, 0, 0), Children = { nome, Texto($"{Inteiro(fatia.Valor)} · {fatia.Peso.ToString("0%", PtBr)}", 13, "Text1", FontWeights.SemiBold) } };
+            legenda.Children.Add(item);
+        }
+
+        var rosca = new Grid();
+        rosca.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        rosca.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        rosca.Children.Add(Margem(Rosca(composicao, cores, emReais.Count(p => p.ValorAtual > 0)), new Thickness(0, 0, 20, 0)));
+        Grid.SetColumn(legenda, 1);
+        rosca.Children.Add(legenda);
+
+        var ano = hoje.Year;
+        var ativosEmReais = _contexto.RepositorioAtivo.Listar().Where(a => a.Moeda == moeda).Select(a => a.Id).ToHashSet();
+        var proventos = _contexto.RepositorioOperacaoInvestimento.Listar()
+            .Where(o => o.Data.Year == ano && ativosEmReais.Contains(o.AtivoId) && !o.MexeNaQuantidade && o.Tipo != TipoOperacao.Amortizacao)
+            .Sum(o => o.Valor - o.ImpostoRetido);
+        var (imposto, corImposto) = SituacaoImposto(ano, hoje);
+
+        var proventosLinha = Par($"Proventos em {ano}", Texto(Centavos(proventos), 13, "Text1", FontWeights.SemiBold));
+        var separador = new Border { BorderBrush = Pincel("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 12, 0, 0), Child = proventosLinha };
+        var pilha = new StackPanel();
+        foreach (var parte in new FrameworkElement[] { topo, rosca, separador, Par("Imposto de renda", Texto(imposto, 13, corImposto)) })
+        {
+            parte.Margin = new Thickness(0, pilha.Children.Count == 0 ? 0 : 18, 0, 0);
+            pilha.Children.Add(parte);
+        }
+
+        return pilha;
+    }
+
+    private static DockPanel Par(string rotulo, TextBlock valor)
+    {
+        DockPanel.SetDock(valor, Dock.Right);
+        valor.Margin = new Thickness(12, 0, 0, 0);
+        return new DockPanel { Children = { valor, Texto(rotulo, 13, "Text2") } };
+    }
+
+    /// <summary>O IR da renda variável em uma linha: o próximo DARF, ou como fechou o último mês com vendas.</summary>
+    private (string Texto, string Cor) SituacaoImposto(int ano, DateOnly hoje)
+    {
+        var meses = _contexto.Investimentos().ResumoIr(ano).Meses;
+        if (meses.Where(m => m.Darf6015 + m.Darf4600 > 0 && m.Vencimento >= hoje).MinBy(m => m.Vencimento) is { } darf)
+        {
+            return ($"DARF de {Centavos(darf.Darf6015 + darf.Darf4600)} vence {Formatador.Data(darf.Vencimento)}", "StatusEmBreve");
+        }
+
+        if (meses.Where(m => m.TemMovimento).MaxBy(m => m.Mes) is not { } ultimo)
+        {
+            return ("sem vendas · sem DARF", "Text2");
+        }
+
+        var mes = ultimo.Mes.ToString("MMM", PtBr).TrimEnd('.');
+        var isento = ultimo.GanhoIsentoAcoes > 0 || ultimo.GanhoIsentoCripto > 0;
+        return ($"{char.ToUpperInvariant(mes[0])}{mes[1..]} {(isento ? "isento" : "sem imposto")} · sem DARF", "StatusEmDia");
+    }
+
+    /// <summary>Rosca de 132 px (raio 52, traço 16) com uma fatia por classe e 2 px entre elas; no meio, quantos ativos e classes.</summary>
+    internal static Grid Rosca(IReadOnlyList<FatiaCarteira> fatias, IReadOnlyDictionary<ClasseAtivo, string> cores, int ativos)
+    {
+        const double centro = 66, raio = 52, espessura = 16;
+        var tela = new Canvas { Width = 132, Height = 132 };
+        Point Ponto(double fracao) => new(centro + raio * Math.Sin(fracao * 2 * Math.PI), centro - raio * Math.Cos(fracao * 2 * Math.PI));
+        if (fatias.Count <= 1)
+        {
+            var anel = new Ellipse { Width = 2 * raio + espessura, Height = 2 * raio + espessura, StrokeThickness = espessura,
+                Stroke = Pincel(fatias.Count == 1 ? cores[fatias[0].Classe] : "Ink5") };
+            Canvas.SetLeft(anel, centro - raio - espessura / 2);
+            Canvas.SetTop(anel, centro - raio - espessura / 2);
+            tela.Children.Add(anel);
+        }
+        else
+        {
+            var folga = 2 / (2 * Math.PI * raio);
+            var inicio = 0.0;
+            foreach (var fatia in fatias)
+            {
+                var fim = inicio + (double)fatia.Peso;
+                var ate = Math.Max(inicio + 0.002, fim - folga);
+                var figura = new PathFigure { StartPoint = Ponto(inicio) };
+                figura.Segments.Add(new ArcSegment(Ponto(ate), new Size(raio, raio), 0, ate - inicio > 0.5, SweepDirection.Clockwise, true));
+                tela.Children.Add(new Path { Data = new PathGeometry([figura]), Stroke = Pincel(cores[fatia.Classe]), StrokeThickness = espessura });
+                inicio = fim;
+            }
+        }
+
+        var meio = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var texto in new[] { Texto(Quantos(ativos, "ativo", "ativos"), 11, "Text2"), Texto(Quantos(fatias.Count, "classe", "classes"), 14, "Text1", FontWeights.SemiBold) })
+        {
+            texto.HorizontalAlignment = HorizontalAlignment.Center;
+            meio.Children.Add(texto);
+        }
+
+        return new Grid { Width = 132, Height = 132, VerticalAlignment = VerticalAlignment.Center, Children = { tela, meio } };
     }
 
     private PosicaoLinha Selecionada() => Selecionado<PosicaoLinha>(_tabela, "Selecione um investimento.");
@@ -120,13 +357,47 @@ internal sealed class PaginaCarteira : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Investimento", nameof(PosicaoLinha.Nome), Estrela(1.6), 160, estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(PosicaoLinha.Classe), Estrela(1), 110, estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(Coluna("Investimento", nameof(PosicaoLinha.Nome), Estrela(1), """
+            <DockPanel VerticalAlignment="Center">
+              <Border DockPanel.Dock="Left" Width="4" Height="28" CornerRadius="2" Background="{Binding Cor}" Margin="0,0,12,0"/>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Nome}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource Text1}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Detalhe}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+              </StackPanel>
+            </DockPanel>
+            """, 150));
+        _tabela.Columns.Add(Coluna("Peso na carteira", nameof(PosicaoLinha.Peso), new DataGridLength(150), """
+            <DockPanel VerticalAlignment="Center">
+              <TextBlock DockPanel.Dock="Right" Text="{Binding PesoTexto}" Width="34" Margin="8,0,0,0" TextAlignment="Right" FontSize="12" Foreground="{DynamicResource Text2}"/>
+              <Grid Height="4" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="{Binding PesoCheio}"/><ColumnDefinition Width="{Binding PesoResto}"/></Grid.ColumnDefinitions>
+                <Border Grid.ColumnSpan="2" CornerRadius="2" Background="{DynamicResource Ink5}"/>
+                <Border CornerRadius="2" Background="{DynamicResource Text3}"/>
+              </Grid>
+            </DockPanel>
+            """, 100));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vale hoje", nameof(PosicaoLinha.Atual), new DataGridLength(130), nameof(PosicaoLinha.AtualOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Resultado", nameof(PosicaoLinha.Resultado), new DataGridLength(130), nameof(PosicaoLinha.ResultadoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("%", nameof(PosicaoLinha.Rentabilidade), new DataGridLength(84), nameof(PosicaoLinha.RentabilidadeOrdenacao)));
+        var resultado = Coluna("Resultado", nameof(PosicaoLinha.ResultadoOrdenacao), new DataGridLength(140), """
+            <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Resultado}" FontSize="14" Foreground="{Binding CorResultado}" HorizontalAlignment="Right"/>
+              <TextBlock Text="{Binding Rentabilidade}" FontSize="12" Foreground="{Binding CorResultado}" HorizontalAlignment="Right"/>
+            </StackPanel>
+            """, 110);
+        TabelaApoio.ColunasNumericas.AddOrUpdate(resultado, resultado);
+        _tabela.Columns.Add(resultado);
         TabelaApoio.ConfigurarLinhas<PosicaoLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
+
+    private static DataGridTemplateColumn Coluna(string titulo, string ordenarPor, DataGridLength largura, string corpo, double minima) => new()
+    {
+        Header = titulo,
+        CellTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse(
+            $"<DataTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">{corpo}</DataTemplate>"),
+        SortMemberPath = ordenarPor,
+        ClipboardContentBinding = new Binding(ordenarPor),
+        Width = largura,
+        MinWidth = minima
+    };
 
     internal static void AbrirFormulario(ContextoAplicacao contexto, Ativo? ativo)
     {
