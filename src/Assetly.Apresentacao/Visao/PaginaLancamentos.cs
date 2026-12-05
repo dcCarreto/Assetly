@@ -17,6 +17,30 @@ internal sealed record LancamentoLinha(
 {
     public DateOnly DataOrdenacao => Movimento.Data;
     public decimal ValorOrdenacao => FinancasApoio.ValorComSinal(Movimento);
+
+    // Coluna Descrição (ver TabelaApoio.ColunaRegistro): a descrição em cima, categoria e pessoa embaixo.
+    public string Nome => Descricao;
+    public string Detalhe => Titular == "—" ? Categoria : $"{Categoria} · {Titular}";
+    public string? Falta => null;
+
+    /// <summary>Faixa do grupo: "Hoje, 05/12", "Quarta, 23/12" (com o ano, se não for o atual).</summary>
+    public string Dia
+    {
+        get
+        {
+            var hoje = ContextoApoio.Hoje();
+            var data = Movimento.Data.ToString(Movimento.Data.Year == hoje.Year ? "dd/MM" : "dd/MM/yyyy", CartaoApoio.PtBr);
+            if (Movimento.Data == hoje)
+            {
+                return $"Hoje, {data}";
+            }
+
+            var semana = Movimento.Data.ToString("dddd", CartaoApoio.PtBr).Replace("-feira", string.Empty, StringComparison.Ordinal);
+            return $"{char.ToUpper(semana[0], CartaoApoio.PtBr)}{semana[1..]}, {data}";
+        }
+    }
+
+    public System.Windows.Media.Brush CorValor => CartaoApoio.Pincel(Movimento.Tipo == Dominio.Financeiro.TipoLancamento.Receita ? "StatusEmDia" : "Text1");
 }
 
 /// <summary>
@@ -38,7 +62,7 @@ internal sealed class PaginaLancamentos : IPagina
     {
         _contexto = contexto;
         ConfigurarTabela();
-        var (direita, busca) = CabecalhoBuscaCriacao("Buscar por descrição, categoria, conta ou pessoa", "Novo lançamento", () => AbrirFormulario(null));
+        var (direita, busca) = CabecalhoBuscaCriacao("Descrição, categoria, conta…", "Novo lançamento", () => AbrirFormulario(null));
 
         _filtro = new FiltroTabela<LancamentoLinha>(_tabela, l => l.Id, l => $"{l.Descricao} {l.Categoria} {l.Conta} {l.Titular} {l.Origem}",
         [
@@ -53,7 +77,7 @@ internal sealed class PaginaLancamentos : IPagina
         ]) { TextoSemRegistros = "Nada lançado ainda. Cadastre suas contas na aba Contas e lance receitas, despesas e transferências — as contas de veículos, imóveis, manutenções, abastecimentos e gastos de saúde já aparecem aqui sozinhas." };
         _filtro.ConectarBusca(busca);
 
-        Conteudo = TelaComTabela(Titulo, "Clique num lançamento para pagar, editar ou anexar o comprovante.", direita,
+        Conteudo = TelaComTabela(Titulo, "Livro-caixa único. Contas de veículos, imóveis, manutenções e saúde entram aqui sozinhas.", direita,
             _filtro.Barra, _tabela, null, null, _indicadores,
             [
                 ("Lançar por boleto ou Pix (copia e cola ou foto)…", () =>
@@ -84,11 +108,13 @@ internal sealed class PaginaLancamentos : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(LancamentoLinha.Data), new DataGridLength(96), nameof(LancamentoLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(LancamentoLinha.Status), nameof(LancamentoLinha.StatusClasse), new DataGridLength(100)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(LancamentoLinha.Descricao), Estrela(2), 150, estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(LancamentoLinha.Categoria), Estrela(1.3), 110, estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(LancamentoLinha.Valor), new DataGridLength(130), nameof(LancamentoLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Descrição", Estrela(1), comIcone: false));
+        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(LancamentoLinha.Conta), new DataGridLength(190), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(LancamentoLinha.Status), nameof(LancamentoLinha.StatusClasse), new DataGridLength(120)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(LancamentoLinha.Valor), new DataGridLength(140), nameof(LancamentoLinha.ValorOrdenacao), nameof(LancamentoLinha.CorValor)));
+        // Agrupada por dia, com o total do dia na faixa (só o que está na lista filtrada).
+        TabelaApoio.Agrupar(_tabela, nameof(LancamentoLinha.Dia), linhas => ValorComSinalTexto(linhas.OfType<LancamentoLinha>()
+            .Where(l => l.Movimento.Moeda == ApoioFichas.MoedaPadrao).Sum(l => l.ValorOrdenacao), ApoioFichas.MoedaPadrao));
         TabelaApoio.ConfigurarLinhas<LancamentoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
@@ -103,7 +129,6 @@ internal sealed class PaginaLancamentos : IPagina
         var doMes = movimentos.Where(m => m.Data >= InicioMes(hoje) && m.Data <= FimMes(hoje)).ToList();
         var receitas = doMes.Where(m => m.Tipo == TipoLancamento.Receita).Select(m => (m.Valor, m.Moeda)).ToList();
         var despesas = doMes.Where(m => m.Tipo == TipoLancamento.Despesa).Select(m => (m.Valor, m.Moeda)).ToList();
-        var resultado = receitas.Concat(despesas.Select(d => (-d.Valor, d.Moeda)));
         var abertos = movimentos.Where(m => m.PagoEm is null).ToList();
         var atrasados = abertos.Count(m => m.StatusEm(hoje) == StatusLancamento.Atrasado);
         var resultadoReais = receitas.Where(r => r.Moeda == ApoioFichas.MoedaPadrao).Sum(r => r.Valor) - despesas.Where(d => d.Moeda == ApoioFichas.MoedaPadrao).Sum(d => d.Valor);
@@ -111,22 +136,22 @@ internal sealed class PaginaLancamentos : IPagina
         _indicadores.Mostrar(
             new Indicador("Receitas do mês", Formatador.TotalComSinal(receitas), $"{receitas.Count} lançamento(s)"),
             new Indicador("Despesas do mês", Formatador.TotalComSinal(despesas), $"{despesas.Count} lançamento(s)"),
-            new Indicador("Resultado do mês", Formatador.TotalComSinal(resultado),
-                receitasReais > 0 ? $"taxa de poupança {resultadoReais / receitasReais:P0}" : "sem receitas no mês", resultadoReais < 0 ? "StatusAviso" : null,
+            new Indicador("Resultado", ValorComSinalTexto(resultadoReais, ApoioFichas.MoedaPadrao),
+                receitasReais > 0 ? $"taxa de poupança {resultadoReais / receitasReais:P0}" : "sem receitas no mês", resultadoReais < 0 ? "StatusPerigo" : resultadoReais > 0 ? "StatusEmDia" : null,
                 Dica: "Taxa de poupança = resultado ÷ receitas. Guardar 10% a 20% da renda é a referência usual de planejamento financeiro."),
-            new Indicador("Em aberto", abertos.Count.ToString(), atrasados == 0 ? "nada atrasado" : $"{atrasados} atrasado{(atrasados == 1 ? "" : "s")}", atrasados > 0 ? "StatusPerigo" : null));
+            new Indicador("Atrasados", atrasados.ToString(), $"{abertos.Count} em aberto ao todo", atrasados > 0 ? "StatusPerigo" : null));
 
         return movimentos.Select(m =>
         {
             var status = m.StatusEm(hoje);
             var conta = m.Tipo == TipoLancamento.Transferencia ? $"{Conta(m.Conta)} → {Conta(m.ContaDestino)}" : Conta(m.Conta);
             var descricao = m.Descricao
-                + (m.TotalParcelas is { } total ? $" · {m.Parcela}/{total}" : string.Empty)
+                + (m.TotalParcelas is { } total && !m.Descricao.Contains($"{m.Parcela}/{total}", StringComparison.Ordinal) ? $" · {m.Parcela}/{total}" : string.Empty)
                 + (m.Recorrente ? " · mensal" : string.Empty);
             return new LancamentoLinha(m.Id, Formatador.Data(m.Data), Formatador.TextoEnum(status), ClasseEtiqueta(status), ClasseLinha(status),
                 descricao, m.Origem == OrigemMovimento.Investimento && m.Tipo == TipoLancamento.Transferencia ? "Investimento"
                     : m.Tipo == TipoLancamento.Transferencia ? "Transferência" : categoria(m.Categoria), conta,
-                m.Titular is { } titular ? nomeBem(titular) : Formatador.TextoOuTraco(null), Formatador.Valor(ValorComSinal(m), m.Moeda),
+                m.Titular is { } titular ? nomeBem(titular) : Formatador.TextoOuTraco(null), ValorComSinalTexto(ValorComSinal(m), m.Moeda),
                 Origem(m.Origem), m);
         }).ToList();
     }

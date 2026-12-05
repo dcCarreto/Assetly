@@ -303,9 +303,9 @@ internal static class TabelaApoio
     /// <summary>Coluna principal de lista (Bem, Veículo…): tile de 32 px com o ícone do tipo (ou a foto, quando há), o nome em 14/500
     /// e embaixo o detalhe em Texto 2 com o que falta em âmbar. A linha precisa de Icone (geometria de 16 px, ver
     /// <see cref="IconeDeLista"/>), Foto, Nome, Detalhe e Falta.</summary>
-    internal static DataGridTemplateColumn ColunaRegistro(string titulo, DataGridLength largura)
+    internal static DataGridTemplateColumn ColunaRegistro(string titulo, DataGridLength largura, bool comIcone = true)
     {
-        const string xaml = """
+        var xaml = """
             <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Grid Width="32" Height="32" Margin="0,0,12,0">
@@ -325,6 +325,13 @@ internal static class TabelaApoio
               </StackPanel>
             </DataTemplate>
             """;
+        if (!comIcone)
+        {
+            // Sem o quadro do ícone (lançamentos): só as duas linhas de texto.
+            var inicio = xaml.IndexOf("<Grid Width=\"32\"", StringComparison.Ordinal);
+            xaml = xaml.Remove(inicio, xaml.IndexOf("</Grid>", inicio, StringComparison.Ordinal) + "</Grid>".Length - inicio);
+        }
+
         return new DataGridTemplateColumn
         {
             Header = titulo,
@@ -361,14 +368,14 @@ internal static class TabelaApoio
     internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DataGridColumn, object> ColunasNumericas = new();
 
     /// <summary>Coluna de número alinhado à direita (algarismos tabulares) — datas, valores monetários, quantidades.</summary>
-    internal static DataGridTemplateColumn ColunaNumero(string titulo, string caminho, DataGridLength largura, string? ordenarPor = null)
+    internal static DataGridTemplateColumn ColunaNumero(string titulo, string caminho, DataGridLength largura, string? ordenarPor = null, string? caminhoCor = null)
     {
-        var coluna = ColunaNumeroSemRegistro(titulo, caminho, largura, ordenarPor);
+        var coluna = ColunaNumeroSemRegistro(titulo, caminho, largura, ordenarPor, caminhoCor);
         ColunasNumericas.AddOrUpdate(coluna, coluna);
         return coluna;
     }
 
-    private static DataGridTemplateColumn ColunaNumeroSemRegistro(string titulo, string caminho, DataGridLength largura, string? ordenarPor)
+    private static DataGridTemplateColumn ColunaNumeroSemRegistro(string titulo, string caminho, DataGridLength largura, string? ordenarPor, string? caminhoCor = null)
     {
         var fabricaTexto = new FrameworkElementFactory(typeof(TextBlock));
         fabricaTexto.SetValue(FrameworkElement.StyleProperty, (Style)Application.Current.Resources["CelulaNumeroStyle"]);
@@ -376,6 +383,11 @@ internal static class TabelaApoio
         fabricaTexto.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Right);
         fabricaTexto.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
         fabricaTexto.SetBinding(FrameworkElement.ToolTipProperty, new Binding(caminho));
+        if (caminhoCor is not null)
+        {
+            // Pincel por linha (ex.: receita em verde).
+            fabricaTexto.SetBinding(TextBlock.ForegroundProperty, new Binding(caminhoCor));
+        }
 
         return new DataGridTemplateColumn
         {
@@ -427,6 +439,42 @@ internal static class TabelaApoio
             SortMemberPath = ordenarPor ?? caminhoTexto,
             Width = largura
         };
+    }
+
+    /// <summary>Agrupa as linhas por <paramref name="caminho"/> (ex.: o dia), com a faixa do grupo: o nome em Texto intermediário
+    /// 12/600 à esquerda e, à direita, o que <paramref name="total"/> diz das linhas do grupo.</summary>
+    internal static void Agrupar(DataGrid tabela, string caminho, Func<IEnumerable<object>, string> total)
+    {
+        var faixa = new FrameworkElementFactory(typeof(Border));
+        faixa.SetResourceReference(Border.BackgroundProperty, "LinhaDia");
+        faixa.SetResourceReference(Border.BorderBrushProperty, "LineSoft");
+        faixa.SetValue(Border.BorderThicknessProperty, new Thickness(0, 0, 0, 1));
+        faixa.SetValue(Border.PaddingProperty, new Thickness(20, 12, 20, 6));
+        var linha = new FrameworkElementFactory(typeof(DockPanel));
+        var soma = new FrameworkElementFactory(typeof(TextBlock));
+        soma.SetValue(DockPanel.DockProperty, Dock.Right);
+        soma.SetValue(TextBlock.FontSizeProperty, 12.0);
+        soma.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
+        soma.SetBinding(TextBlock.TextProperty, new Binding("Items") { Converter = new ConversorTotalGrupo(total) });
+        var nome = new FrameworkElementFactory(typeof(TextBlock));
+        nome.SetValue(TextBlock.FontSizeProperty, 12.0);
+        nome.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+        nome.SetResourceReference(TextBlock.ForegroundProperty, "TextMid");
+        nome.SetBinding(TextBlock.TextProperty, new Binding("Name"));
+        linha.AppendChild(soma);
+        linha.AppendChild(nome);
+        faixa.AppendChild(linha);
+        tabela.GroupStyle.Add(new GroupStyle { HeaderTemplate = new DataTemplate { VisualTree = faixa } });
+        tabela.Items.GroupDescriptions.Add(new PropertyGroupDescription(caminho));
+        // shortcut: sem virtualizar com grupos (virtualizando, o DataGrid só mostrava a primeira coluna); com milhares de linhas, rever.
+    }
+
+    private sealed class ConversorTotalGrupo(Func<IEnumerable<object>, string> total) : IValueConverter
+    {
+        public object Convert(object valor, Type tipo, object parametro, System.Globalization.CultureInfo cultura) =>
+            valor is System.Collections.IEnumerable itens ? total(itens.Cast<object>()) : string.Empty;
+
+        public object ConvertBack(object valor, Type tipo, object parametro, System.Globalization.CultureInfo cultura) => throw new NotSupportedException();
     }
 
     /// <summary>Coluna de arquivo — mostra só o nome (ver NomeArquivoConverter); o caminho completo vai para o ToolTip.</summary>

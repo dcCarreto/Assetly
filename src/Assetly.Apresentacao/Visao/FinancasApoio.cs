@@ -94,6 +94,10 @@ internal static class FinancasApoio
         _ => movimento.Valor
     };
 
+    /// <summary>"+ R$ 6.500,00" e "− R$ 160,22" em reais; em outra moeda, o formato da moeda com o sinal.</summary>
+    internal static string ValorComSinalTexto(decimal valor, string moeda) =>
+        moeda == ApoioFichas.MoedaPadrao ? (valor > 0 ? "+ " : string.Empty) + CartaoApoio.Centavos(valor) : Formatador.Valor(valor, moeda);
+
     internal static string ClasseEtiqueta(StatusLancamento status) => status switch
     {
         StatusLancamento.Pago => "etiqueta-paga",

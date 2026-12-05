@@ -50,7 +50,7 @@ internal sealed class FaixaResumo
                 FontWeight = FontWeights.SemiBold,
                 FontSize = 16,
                 Margin = new Thickness(0, 2, 0, 0),
-                Foreground = (Brush)recursos[item.Status is null or "StatusOk" ? "Text1" : item.Status + "Text"]
+                Foreground = (Brush)recursos[item.Status is null or "StatusOk" ? "Text1" : item.Status == "StatusEmDia" ? "StatusEmDia" : item.Status + "Text"]
             });
             var botao = new Button
             {

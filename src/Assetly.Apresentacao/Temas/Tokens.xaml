@@ -118,6 +118,8 @@
     <Color x:Key="CelulaFaltaAvisoColor">#5A4528</Color>
     <Color x:Key="CelulaFaltaVencidoColor">#5B2F33</Color>
     <Color x:Key="HachuraColor">#3A5260</Color>
+    <Color x:Key="LinhaDiaColor">#0A1720</Color>    <!-- faixa do dia nos lançamentos agrupados -->
+    <SolidColorBrush x:Key="LinhaDia" Color="{StaticResource LinhaDiaColor}"/>
     <SolidColorBrush x:Key="CelulaFaltaAviso" Color="{StaticResource CelulaFaltaAvisoColor}"/>
     <SolidColorBrush x:Key="CelulaFaltaVencido" Color="{StaticResource CelulaFaltaVencidoColor}"/>
 
