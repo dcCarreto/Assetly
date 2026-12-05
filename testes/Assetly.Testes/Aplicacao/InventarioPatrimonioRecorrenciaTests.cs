@@ -70,6 +70,24 @@ public class InventarioPatrimonioRecorrenciaTests
     }
 
     [Fact]
+    public void PatrimonioMostraOQueRestaDoValorPagoEAMaiorCompraDaEvolucao()
+    {
+        var bens = new RepositorioBemMemoria();
+        var hoje = new DateOnly(2026, 12, 5);
+        bens.Salvar(Bem.Criar(new NomeBem("Casa"), TipoBem.Imovel, new DateOnly(2020, 1, 10), Dinheiro.De(400_000m, "BRL")));
+        bens.Salvar(Bem.Criar(new NomeBem("Notebook"), TipoBem.Eletronico, new DateOnly(2023, 2, 1), Dinheiro.De(5_000m, "BRL")));
+        bens.Salvar(Bem.Criar(new NomeBem("Carro"), TipoBem.Veiculo, new DateOnly(2023, 6, 1), Dinheiro.De(68_000m, "BRL")));
+
+        var resumo = new CalcularPatrimonio(bens, new RepositorioDespesaMemoria()).Executar(hoje);
+
+        resumo.PorTipo.Single(t => t.Tipo == TipoBem.Imovel).Grupo.PercentualQueResta.ShouldBe(1m);
+        resumo.PorTipo.Single(t => t.Tipo == TipoBem.Veiculo).Grupo.PercentualQueResta.ShouldBeInRange(0.57m, 0.59m); // 12% ao ano por 3,5 anos
+        var (ano, item) = resumo.MaiorCompra()!.Value;
+        ano.ShouldBe(2023);
+        item.Bem.Nome.Valor.ShouldBe("Carro");
+    }
+
+    [Fact]
     public void ContaRecorrenteGeraADoMesSeguinteUmaSoVez()
     {
         var bens = new RepositorioBemMemoria();

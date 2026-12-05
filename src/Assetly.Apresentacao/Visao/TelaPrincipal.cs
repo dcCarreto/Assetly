@@ -148,7 +148,7 @@ internal sealed class TelaPrincipal
         var compromissos = new ModuloSaudeFamilia(_contexto);
         _modulos.Add(new ModuloPainel(_contexto, IrPara));
         _modulos.Add(new ModuloComAbas(ModuloAgenda.TituloModulo, "Prazos e pendências", () => agenda.Contador, agenda, new ModuloAlertas(_contexto)));
-        _modulos.Add(new ModuloPatrimonio(_contexto));
+        _modulos.Add(new ModuloPatrimonio(_contexto, IrPara));
         _modulos.Add(new ModuloComAbas("Bens", "Inventário, garantias, manutenções e documentos", () => _bens.Contador,
             _bens, new ModuloGarantias(_contexto), new ModuloManutencoes(_contexto), new ModuloDocumentos(_contexto)));
         _modulos.Add(ModulosVeiculoImovel.Automoveis(_contexto));

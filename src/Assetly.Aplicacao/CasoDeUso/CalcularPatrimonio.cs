@@ -10,7 +10,11 @@ public sealed record ItemPatrimonio(Bem Bem, decimal ValorCompra, decimal ValorA
     public decimal PercentualAtual => ValorCompra == 0 ? 0 : ValorAtual / ValorCompra;
 }
 
-public sealed record GrupoPatrimonio(string Rotulo, int Quantidade, decimal ValorCompra, decimal ValorAtual);
+public sealed record GrupoPatrimonio(string Rotulo, int Quantidade, decimal ValorCompra, decimal ValorAtual)
+{
+    /// <summary>Quanto do valor pago ainda resta hoje (1 = não perdeu nada; imóvel fica em 1).</summary>
+    public decimal PercentualQueResta => ValorCompra == 0 ? 0 : ValorAtual / ValorCompra;
+}
 
 public sealed record PontoEvolucao(int Ano, decimal Valor);
 
@@ -33,6 +37,18 @@ public sealed record ResumoPatrimonio(
     /// <summary>Quanto o patrimônio vale descontadas as dívidas (financiamentos ainda não pagos).</summary>
     public decimal PatrimonioLiquido => ValorAtual - Dividas;
     public decimal PercentualDepreciado => ValorCompra == 0 ? 0 : Depreciacao / ValorCompra;
+
+    /// <summary>O que explica o maior salto da evolução: o ano em que o valor dos bens mais subiu e o bem mais caro comprado
+    /// nele (anotado no gráfico do Patrimônio). Nulo se o valor nunca subiu ou se nenhum bem foi comprado naquele ano.</summary>
+    public (int Ano, ItemPatrimonio Item)? MaiorCompra()
+    {
+        var maiorAlta = Evolucao.Zip(Evolucao.Skip(1), (antes, depois) => (depois.Ano, Alta: depois.Valor - antes.Valor))
+            .Where(a => a.Alta > 0)
+            .OrderByDescending(a => a.Alta)
+            .FirstOrDefault();
+        var item = Itens.Where(i => i.Bem.CompradoEm?.Year == maiorAlta.Ano).MaxBy(i => i.ValorCompra);
+        return maiorAlta.Alta > 0 && item is not null ? (maiorAlta.Ano, item) : null;
+    }
 }
 
 /// <summary>

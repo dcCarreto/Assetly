@@ -12,4 +12,12 @@ public class PainelTests
     [InlineData("Convênio Resgate Demo vencido em 01/12/2026.", "Convênio Resgate Demo vencido")]
     [InlineData("Lembrete sem data", "Lembrete sem data")]
     public void TituloCurtoFicaComOQueVence(string mensagem, string esperado) => ModuloPainel.TituloCurto(mensagem).ShouldBe(esperado);
+
+    /// <summary>Eixo do gráfico do Patrimônio: três linhas redondas que cobrem os valores (o protótipo usa 620/670/720 mil).</summary>
+    [Theory]
+    [InlineData(632_800, 703_900, 630_000, 730_000)]
+    [InlineData(420_000, 420_000, 420_000, 440_000)]
+    [InlineData(1_000, 9_000, 1_000, 11_000)]
+    public void EixoDoPatrimonioCobreOsValoresComPassoRedondo(double menor, double maior, double minimo, double maximo) =>
+        ModuloPatrimonio.Eixo((decimal)menor, (decimal)maior).ShouldBe(((decimal)minimo, (decimal)maximo));
 }
