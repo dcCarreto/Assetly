@@ -16,6 +16,11 @@ internal sealed record BemLinha(
     string Compra, string Valor, string Responsavel, string Observacoes, Bem Origem)
 {
     public System.Windows.Media.ImageSource? Foto { get; init; }
+    public System.Windows.Media.Geometry? Icone { get; init; }
+    public string Detalhe { get; init; } = string.Empty;
+    public string Falta { get; init; } = string.Empty;
+    public string ValeHoje { get; init; } = string.Empty;
+    public decimal? ValeHojeOrdenacao { get; init; }
 
     public DateOnly? CompraOrdenacao => Origem.CompradoEm;
     public decimal? ValorOrdenacao => Origem.PrecoCompra?.Valor;

@@ -64,7 +64,7 @@ internal static class LayoutApoio
     internal static UIElement TelaComTabela(
         string titulo, string descricao, FrameworkElement direitaCabecalho,
         FrameworkElement barraFiltro, DataGrid tabela, Border? barraContextual, Border? barraResumo, FaixaResumo? indicadores = null,
-        (string Texto, Action? Acao, bool Habilitado)[]? mais = null)
+        (string Texto, Action? Acao, bool Habilitado)[]? mais = null, string? rodape = null)
     {
         System.Windows.Automation.AutomationProperties.SetName(tabela, titulo);
         void Exportar() => ExportacaoCsv.Salvar(tabela, titulo);
@@ -136,6 +136,15 @@ internal static class LayoutApoio
         {
             Grid.SetRow(indicadores.Raiz, 2);
             raiz.Children.Add(indicadores.Raiz);
+        }
+
+        if (rodape is not null)
+        {
+            // Nota curta embaixo da tabela (o que a lista não conta, atalhos).
+            var nota = new TextBlock { Text = rodape, FontSize = 12, Foreground = (Brush)Application.Current.Resources["Text3"], Margin = new Thickness(0, 12, 0, 0), TextWrapping = TextWrapping.Wrap };
+            raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(nota, 5);
+            raiz.Children.Add(nota);
         }
 
         return raiz;

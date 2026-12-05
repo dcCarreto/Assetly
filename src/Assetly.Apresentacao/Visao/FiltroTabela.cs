@@ -40,6 +40,9 @@ internal sealed class FiltroTabela<T> where T : class
     /// <summary>O que a tabela mostra quando ainda não há nenhum registro: o que vai ali e como começar.</summary>
     internal string TextoSemRegistros { get; init; } = "Nenhum registro ainda. Use o botão de criar, no topo da tela.";
 
+    /// <summary>O que se conta em "12 de 12 …" (ex.: "bens").</summary>
+    internal string Contados { get; init; } = "registros";
+
     /// <summary>Depois de cada filtragem, com as linhas que ficaram visíveis.</summary>
     internal event Action<IReadOnlyList<T>>? Aplicado;
 
@@ -196,7 +199,7 @@ internal sealed class FiltroTabela<T> where T : class
 
         var lista = filtrados.ToList();
         TabelaApoio.RecarregarTabela(_tabela, lista, _chave);
-        _contagem.Text = $"{lista.Count} de {_mestre.Count} registros";
+        _contagem.Text = $"{lista.Count} de {_mestre.Count} {Contados}";
         TabelaApoio.MostrarAvisoVazio(_tabela, _mestre.Count == 0 ? TextoSemRegistros
             : lista.Count == 0 ? "Nada encontrado com este filtro ou busca. Volte ao primeiro filtro ou limpe a busca." : null);
         Aplicado?.Invoke(lista);

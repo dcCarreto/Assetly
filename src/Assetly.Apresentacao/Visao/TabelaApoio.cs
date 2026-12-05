@@ -300,6 +300,45 @@ internal static class TabelaApoio
         };
     }
 
+    /// <summary>Coluna principal de lista (Bem, Veículo…): tile de 32 px com o ícone do tipo (ou a foto, quando há), o nome em 14/500
+    /// e embaixo o detalhe em Texto 2 com o que falta em âmbar. A linha precisa de Icone (geometria de 16 px, ver
+    /// <see cref="IconeDeLista"/>), Foto, Nome, Detalhe e Falta.</summary>
+    internal static DataGridTemplateColumn ColunaRegistro(string titulo, DataGridLength largura)
+    {
+        const string xaml = """
+            <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Grid Width="32" Height="32" Margin="0,0,12,0">
+                  <Border CornerRadius="8" Background="{DynamicResource Ink5}"/>
+                  <Path Data="{Binding Icone}" Width="16" Height="16" Stroke="{DynamicResource Text2}" StrokeThickness="1.5"
+                        StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                  <Image Source="{Binding Foto}" Stretch="UniformToFill">
+                    <Image.Clip><RectangleGeometry Rect="0,0,32,32" RadiusX="8" RadiusY="8"/></Image.Clip>
+                  </Image>
+                </Grid>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Nome}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource Text1}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0">
+                    <Run Text="{Binding Detalhe, Mode=OneWay}"/><Run Text="{Binding Falta, Mode=OneWay}" Foreground="{DynamicResource StatusEmBreve}"/>
+                  </TextBlock>
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+            """;
+        return new DataGridTemplateColumn
+        {
+            Header = titulo,
+            CellTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse(xaml),
+            ClipboardContentBinding = new Binding("Nome"),
+            SortMemberPath = "Nome",
+            Width = largura,
+            MinWidth = 220
+        };
+    }
+
+    /// <summary>Geometria do ícone Lucide escalada para 16 px, para a coluna <see cref="ColunaRegistro"/>.</summary>
+    internal static System.Windows.Media.Geometry IconeDeLista(string nome) => Icone.Criar(nome, 16).Data;
+
     /// <summary>Coluna com uma imagem pequena (foto do bem), sem ordenação.</summary>
     internal static DataGridTemplateColumn ColunaImagem(string titulo, string caminho, double largura)
     {
