@@ -77,6 +77,7 @@ internal static class Autoteste
             Etapa($"Telas na largura mínima ({LarguraMinima}×{AlturaMinima})",
                 () => DesenharTelas(contexto, Subpasta(pastaTelas, "largura-minima"), formularios: false, LarguraMinima, AlturaMinima));
             Etapa("Ícones (Temas/Icones.xaml)", () => DesenharIcones(pastaTelas));
+            Etapa("Componentes (estados do Design System)", () => DesenharComponentes(pastaTelas));
             Etapa("Seções de Configurações e Backup (cada uma em janela)", () =>
             {
                 var paginas = Subpasta(pastaTelas, "paginas-inteiras");
@@ -398,16 +399,33 @@ internal static class Autoteste
         return nomes.Count > 0 ? $"{nomes.Count} ícones" : throw new InvalidOperationException("nenhum ícone em Temas/Icones.xaml");
     }
 
+    private static string DesenharComponentes(string? pastaTelas)
+    {
+        var folha = GaleriaTema.Conteudo();
+        if (pastaTelas is not null)
+        {
+            DesenharJanela(new Window { Width = 1200, Background = (Brush)Application.Current.Resources["Ink1"], Content = folha }, pastaTelas, "componentes");
+        }
+
+        return "botões, campos, status, chips, abas, indicadores, lista, menu, toast e estados";
+    }
+
     private static void DesenharJanela(Window janela, string? pastaTelas, string nome)
     {
         var conteudo = (FrameworkElement)janela.Content;
         janela.Content = null;
         var largura = double.IsNaN(janela.Width) ? 520 : janela.Width;
         var moldura = new Border { Background = janela.Background, Width = largura, Child = conteudo };
-        moldura.Measure(new Size(largura, 4000));
-        var altura = Math.Max(1, Math.Ceiling(moldura.DesiredSize.Height));
-        moldura.Arrange(new Rect(0, 0, largura, altura));
-        moldura.UpdateLayout();
+        var altura = 1d;
+        // Mais de uma passada: colunas proporcionais de tabela só ganham largura depois da primeira.
+        for (var passada = 0; passada < 3; passada++)
+        {
+            moldura.Measure(new Size(largura, 4000));
+            altura = Math.Max(1, Math.Ceiling(moldura.DesiredSize.Height));
+            moldura.Arrange(new Rect(0, 0, largura, altura));
+            moldura.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.Background);
+        }
         if (pastaTelas is null)
         {
             return;

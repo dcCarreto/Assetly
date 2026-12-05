@@ -5,9 +5,8 @@ using System.Windows.Media;
 namespace Assetly.Apresentacao.Visao;
 
 /// <summary>
-/// Cinco categorias semânticas de status usadas em toda a aplicação. Tanto o badge de uma célula
-/// quanto o tingimento da linha da tabela resolvem para uma destas categorias antes de buscar cor —
-/// única fonte de verdade para a paleta de status (ver Temas/Cores.xaml, tokens "Status*").
+/// Os cinco status, o único uso de cor com significado (Temas/Tokens.xaml, "Status*"): Ok = em dia,
+/// Informativo = previsto/agendado/em manutenção, Aviso = vence em breve, Perigo = vencido, Neutro = arquivado.
 /// </summary>
 internal enum StatusSemantica
 {
@@ -20,21 +19,24 @@ internal enum StatusSemantica
 
 internal static class EtiquetaApoio
 {
-    internal static (Brush Fundo, Brush Borda, Brush Texto) Cores(string classeEtiqueta) =>
-        Cores(ClassificarEtiqueta(classeEtiqueta));
-
-    /// <summary>
-    /// Fundo de linha de tabela — tingimento sutil (tokens "Status*RowTint"), deliberadamente mais
-    /// discreto que o fundo do badge para que a maioria das linhas (status OK) não vire um bloco de
-    /// cor só; OK resolve para transparente.
-    /// </summary>
-    internal static Brush LinhaFundo(string? classeLinha)
+    /// <summary>Fundo (a cor a 12%) e cor do selo, do ponto e do texto.</summary>
+    internal static (Brush Fundo, Brush Cor) Cores(string classeEtiqueta)
     {
-        var prefixo = PrefixoStatus(ClassificarLinha(classeLinha));
-        return (Brush)Application.Current.Resources[prefixo + "RowTint"];
+        var recursos = Application.Current.Resources;
+        var prefixo = ClassificarEtiqueta(classeEtiqueta) switch
+        {
+            StatusSemantica.Ok => "StatusEmDia",
+            StatusSemantica.Informativo => "StatusInfo",
+            StatusSemantica.Aviso => "StatusEmBreve",
+            StatusSemantica.Perigo => "StatusVencido",
+            _ => "StatusNeutro"
+        };
+        return ((Brush)recursos[prefixo + "Bg"], (Brush)recursos[prefixo]);
     }
 
-    internal static Brush LinhaBorda(string? classeLinha) => Cores(ClassificarLinha(classeLinha)).Borda;
+    /// <summary>Arquivado, descartado ou cancelado: a linha inteira fica a 62% (as demais linhas não têm cor).</summary>
+    internal static double OpacidadeLinha(string? classeLinha) =>
+        classeLinha == "linha-arquivada" ? (double)Application.Current.Resources["OpacidadeArquivado"] : 1;
 
     private static StatusSemantica ClassificarEtiqueta(string classeEtiqueta) => classeEtiqueta switch
     {
@@ -42,61 +44,37 @@ internal static class EtiquetaApoio
             or "etiqueta-paga" or "etiqueta-em-dia" or "etiqueta-moradia-propria"
             => StatusSemantica.Ok,
         "etiqueta-informativo" or "etiqueta-aberto" or "etiqueta-agendada" or "etiqueta-pendente"
-            or "etiqueta-alugado-para-terceiros" or "etiqueta-uso-comercial"
+            or "etiqueta-alugado-para-terceiros" or "etiqueta-uso-comercial" or "etiqueta-em-manutencao"
             => StatusSemantica.Informativo,
         "etiqueta-aviso" or "etiqueta-ciente" or "etiqueta-nao-iniciada" or "etiqueta-perto-do-vencimento"
-            or "etiqueta-a-vencer" or "etiqueta-atencao" or "etiqueta-em-construcao"
-            or "etiqueta-em-manutencao" or "etiqueta-ausente"
+            or "etiqueta-a-vencer" or "etiqueta-atencao" or "etiqueta-em-construcao" or "etiqueta-ausente"
             => StatusSemantica.Aviso,
         "etiqueta-vencida" or "etiqueta-atrasada" or "etiqueta-critico" or "etiqueta-pendencia"
             => StatusSemantica.Perigo,
         // Cancelar ou descartar é uma decisão do usuário, não um problema: cinza, como arquivado.
-        "etiqueta-arquivado" or "etiqueta-cancelada" or "etiqueta-descartado" => StatusSemantica.Neutro,
         _ => StatusSemantica.Neutro
     };
 
-    private static StatusSemantica ClassificarLinha(string? classeLinha) => classeLinha switch
-    {
-        "linha-ok" => StatusSemantica.Ok,
-        "linha-informativa" => StatusSemantica.Informativo,
-        "linha-aviso" => StatusSemantica.Aviso,
-        "linha-perigo" => StatusSemantica.Perigo,
-        _ => StatusSemantica.Neutro
-    };
-
-    private static string PrefixoStatus(StatusSemantica semantica) => semantica switch
-    {
-        StatusSemantica.Ok => "StatusOk",
-        StatusSemantica.Informativo => "StatusInfo",
-        StatusSemantica.Aviso => "StatusAviso",
-        StatusSemantica.Perigo => "StatusPerigo",
-        _ => "StatusNeutro"
-    };
-
-    private static (Brush Fundo, Brush Borda, Brush Texto) Cores(StatusSemantica semantica)
-    {
-        var recursos = Application.Current.Resources;
-        var prefixo = PrefixoStatus(semantica);
-        return (
-            (Brush)recursos[prefixo + "Bg"],
-            (Brush)recursos[prefixo + "Border"],
-            (Brush)recursos[prefixo + "Text"]);
-    }
-
+    /// <summary>Selo de status: fundo suave, ponto de 6 px e texto na cor do status.</summary>
     internal static Border CriarEtiqueta(string texto, string classeCss)
     {
-        var (fundo, borda, corTexto) = Cores(classeCss);
+        var (fundo, cor) = Cores(classeCss);
+        var conteudo = new StackPanel { Orientation = Orientation.Horizontal };
+        conteudo.Children.Add(new System.Windows.Shapes.Ellipse
+        {
+            Width = 6, Height = 6, Fill = cor, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center
+        });
+        conteudo.Children.Add(new TextBlock
+        {
+            Text = texto,
+            Style = (Style)Application.Current.Resources["BadgeTextoStyle"],
+            Foreground = cor
+        });
         return new Border
         {
             Style = (Style)Application.Current.Resources["BadgeStyle"],
             Background = fundo,
-            BorderBrush = borda,
-            Child = new TextBlock
-            {
-                Text = texto,
-                Style = (Style)Application.Current.Resources["BadgeTextoStyle"],
-                Foreground = corTexto
-            }
+            Child = conteudo
         };
     }
 }

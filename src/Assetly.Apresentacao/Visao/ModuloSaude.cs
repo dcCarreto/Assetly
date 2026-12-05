@@ -33,7 +33,7 @@ internal sealed class ModuloSaude : IModulo
         _filtro = new FiltroTabela<SaudeLinha>(_tabela, l => l.Id, l => $"{l.Bem} {l.Fornecedor} {l.Tipo} {l.Contato}",
         [
             new("Todos", _ => true),
-            new("Vencidos", l => l.StatusClasse == "etiqueta-vencida"),
+            new("Vencidos", l => l.StatusClasse == "etiqueta-vencida", Alerta: true),
             new("Próximos", l => l.StatusClasse == "etiqueta-perto-do-vencimento"),
             new("Ativos", l => l.StatusClasse == "etiqueta-ativa"),
             new("Cancelados", l => l.StatusClasse == "etiqueta-cancelada")
@@ -107,6 +107,7 @@ internal sealed class ModuloSaude : IModulo
         StatusSaude.Ativa => "linha-ok",
         StatusSaude.PertoDoVencimento or StatusSaude.NaoIniciada => "linha-aviso",
         StatusSaude.Vencida => "linha-perigo",
+        StatusSaude.Cancelada => "linha-arquivada",
         _ => "linha-neutra"
     };
 

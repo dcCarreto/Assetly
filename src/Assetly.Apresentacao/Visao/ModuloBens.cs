@@ -130,8 +130,8 @@ internal sealed class ModuloBens : IModulo
     {
         StatusBem.Ativo => "linha-ok",
         StatusBem.EmManutencao => "linha-aviso",
-        StatusBem.Descartado => "linha-neutra",
-        StatusBem.Arquivado => "linha-neutra",
+        StatusBem.Descartado => "linha-arquivada",
+        StatusBem.Arquivado => "linha-arquivada",
         _ => "linha-neutra"
     };
 

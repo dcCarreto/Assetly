@@ -80,8 +80,7 @@
 
     <!-- ================= Status antigos → os cinco do redesenho (sai) =================
          Ok → Em dia · Info → Informativo · Aviso → Vence em breve · Perigo → Vencido · Neutro → Neutro.
-         StatusInfoBg e StatusNeutroBg já são tokens com o mesmo nome. Lidos também por nome montado
-         ("Status" + tom + "Bg"/"Border"/"Text"/"RowTint"), por isso todas as combinações existem. -->
+         StatusInfoBg e StatusNeutroBg já são tokens com o mesmo nome. -->
     <SolidColorBrush x:Key="StatusOkBg" Color="{StaticResource StatusEmDiaBgColor}"/>
     <SolidColorBrush x:Key="StatusOkBorder" Color="{StaticResource StatusEmDiaColor}"/>
     <SolidColorBrush x:Key="StatusOkText" Color="{StaticResource StatusEmDiaColor}"/>
@@ -96,13 +95,6 @@
     <SolidColorBrush x:Key="StatusNeutroBorder" Color="{StaticResource StatusNeutroColor}"/>
     <SolidColorBrush x:Key="StatusNeutroText" Color="{StaticResource StatusNeutroColor}"/>
 
-    <!-- Linha da tabela nunca recebe fundo de status (o badge é o único canal): os tingimentos ficam transparentes. -->
-    <SolidColorBrush x:Key="StatusOkRowTint" Color="Transparent"/>
-    <SolidColorBrush x:Key="StatusInfoRowTint" Color="Transparent"/>
-    <SolidColorBrush x:Key="StatusAvisoRowTint" Color="Transparent"/>
-    <SolidColorBrush x:Key="StatusPerigoRowTint" Color="Transparent"/>
-    <SolidColorBrush x:Key="StatusNeutroRowTint" Color="Transparent"/>
-
     <!-- ================= Menu lateral e barra de título (sai) ================= -->
     <SolidColorBrush x:Key="SidebarIconNormal" Color="{StaticResource Text2Color}"/>
     <SolidColorBrush x:Key="SidebarIconMuted" Color="{StaticResource Text3Color}"/>
@@ -116,7 +108,7 @@
 
     <!-- ================= Densidade da tabela ================= -->
     <!-- Confortável (padrão). AparenciaApoio troca estas duas chaves em runtime para Compacta. -->
-    <sys:Double x:Key="TabelaAlturaLinha">38</sys:Double>
-    <Thickness x:Key="TabelaPaddingCelula">12,0</Thickness>
+    <sys:Double x:Key="TabelaAlturaLinha">56</sys:Double>
+    <Thickness x:Key="TabelaPaddingCelula">10,0</Thickness>
 
 </ResourceDictionary>

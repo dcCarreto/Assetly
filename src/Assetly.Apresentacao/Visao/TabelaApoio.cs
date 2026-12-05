@@ -121,22 +121,17 @@ internal static class TabelaApoio
     }
 
     /// <summary>Texto por cima da tabela vazia, dizendo o que vai ali e como começar (ver FiltroTabela.TextoSemRegistros).</summary>
-    internal static TextBlock CriarAvisoVazio(DataGrid tabela)
+    /// <summary>Estado vazio da tabela (borda tracejada, ícone e a frase de <see cref="MostrarAvisoVazio"/>), por cima da área das linhas.</summary>
+    internal static FrameworkElement CriarAvisoVazio(DataGrid tabela)
     {
-        var aviso = new TextBlock
-        {
-            FontSize = 13,
-            Foreground = (System.Windows.Media.Brush)Application.Current.Resources["TextSecondary"],
-            TextWrapping = TextWrapping.Wrap,
-            TextAlignment = TextAlignment.Center,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Top,
-            MaxWidth = 460,
-            Margin = new Thickness(24, 90, 24, 24),
-            IsHitTestVisible = false,
-            Visibility = Visibility.Collapsed
-        };
-        AvisosVazio.AddOrUpdate(tabela, aviso);
+        var aviso = EstadosApoio.EstadoVazio("list", string.Empty, out var texto);
+        aviso.HorizontalAlignment = HorizontalAlignment.Center;
+        aviso.VerticalAlignment = VerticalAlignment.Top;
+        aviso.MaxWidth = 460;
+        aviso.Margin = new Thickness(24, 72, 24, 24);
+        aviso.IsHitTestVisible = false;
+        aviso.Visibility = Visibility.Collapsed;
+        AvisosVazio.AddOrUpdate(tabela, texto);
         return aviso;
     }
 
@@ -145,7 +140,8 @@ internal static class TabelaApoio
         if (AvisosVazio.TryGetValue(tabela, out var aviso))
         {
             aviso.Text = texto ?? string.Empty;
-            aviso.Visibility = texto is null ? Visibility.Collapsed : Visibility.Visible;
+            // O texto mora dentro do estado vazio (moldura > painel > texto): quem aparece e some é a moldura.
+            ((FrameworkElement)((FrameworkElement)aviso.Parent).Parent).Visibility = texto is null ? Visibility.Collapsed : Visibility.Visible;
         }
     }
 
@@ -358,13 +354,24 @@ internal static class TabelaApoio
         var fabricaBorda = new FrameworkElementFactory(typeof(Border));
         fabricaBorda.SetValue(FrameworkElement.StyleProperty, (Style)Application.Current.Resources["BadgeStyle"]);
         fabricaBorda.SetBinding(Border.BackgroundProperty, new Binding(caminhoClasse) { Converter = new ConversorStatusPincel() });
-        fabricaBorda.SetBinding(Border.BorderBrushProperty, new Binding(caminhoClasse) { Converter = new ConversorStatusPincel(), ConverterParameter = "Borda" });
+        fabricaBorda.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+
+        var fabricaConteudo = new FrameworkElementFactory(typeof(StackPanel));
+        fabricaConteudo.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+        var fabricaPonto = new FrameworkElementFactory(typeof(System.Windows.Shapes.Ellipse));
+        fabricaPonto.SetValue(FrameworkElement.WidthProperty, 6.0);
+        fabricaPonto.SetValue(FrameworkElement.HeightProperty, 6.0);
+        fabricaPonto.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 6, 0));
+        fabricaPonto.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        fabricaPonto.SetBinding(System.Windows.Shapes.Shape.FillProperty, new Binding(caminhoClasse) { Converter = new ConversorStatusPincel(), ConverterParameter = "Texto" });
+        fabricaConteudo.AppendChild(fabricaPonto);
 
         var fabricaTexto = new FrameworkElementFactory(typeof(TextBlock));
         fabricaTexto.SetValue(FrameworkElement.StyleProperty, (Style)Application.Current.Resources["BadgeTextoStyle"]);
         fabricaTexto.SetBinding(TextBlock.TextProperty, new Binding(caminhoTexto));
         fabricaTexto.SetBinding(TextBlock.ForegroundProperty, new Binding(caminhoClasse) { Converter = new ConversorStatusPincel(), ConverterParameter = "Texto" });
-        fabricaBorda.AppendChild(fabricaTexto);
+        fabricaConteudo.AppendChild(fabricaTexto);
+        fabricaBorda.AppendChild(fabricaConteudo);
         if (dica is not null)
         {
             fabricaBorda.SetBinding(FrameworkElement.ToolTipProperty, new Binding(dica));
@@ -453,9 +460,8 @@ internal static class TabelaApoio
         {
             if (e.Row.Item is T item)
             {
-                var classe = classeLinha(item);
-                e.Row.Background = EtiquetaApoio.LinhaFundo(classe);
-                e.Row.BorderBrush = EtiquetaApoio.LinhaBorda(classe);
+                // A linha é reciclada entre itens: a opacidade é sempre reescrita.
+                e.Row.Opacity = EtiquetaApoio.OpacidadeLinha(classeLinha(item));
             }
         };
 

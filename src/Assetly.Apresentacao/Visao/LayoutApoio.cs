@@ -21,12 +21,11 @@ internal static class LayoutApoio
         var subtituloLabel = new TextBlock
         {
             Text = subtitulo,
-            FontSize = 12.5,
-            Foreground = (Brush)recursos["TextSecondary"],
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            ToolTip = subtitulo
+            FontSize = (double)recursos["FontSizeBody"],
+            Foreground = (Brush)recursos["Text2"],
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
-        var textos = UiApoio.Coluna(3, tituloLabel, subtituloLabel);
+        var textos = UiApoio.Coluna(4, tituloLabel, subtituloLabel);
         textos.VerticalAlignment = VerticalAlignment.Center;
         textos.Margin = new Thickness(0, 0, 16, 0);
 
@@ -90,7 +89,7 @@ internal static class LayoutApoio
         }
 
         var cabecalho = CabecalhoTela(titulo, descricao, direitaCabecalho);
-        cabecalho.Margin = new Thickness(0, 0, 0, 16);
+        cabecalho.Margin = new Thickness(0, 0, 0, 18);
 
         var corpoGrade = new Grid();
         corpoGrade.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -164,15 +163,13 @@ internal static class LayoutApoio
     {
         var busca = new TextBox
         {
-            Style = (Style)Application.Current.Resources["CampoTextoStyle"],
-            Width = 252,
-            Tag = DicaCurta(placeholder),
-            ToolTip = placeholder + " (Ctrl+F)"
+            Style = (Style)Application.Current.Resources["CampoBuscaStyle"],
+            Tag = DicaCurta(placeholder, 30)
         };
         System.Windows.Automation.AutomationProperties.SetName(busca, "Buscar");
         System.Windows.Automation.AutomationProperties.SetHelpText(busca, placeholder);
         var criar = AcoesApoio.BotaoPrimarioCriacao(textoNovo, acaoNovo, comSinalMais);
-        return (UiApoio.Linha(10, busca, criar), busca);
+        return (UiApoio.Linha(8, busca, criar), busca);
     }
 
     /// <summary>Acrescenta um controle às ações do cabeçalho (ao lado da busca) mantendo o mesmo espaço entre todos.</summary>

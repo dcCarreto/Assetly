@@ -5,8 +5,9 @@ using System.Windows.Media;
 
 namespace Assetly.Apresentacao.Visao;
 
-/// <summary>Uma opção de chip da barra de filtros — rótulo e o predicado que decide quais linhas ela inclui.</summary>
-internal sealed record OpcaoFiltro<T>(string Rotulo, Func<T, bool> Incluir);
+/// <summary>Uma opção de chip da barra de filtros — rótulo e o predicado que decide quais linhas ela inclui.
+/// Alerta: a contagem fica vermelha quando há registros (ex.: "Vencidas").</summary>
+internal sealed record OpcaoFiltro<T>(string Rotulo, Func<T, bool> Incluir, bool Alerta = false);
 
 /// <summary>
 /// Barra de filtros por chip + busca em memória + contagem "N de M registros", reaproveitada pelas
@@ -21,6 +22,7 @@ internal sealed class FiltroTabela<T> where T : class
     private readonly Func<T, string> _textoBusca;
     private readonly IReadOnlyList<OpcaoFiltro<T>> _opcoes;
     private readonly List<ToggleButton> _chips = [];
+    private readonly List<TextBlock> _contagens = [];
     private readonly TextBlock _contagem;
     private IReadOnlyList<T> _mestre = [];
     private int _filtroSelecionado;
@@ -53,13 +55,21 @@ internal sealed class FiltroTabela<T> where T : class
         for (var i = 0; i < opcoes.Count; i++)
         {
             var indice = i;
+            var contagem = new TextBlock { Margin = new Thickness(6, 0, 0, 0) };
+            var rotulo = new StackPanel { Orientation = Orientation.Horizontal };
+            rotulo.Children.Add(new TextBlock { Text = opcoes[i].Rotulo });
+            rotulo.Children.Add(contagem);
             var chip = new ToggleButton
             {
                 Style = (Style)recursos["ChipFilterStyle"],
-                Content = opcoes[i].Rotulo,
-                Margin = new Thickness(0, 0, 8, 0),
+                Content = rotulo,
+                Margin = new Thickness(0, 0, 6, 0),
                 IsChecked = i == 0
             };
+            chip.Checked += (_, _) => PintarContagem(indice);
+            chip.Unchecked += (_, _) => PintarContagem(indice);
+            System.Windows.Automation.AutomationProperties.SetName(chip, opcoes[i].Rotulo);
+            _contagens.Add(contagem);
             chip.Click += (_, _) =>
             {
                 if (chip.IsChecked != true)
@@ -86,12 +96,13 @@ internal sealed class FiltroTabela<T> where T : class
         _contagem = new TextBlock
         {
             Style = (Style)recursos["CelulaNumeroStyle"],
+            FontSize = (double)recursos["FontSizeLabel"],
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)recursos["TextMuted"]
+            Foreground = (Brush)recursos["Text3"]
         };
 
-        var grade = new Grid { Height = 27 };
+        var grade = new Grid { MinHeight = (double)recursos["ChipHeight"] };
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(chipsPainel, 0);
@@ -154,10 +165,25 @@ internal sealed class FiltroTabela<T> where T : class
         _mestre = itens;
         for (var i = 0; i < _opcoes.Count; i++)
         {
-            _chips[i].Content = $"{_opcoes[i].Rotulo} {_mestre.Count(_opcoes[i].Incluir)}";
+            _contagens[i].Text = _mestre.Count(_opcoes[i].Incluir).ToString(System.Globalization.CultureInfo.CurrentCulture);
+            PintarContagem(i);
         }
 
         Aplicar();
+    }
+
+    /// <summary>Contagem em Texto 3; teal no chip ativo; vermelha num chip de alerta com registros.</summary>
+    private void PintarContagem(int indice)
+    {
+        if (indice >= _contagens.Count)
+        {
+            return;
+        }
+
+        var chave = _chips[indice].IsChecked == true ? "AccentPrimary"
+            : _opcoes[indice].Alerta && _contagens[indice].Text is not ("" or "0") ? "StatusVencidoText"
+            : "Text3";
+        _contagens[indice].SetResourceReference(TextBlock.ForegroundProperty, chave);
     }
 
     private void Aplicar()

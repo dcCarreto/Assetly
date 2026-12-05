@@ -19,7 +19,7 @@ internal sealed class TelaPrincipal
     private readonly ContextoAplicacao _contexto;
     private readonly Grid _raizComScrim = new();
     private readonly Border _scrim = new();
-    private readonly Border _avisoDesfazer = new();
+    private Border _avisoDesfazer = new();
     private readonly TextBlock _textoDesfazer = new();
     private readonly System.Windows.Threading.DispatcherTimer _tempoDesfazer = new() { Interval = TimeSpan.FromSeconds(12) };
     private Guid? _ultimoLote;
@@ -306,29 +306,21 @@ internal sealed class TelaPrincipal
 
         _raizComScrim.Children.Add(_estrutura);
         _raizComScrim.Children.Add(_scrim);
-        _raizComScrim.Children.Add(CriarAvisoDesfazer(recursos));
+        _raizComScrim.Children.Add(CriarAvisoDesfazer());
         _raizComScrim.Children.Add(CriarPainelEspera(recursos));
     }
 
-    /// <summary>Aviso no rodapé logo depois de uma exclusão: "Excluído — ... · Desfazer". Some sozinho; Ctrl+Z e a Lixeira
-    /// continuam desfazendo depois.</summary>
-    private Border CriarAvisoDesfazer(ResourceDictionary recursos)
+    /// <summary>Toast no rodapé logo depois de uma exclusão: "Movido para a lixeira: ... · Desfazer · Ctrl Z". Some sozinho;
+    /// Ctrl+Z e a Lixeira continuam desfazendo depois.</summary>
+    private Border CriarAvisoDesfazer()
     {
-        _textoDesfazer.FontSize = 13;
-        _textoDesfazer.Foreground = (Brush)recursos["TextTitle"];
-        _textoDesfazer.VerticalAlignment = VerticalAlignment.Center;
-        _textoDesfazer.TextTrimming = TextTrimming.CharacterEllipsis;
         _textoDesfazer.MaxWidth = 520;
-        System.Windows.Automation.AutomationProperties.SetLiveSetting(_textoDesfazer, System.Windows.Automation.AutomationLiveSetting.Polite);
-        var desfazer = AcoesApoio.BotaoSecundario("Desfazer (Ctrl+Z)", DesfazerUltimaExclusao);
-        _avisoDesfazer.Style = (Style)recursos["CardPanelStyle"];
-        _avisoDesfazer.Padding = new Thickness(18, 10, 10, 10);
+        _avisoDesfazer = EstadosApoio.Toast(_textoDesfazer, DesfazerUltimaExclusao);
+        _avisoDesfazer.MinWidth = 380;
         _avisoDesfazer.HorizontalAlignment = HorizontalAlignment.Center;
         _avisoDesfazer.VerticalAlignment = VerticalAlignment.Bottom;
         _avisoDesfazer.Margin = new Thickness(0, 0, 0, 24);
-        _avisoDesfazer.Effect = (System.Windows.Media.Effects.Effect)recursos["SombraSuspensa"]; // fica sobre o rodapé da tabela: a sombra o destaca
         _avisoDesfazer.Visibility = Visibility.Collapsed;
-        _avisoDesfazer.Child = UiApoio.Linha(14, _textoDesfazer, desfazer);
         _tempoDesfazer.Tick += (_, _) =>
         {
             _tempoDesfazer.Stop();
@@ -337,7 +329,7 @@ internal sealed class TelaPrincipal
         ExclusaoApoio.AoExcluir = (descricao, lote) =>
         {
             _ultimoLote = lote;
-            _textoDesfazer.Text = $"Excluído — {descricao}";
+            _textoDesfazer.Text = $"Movido para a lixeira: {descricao}";
             _avisoDesfazer.Visibility = Visibility.Visible;
             _tempoDesfazer.Stop();
             _tempoDesfazer.Start();

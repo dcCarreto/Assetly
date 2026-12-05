@@ -44,7 +44,7 @@ internal sealed class PaginaLancamentos : IPagina
         [
             new("Este mês", l => l.Movimento.Data >= InicioMes(Hoje()) && l.Movimento.Data <= FimMes(Hoje())),
             new("Em aberto", l => l.Movimento.PagoEm is null),
-            new("Atrasados", l => l.Movimento.StatusEm(Hoje()) == StatusLancamento.Atrasado),
+            new("Atrasados", l => l.Movimento.StatusEm(Hoje()) == StatusLancamento.Atrasado, Alerta: true),
             new("Receitas", l => l.Movimento.Tipo == TipoLancamento.Receita),
             new("Despesas", l => l.Movimento.Tipo == TipoLancamento.Despesa),
             new("Transferências", l => l.Movimento.Tipo == TipoLancamento.Transferencia),

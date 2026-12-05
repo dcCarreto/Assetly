@@ -40,7 +40,7 @@ internal sealed class PaginaFaturas : IPagina
         _filtro = new FiltroTabela<FaturaLinha>(_tabela, l => l.Chave, l => $"{l.Cartao} {l.Status}",
         [
             new("A pagar", l => l.Origem.Status != StatusFatura.Paga),
-            new("Vencidas", l => l.Origem.Status == StatusFatura.Vencida),
+            new("Vencidas", l => l.Origem.Status == StatusFatura.Vencida, Alerta: true),
             new("Pagas", l => l.Origem.Status == StatusFatura.Paga),
             new("Todas", _ => true)
         ]) { TextoSemRegistros = "Nenhuma fatura. Cadastre um cartão (com os dias de fechamento e vencimento) e lance as compras nele — as faturas aparecem aqui." };

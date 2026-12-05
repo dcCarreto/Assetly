@@ -47,7 +47,7 @@ internal sealed class PaginaDespesas : IPagina
         _filtro = new FiltroTabela<DespesaLinha>(_tabela, l => l.Id, l => $"{l.Bem} {l.Tipo} {l.Descricao}",
         [
             new("Em aberto", l => l.Origem.PagaEm is null),
-            new("Vencidas", l => l.StatusClasse == "etiqueta-vencida"),
+            new("Vencidas", l => l.StatusClasse == "etiqueta-vencida", Alerta: true),
             new($"Vencem em {Despesa.DiasAvisoVencimento} dias", l => l.StatusClasse == "etiqueta-a-vencer"),
             new("Pagas", l => l.Origem.PagaEm is not null),
             new("Este ano", l => l.Origem.Vencimento.Year == Hoje().Year),

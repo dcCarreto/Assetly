@@ -47,9 +47,15 @@ internal static class DialogoApoio
         };
 
         // IsDefault: Enter salva o formulário (exceto dentro de áreas de texto multilinha, que aceitam Enter).
-        var salvar = new Button { Content = textoSalvar, Style = (Style)Application.Current.Resources["BotaoPrimarioStyle"], MinWidth = 96, Margin = new Thickness(8, 0, 0, 0), IsDefault = true };
-        var cancelar = new Button { Content = "Cancelar", Style = (Style)Application.Current.Resources["BotaoSecundarioStyle"], MinWidth = 96 };
-        var raizRodape = RodapeFormulario(cancelar, salvar);
+        var salvar = new Button { Content = textoSalvar, Style = (Style)Application.Current.Resources["BotaoPrimarioStyle"], Padding = new Thickness(16, 0, 16, 0), IsDefault = true };
+        var cancelar = new Button { Content = "Cancelar", Style = (Style)Application.Current.Resources["BotaoSecundarioStyle"], Padding = new Thickness(14, 0, 14, 0) };
+        var raizRodape = RodapeFormulario(out var aviso, cancelar, salvar);
+        // "1 campo para corrigir" no rodapé, recontado sempre que um campo perde o foco (é quando ele confere o valor).
+        conteudo.AddHandler(UIElement.LostFocusEvent, new RoutedEventHandler((_, _) =>
+        {
+            var errados = Descendentes(conteudo).Count(EntradaCampo.GetComErro);
+            aviso.Text = errados switch { 0 => string.Empty, 1 => "1 campo para corrigir", _ => $"{errados} campos para corrigir" };
+        }));
         DockPanel.SetDock(raizRodape, Dock.Bottom);
 
         // Formulários longos (fichas de veículo e imóvel) rolam em vez de passar da altura da tela.
@@ -57,7 +63,7 @@ internal static class DialogoApoio
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             MaxHeight = Math.Max(320, SystemParameters.WorkArea.Height - 190),
-            Content = new Border { Padding = new Thickness(22, 20, 22, 20), Child = conteudo }
+            Content = new Border { Padding = new Thickness(28, 20, 28, 24), Child = conteudo }
         };
 
         var raizConteudo = new DockPanel();
@@ -120,11 +126,13 @@ internal static class DialogoApoio
         return null;
     }
 
-    /// <summary>Rodapé padrão de diálogo de formulário: nota de campo obrigatório à esquerda, ações à direita (Salvar sempre a mais à direita).</summary>
-    internal static Border RodapeFormulario(params Button[] botoesNaOrdem)
+    /// <summary>Rodapé padrão de diálogo de formulário: à esquerda, o aviso de campos para corrigir (vazio quando está tudo certo);
+    /// ações à direita (Salvar sempre a mais à direita).</summary>
+    internal static Border RodapeFormulario(out TextBlock aviso, params Button[] botoesNaOrdem)
     {
-        var nota = UiApoio.Texto("* campo obrigatório", 11.5, FontWeights.Normal, (Brush)Application.Current.Resources["TextMuted"]);
+        var nota = UiApoio.Texto(string.Empty, 12, FontWeights.Normal, (Brush)Application.Current.Resources["StatusVencidoText"]);
         nota.VerticalAlignment = VerticalAlignment.Center;
+        aviso = nota;
 
         var botoes = UiApoio.Linha(8, botoesNaOrdem.Cast<UIElement>().ToArray());
 
@@ -138,12 +146,24 @@ internal static class DialogoApoio
 
         return new Border
         {
-            Background = (Brush)Application.Current.Resources["TableFooterBg"],
-            BorderBrush = (Brush)Application.Current.Resources["CardBorder"],
+            Background = (Brush)Application.Current.Resources["FieldBg"],
+            BorderBrush = (Brush)Application.Current.Resources["Line"],
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(22, 14, 22, 14),
+            Padding = new Thickness(20, 14, 20, 14),
             Child = grade
         };
+    }
+
+    private static IEnumerable<DependencyObject> Descendentes(DependencyObject raiz)
+    {
+        foreach (var filho in LogicalTreeHelper.GetChildren(raiz).OfType<DependencyObject>())
+        {
+            yield return filho;
+            foreach (var neto in Descendentes(filho))
+            {
+                yield return neto;
+            }
+        }
     }
 
     /// <summary>Lista de bens para vincular um registro. Num cadastro novo, bens descartados ou
@@ -242,17 +262,14 @@ internal static class DialogoApoio
             grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
 
-        var texto = new TextBlock
-        {
-            Text = titulo,
-            Style = (Style)Application.Current.Resources["PanelTituloStyle"],
-            Margin = new Thickness(0, linha == 0 ? 0 : 24, 0, 0)
-        };
+        // Seção do modal: título 13/600 em texto intermediário; da segunda em diante, uma linha em cima separa da anterior.
+        var texto = new TextBlock { Text = titulo, Style = (Style)Application.Current.Resources["SecaoModalTituloStyle"] };
         var separador = new Border
         {
-            BorderBrush = (Brush)Application.Current.Resources["CardBorder"],
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(0, 0, 0, 6),
+            BorderBrush = (Brush)Application.Current.Resources["Line"],
+            BorderThickness = new Thickness(0, linha == 0 ? 0 : 1, 0, 0),
+            Padding = new Thickness(0, linha == 0 ? 0 : 20, 0, 0),
+            Margin = new Thickness(0, linha == 0 ? 0 : 24, 0, 0),
             Child = texto
         };
         Grid.SetRow(separador, linha);
@@ -335,15 +352,21 @@ internal static class DialogoApoio
             grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         }
 
-        var rotuloLabel = new TextBlock
-        {
-            Text = rotulo,
-            Style = (Style)Application.Current.Resources["RotuloKpiStyle"],
-            Margin = new Thickness(0, 0, 0, 6)
-        };
-        campo.HorizontalAlignment = HorizontalAlignment.Stretch;
         // Nome acessível = rótulo visível (sem o "*"), para leitores de tela e automação de interface.
         var nomeAcessivel = rotulo.TrimEnd('*', ' ');
+        var rotuloLabel = new TextBlock
+        {
+            Text = nomeAcessivel,
+            Style = (Style)Application.Current.Resources["RotuloFormularioStyle"],
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+        if (rotulo.EndsWith('*'))
+        {
+            // "Nome obrigatório", com "obrigatório" em Texto 3, no lugar do asterisco.
+            rotuloLabel.Inlines.Add(new System.Windows.Documents.Run(" obrigatório") { Foreground = (Brush)Application.Current.Resources["Text3"] });
+        }
+
+        campo.HorizontalAlignment = HorizontalAlignment.Stretch;
         if (campo is Control)
         {
             System.Windows.Automation.AutomationProperties.SetName(campo, nomeAcessivel);
@@ -364,8 +387,8 @@ internal static class DialogoApoio
             EntradaCampo.RegistrarAjuda(caixa, ajuda);
         }
 
-        var topo = linha == 0 ? 0 : 16;
-        bloco.Margin = new Thickness(coluna == 1 && !ocupaLinhaToda ? 18 : 0, topo, 0, 0);
+        var topo = linha == 0 ? 0 : 14;
+        bloco.Margin = new Thickness(coluna == 1 && !ocupaLinhaToda ? 16 : 0, topo, 0, 0);
 
         Grid.SetRow(bloco, linha);
         if (ocupaLinhaToda)
@@ -424,10 +447,10 @@ internal static class DialogoApoio
         return new TextBlock
         {
             Text = texto,
-            FontSize = 11.5,
-            Foreground = (Brush)Application.Current.Resources["TextSecondary"],
+            FontSize = (double)Application.Current.Resources["FontSizeCaption"],
+            Foreground = (Brush)Application.Current.Resources["Text2"],
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 5, 0, 0),
+            Margin = new Thickness(0, 6, 0, 0),
             Visibility = texto.Length == 0 ? Visibility.Collapsed : Visibility.Visible
         };
     }

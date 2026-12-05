@@ -40,8 +40,8 @@ internal static class AparenciaApoio
     internal static void AplicarDensidade(DensidadeTabela densidadeTabela)
     {
         var recursos = Application.Current.Resources;
-        recursos["TabelaAlturaLinha"] = densidadeTabela == DensidadeTabela.Compacta ? 30d : 38d;
-        recursos["TabelaPaddingCelula"] = densidadeTabela == DensidadeTabela.Compacta ? new Thickness(9, 0, 9, 0) : new Thickness(12, 0, 12, 0);
+        recursos["TabelaAlturaLinha"] = densidadeTabela == DensidadeTabela.Compacta ? 40d : 56d;
+        recursos["TabelaPaddingCelula"] = new Thickness(10, 0, 10, 0);
     }
 
     /// <summary>Gradiente vertical (claro em cima) — o mesmo sentido de luz da logo.</summary>

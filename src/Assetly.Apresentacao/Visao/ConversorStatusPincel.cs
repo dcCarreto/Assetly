@@ -5,23 +5,15 @@ using System.Windows.Media;
 namespace Assetly.Apresentacao.Visao;
 
 /// <summary>
-/// Converte a classe de status/severidade de uma linha (ex.: "etiqueta-vencida", "linha-perigo")
-/// no par fundo/borda/texto da semântica correspondente. O ConverterParameter escolhe qual parte
-/// da tripla retornar ("Borda" ou "Texto"; qualquer outro valor, incluindo nulo, retorna o fundo).
-/// Usado tanto pelo badge da coluna de status quanto pelo tingimento da linha da tabela, para que
-/// as duas representações sempre venham do mesmo mapeamento semântico.
+/// Converte a classe do selo (ex.: "etiqueta-vencida") no fundo suave ou, com ConverterParameter "Texto",
+/// na cor do status (texto e ponto). Usado pela coluna de selo da tabela (TabelaApoio.ColunaEtiqueta).
 /// </summary>
 internal sealed class ConversorStatusPincel : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        var (fundo, borda, texto) = EtiquetaApoio.Cores((string?)value ?? string.Empty);
-        return (parameter as string) switch
-        {
-            "Borda" => borda,
-            "Texto" => texto,
-            _ => fundo
-        };
+        var (fundo, cor) = EtiquetaApoio.Cores((string?)value ?? string.Empty);
+        return parameter as string == "Texto" ? cor : fundo;
     }
 
     public object ConvertBack(object value, Type targetType, object? parameter, CultureInfo culture) =>

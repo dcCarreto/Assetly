@@ -34,7 +34,7 @@ internal sealed class ModuloManutencoes : IModulo
         _filtro = new FiltroTabela<ManutencaoLinha>(_tabela, l => l.Id, l => $"{l.Bem} {l.Tipo} {l.Descricao}",
         [
             new("Todas", _ => true),
-            new("Atrasadas", l => l.StatusClasse == "etiqueta-atrasada"),
+            new("Atrasadas", l => l.StatusClasse == "etiqueta-atrasada", Alerta: true),
             new("Agendadas", l => l.StatusClasse == "etiqueta-agendada"),
             new("Concluídas", l => l.StatusClasse == "etiqueta-concluida"),
             new("Canceladas", l => l.StatusClasse == "etiqueta-cancelada")
@@ -107,7 +107,7 @@ internal sealed class ModuloManutencoes : IModulo
         StatusManutencao.Concluida => "linha-ok",
         StatusManutencao.Agendada => "linha-informativa",
         StatusManutencao.Atrasada => "linha-perigo",
-        StatusManutencao.Cancelada => "linha-neutra",
+        StatusManutencao.Cancelada => "linha-arquivada",
         _ => "linha-neutra"
     };
 

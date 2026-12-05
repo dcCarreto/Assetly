@@ -7,7 +7,7 @@ namespace Assetly.Apresentacao.Visao;
 internal static class UiApoio
 {
     /// <summary>Respiro entre a borda da área de conteúdo e a página de cada módulo.</summary>
-    internal static readonly Thickness MargemPagina = new(28, 22, 28, 24);
+    internal static readonly Thickness MargemPagina = new(32, 28, 32, 32);
 
     /// <summary>Border não recorta os filhos no raio: faixas coloridas (cabeçalho, rodapé) vazavam pelos cantos arredondados do card.</summary>
     internal static T RecortarCantos<T>(T elemento, double raio) where T : FrameworkElement

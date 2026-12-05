@@ -25,7 +25,7 @@ public class EntradaCampoTests
     {
         var campo = SairDoCampo(entrada, digitado);
         campo.Text.ShouldBe(esperado);
-        campo.ReadLocalValue(Control.BorderBrushProperty).ShouldBe(DependencyProperty.UnsetValue);
+        EntradaCampo.GetComErro(campo).ShouldBeFalse();
     });
 
     [Theory]
@@ -40,7 +40,7 @@ public class EntradaCampoTests
     {
         var campo = SairDoCampo(entrada, digitado);
         campo.Text.ShouldBe(digitado);
-        campo.ReadLocalValue(Control.BorderBrushProperty).ShouldNotBe(DependencyProperty.UnsetValue);
+        EntradaCampo.GetComErro(campo).ShouldBeTrue();
     });
 
     private static TextBox SairDoCampo(string entrada, string digitado)

@@ -71,7 +71,7 @@ internal sealed class PaginaContas : IPagina
         _filtro.AtualizarDados(saldos.Select(s =>
         {
             var conta = s.Conta;
-            var (status, classe, linha) = conta.Arquivada ? ("Arquivada", "etiqueta-arquivado", "linha-neutra")
+            var (status, classe, linha) = conta.Arquivada ? ("Arquivada", "etiqueta-arquivado", "linha-arquivada")
                 : conta.Id == padrao ? ("Padrão", "etiqueta-ativa", "linha-ok")
                 : ("Em uso", "etiqueta-informativo", "linha-informativa");
             var tipo = conta.EhCartao && conta.DiaFechamento is { } fecha ? $"Cartão · fecha dia {fecha}, vence dia {conta.DiaVencimento}" : Formatador.TextoEnum(conta.Tipo);

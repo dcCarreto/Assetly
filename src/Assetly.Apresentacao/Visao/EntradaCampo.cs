@@ -107,6 +107,14 @@ internal static partial class EntradaCampo
         campo.LostFocus += (_, _) => Conferir(campo, regra);
     }
 
+    /// <summary>Valor que não confere: o estilo do campo (Temas/Tema.xaml) pinta a borda de vermelho.</summary>
+    internal static readonly DependencyProperty ComErroProperty =
+        DependencyProperty.RegisterAttached("ComErro", typeof(bool), typeof(EntradaCampo), new FrameworkPropertyMetadata(false));
+
+    internal static bool GetComErro(DependencyObject campo) => (bool)campo.GetValue(ComErroProperty);
+
+    internal static void SetComErro(DependencyObject campo, bool valor) => campo.SetValue(ComErroProperty, valor);
+
     /// <summary>Guarda a linha de ajuda do campo para os avisos de valor que não confere.</summary>
     internal static void RegistrarAjuda(TextBox campo, TextBlock ajuda) => Ajudas.AddOrUpdate(campo, ajuda);
 
@@ -120,21 +128,26 @@ internal static partial class EntradaCampo
         }
 
         var errado = formatado is null;
-        if (errado)
-        {
-            campo.SetResourceReference(Control.BorderBrushProperty, "StatusPerigoBorder");
-        }
-        else
-        {
-            campo.ClearValue(Control.BorderBrushProperty);
-        }
+        SetComErro(campo, errado);
 
         if (Ajudas.TryGetValue(campo, out var ajuda))
         {
             ajuda.Tag ??= ajuda.Text; // a dica original, para voltar quando o valor for corrigido
-            ajuda.Text = errado ? char.ToUpper(regra.Erro[0], PtBr) + regra.Erro[1..] : (string)ajuda.Tag;
-            ajuda.SetResourceReference(TextBlock.ForegroundProperty, errado ? "StatusPerigoText" : "TextSecondary");
-            ajuda.Visibility = string.IsNullOrEmpty(ajuda.Text) ? Visibility.Collapsed : Visibility.Visible;
+            ajuda.Inlines.Clear();
+            if (errado)
+            {
+                var icone = Icone.Criar("circle-alert", 13, (System.Windows.Media.Brush)Application.Current.Resources["StatusVencidoText"]);
+                icone.Margin = new Thickness(0, 0, 6, -2);
+                ajuda.Inlines.Add(new System.Windows.Documents.InlineUIContainer(icone));
+                ajuda.Inlines.Add(char.ToUpper(regra.Erro[0], PtBr) + regra.Erro[1..]);
+            }
+            else
+            {
+                ajuda.Text = (string)ajuda.Tag;
+            }
+
+            ajuda.SetResourceReference(TextBlock.ForegroundProperty, errado ? "StatusVencidoText" : "Text2");
+            ajuda.Visibility = errado || !string.IsNullOrEmpty((string)ajuda.Tag) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         System.Windows.Automation.AutomationProperties.SetHelpText(campo, errado ? regra.Erro : string.Empty);

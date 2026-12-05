@@ -60,11 +60,21 @@
         <GradientStop Color="#129C8F" Offset="1"/>
     </LinearGradientBrush>
 
-    <!-- Botão desabilitado -->
+    <!-- Desabilitado: botão primário (DisabledBg) e secundário/campo (DisabledFieldBg + DisabledLine) -->
     <Color x:Key="DisabledBgColor">#1A3142</Color>
     <Color x:Key="DisabledTextColor">#5C7480</Color>
+    <Color x:Key="DisabledFieldBgColor">#0A1720</Color>
+    <Color x:Key="DisabledLineColor">#152836</Color>
     <SolidColorBrush x:Key="DisabledBg" Color="{StaticResource DisabledBgColor}"/>
     <SolidColorBrush x:Key="DisabledText" Color="{StaticResource DisabledTextColor}"/>
+    <SolidColorBrush x:Key="DisabledFieldBg" Color="{StaticResource DisabledFieldBgColor}"/>
+    <SolidColorBrush x:Key="DisabledLine" Color="{StaticResource DisabledLineColor}"/>
+
+    <!-- Cartão de ligação da ficha (Ink4 com borda mais clara) e bloco de erro (vermelho a 8% / 28%) -->
+    <Color x:Key="LinkCardLineColor">#1A3142</Color>
+    <Color x:Key="StatusVencidoLinhaColor">#47F27C7C</Color>
+    <SolidColorBrush x:Key="LinkCardLine" Color="{StaticResource LinkCardLineColor}"/>
+    <SolidColorBrush x:Key="StatusVencidoLinha" Color="{StaticResource StatusVencidoLinhaColor}"/>
 
     <!-- ================= Status: o único uso de cor com significado =================
          Badge = fundo suave (a mesma cor a 12%; neutro a 10%) + texto colorido + ponto de 6 px. -->
@@ -81,6 +91,9 @@
     <Color x:Key="StatusNeutroBgColor">#1A9DB2B9</Color>
     <Color x:Key="StatusVencidoFaixaColor">#14F27C7C</Color>  <!-- 8%: faixa de aviso (backup) -->
     <Color x:Key="StatusVencidoHoverColor">#1AF27C7C</Color>  <!-- 10%: hover do botão destrutivo -->
+    <Color x:Key="StatusVencidoTabColor">#29F27C7C</Color>  <!-- 16%: número de vencidos na aba -->
+    <Color x:Key="StatusVencidoCardColor">#12F27C7C</Color>  <!-- 7%: atalho "Pendências" da ficha -->
+    <Color x:Key="StatusVencidoCardLineColor">#40F27C7C</Color>  <!-- 25%: borda desse atalho -->
     <SolidColorBrush x:Key="StatusVencido" Color="{StaticResource StatusVencidoColor}"/>
     <SolidColorBrush x:Key="StatusVencidoText" Color="{StaticResource StatusVencidoTextColor}"/>
     <SolidColorBrush x:Key="StatusEmBreve" Color="{StaticResource StatusEmBreveColor}"/>
@@ -94,6 +107,9 @@
     <SolidColorBrush x:Key="StatusNeutroBg" Color="{StaticResource StatusNeutroBgColor}"/>
     <SolidColorBrush x:Key="StatusVencidoFaixa" Color="{StaticResource StatusVencidoFaixaColor}"/>
     <SolidColorBrush x:Key="StatusVencidoHover" Color="{StaticResource StatusVencidoHoverColor}"/>
+    <SolidColorBrush x:Key="StatusVencidoTab" Color="{StaticResource StatusVencidoTabColor}"/>
+    <SolidColorBrush x:Key="StatusVencidoCard" Color="{StaticResource StatusVencidoCardColor}"/>
+    <SolidColorBrush x:Key="StatusVencidoCardLine" Color="{StaticResource StatusVencidoCardLineColor}"/>
     <sys:Double x:Key="OpacidadeArquivado">0.62</sys:Double>
 
     <!-- ================= Gráficos ================= -->

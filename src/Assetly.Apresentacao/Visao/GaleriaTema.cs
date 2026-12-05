@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -7,248 +6,212 @@ using System.Windows.Media;
 namespace Assetly.Apresentacao.Visao;
 
 /// <summary>
-/// Janela de QA visual do tema — não faz parte do fluxo normal do app, só existe para
-/// conferir tokens, tipografia e componentes lado a lado. Aberta via "dotnet run -- --tema" (só em
-/// compilações Debug: fica fora do executável publicado).
-/// Reaproveita os mesmos construtores usados pela tela principal (ResumoOperacao)
-/// sempre que possível, para que a galeria reflita o componente real, não uma cópia divergente.
+/// Folha de componentes do Design System, com os estados que dá para mostrar parados (normal, desabilitado, carregando,
+/// erro, ativo). O autoteste a salva em componentes.png (--telas); em Debug, "dotnet run -- --tema" a abre numa janela.
+/// Usa os mesmos construtores das telas (AcoesApoio, EtiquetaApoio, FaixaResumo, EstadosApoio...), para que a folha
+/// mostre o componente real, não uma cópia.
 /// </summary>
 internal static class GaleriaTema
 {
+    private static ResourceDictionary Recursos => Application.Current.Resources;
+
+    internal static FrameworkElement Conteudo()
+    {
+        var raiz = new StackPanel { Margin = new Thickness(32, 28, 32, 32) };
+        raiz.Children.Add(LayoutApoio.CabecalhoTela("Componentes", "Os estados de cada componente, como no Design System.", null));
+        raiz.Children.Add(Secao("Botões", Botoes()));
+        raiz.Children.Add(Secao("Campos", Campos()));
+        raiz.Children.Add(Secao("Status", Selos()));
+        raiz.Children.Add(Secao("Chips de filtro, abas e interruptor", ChipsAbasInterruptor()));
+        raiz.Children.Add(Secao("Linha de indicadores", Indicadores()));
+        raiz.Children.Add(Secao("Lista (linha de 56, arquivado a 62%)", Tabela()));
+        raiz.Children.Add(Secao("Menu \"Mais\" e toast com Desfazer", MenuEToast()));
+        raiz.Children.Add(Secao("Carregando, erro e vazio", Estados()));
+        return raiz;
+    }
+
+#if DEBUG
     internal static void Mostrar()
     {
-        var raiz = new StackPanel { Margin = new Thickness(24) };
-
-        raiz.Children.Add(Secao("Selo de ambiente (barra de título)", FaixaSelos()));
-        raiz.Children.Add(Secao("Menu lateral — bloco de marca + itens", MenuLateralDemo()));
-        raiz.Children.Add(Secao("Cards de resumo", CardsEIndicadoresDemo()));
-        raiz.Children.Add(Secao("Tabela — tingimento por status (OK sem tingimento)", TabelaDemo()));
-        raiz.Children.Add(Secao("Inputs, botões e chips de filtro", FaixaControlesDemo()));
-        raiz.Children.Add(Secao("Diálogo com scrim", DialogoComScrimDemo()));
-
-        var scroll = new ScrollViewer { Content = raiz, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-
-        var janela = new Window
-        {
-            Title = "Galeria do tema — Assetly",
-            Width = 960,
-            Height = 820,
-            MinWidth = 700,
-            MinHeight = 500
-        };
-
-        JanelaEscura.Decorar(janela, "Galeria do tema — Assetly", scroll);
+        var janela = new Window { Title = "Componentes — Assetly", Width = 1200, Height = 900, MinWidth = 700, MinHeight = 500 };
+        JanelaEscura.Decorar(janela, "Componentes — Assetly", new ScrollViewer { Content = Conteudo(), Background = (Brush)Recursos["Ink1"] });
         Application.Current.MainWindow = janela;
         janela.Show();
     }
+#endif
 
     private static FrameworkElement Secao(string titulo, FrameworkElement conteudo)
     {
-        var tituloLabel = new TextBlock { Text = titulo, Style = (Style)Application.Current.Resources["TituloPaginaStyle"] };
-        var coluna = UiApoio.Coluna(10, tituloLabel, conteudo);
-        coluna.Margin = new Thickness(0, 0, 0, 26);
-        return coluna;
+        var tituloLabel = new TextBlock { Text = titulo, Style = (Style)Recursos["PanelTituloStyle"], Margin = new Thickness(0, 0, 0, 12) };
+        return new StackPanel { Margin = new Thickness(0, 12, 0, 16), Children = { tituloLabel, conteudo } };
     }
 
-    private static FrameworkElement FaixaSelos()
-    {
-        var recursos = Application.Current.Resources;
-        Border Selo(string texto, string prefixo)
-        {
-            var ponto = new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), Background = (Brush)recursos[prefixo + "Border"], VerticalAlignment = VerticalAlignment.Center };
-            var etiqueta = new TextBlock
-            {
-                Text = texto,
-                FontFamily = (FontFamily)recursos["FontUi"],
-                FontSize = 10.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)recursos[prefixo + "Text"],
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            return new Border { Child = UiApoio.Linha(6, ponto, etiqueta), Margin = new Thickness(0, 0, 20, 0) };
-        }
+    private static Border Cartao(UIElement conteudo) =>
+        new() { Style = (Style)Recursos["CardStyle"], Child = conteudo, Margin = new Thickness(0, 0, 0, 0) };
 
-        var fundo = new Border { Background = (Brush)recursos["BgChrome"], Padding = new Thickness(12), CornerRadius = new CornerRadius(6) };
-        fundo.Child = UiApoio.Linha(0, Selo("Produção local", "StatusOk"), Selo("Teste", "StatusAviso"));
-        return fundo;
+    private static FrameworkElement Botoes()
+    {
+        var desabilitado = AcoesApoio.BotaoPrimarioCriacao("Novo bem", () => { });
+        desabilitado.IsEnabled = false;
+        var carregando = new Button { Content = "Salvar bem", Style = (Style)Recursos["BotaoPrimarioStyle"], Padding = new Thickness(16, 0, 16, 0) };
+        AcoesApoio.MostrarCarregando(carregando);
+        var secundarioDesabilitado = AcoesApoio.BotaoSecundario("Marcar em manutenção", () => { });
+        secundarioDesabilitado.IsEnabled = false;
+        return Cartao(UiApoio.Linha(8,
+            AcoesApoio.BotaoPrimarioCriacao("Novo bem", () => { }),
+            desabilitado,
+            carregando,
+            AcoesApoio.BotaoSecundario("Cancelar", () => { }),
+            secundarioDesabilitado,
+            AcoesApoio.BotaoMais(("Importar…", () => { }, true)),
+            AcoesApoio.BotaoPerigo("Excluir…", () => { })));
     }
 
-    private static FrameworkElement MenuLateralDemo()
+    private static FrameworkElement Campos()
     {
-        var recursos = Application.Current.Resources;
-        var menu = new StackPanel { Background = (Brush)recursos["BgSidebar"], Width = 208 };
+        var grade = DialogoApoio.GradeFormulario();
+        DialogoApoio.AdicionarSecao(grade, 0, "Identificação");
+        DialogoApoio.AdicionarCampo(grade, 1, 0, "Nome *", DialogoApoio.CampoTexto("Nome", "Câmera mirrorless"));
+        var tipo = DialogoApoio.ComboValores([Dominio.Bem.TipoBem.Eletronico, Dominio.Bem.TipoBem.Movel], Dominio.Bem.TipoBem.Eletronico);
+        DialogoApoio.AdicionarCampo(grade, 1, 1, "Tipo *", tipo);
+        var preco = DialogoApoio.CampoTexto("Preço (ex.: 1.234,56)", "-350,00", Entrada.Dinheiro);
+        DialogoApoio.AdicionarCampo(grade, 2, 0, "Preço pago", preco);
+        DialogoApoio.AdicionarCampo(grade, 2, 1, "Data de compra", DialogoApoio.DataPicker(new DateOnly(2023, 12, 5)));
+        var desabilitado = DialogoApoio.CampoTexto("Loja onde foi comprado", null);
+        desabilitado.IsEnabled = false;
+        DialogoApoio.AdicionarCampo(grade, 3, 0, "Loja (desabilitado)", desabilitado);
+        DialogoApoio.AdicionarCampo(grade, 3, 1, "Garantia", DialogoApoio.CaixaMarcacao("Registrar a garantia legal de 90 dias", true));
+        // Valor negativo num campo sem sinal não confere: perder o foco mostra a borda vermelha e a mensagem embaixo.
+        preco.RaiseEvent(new RoutedEventArgs(UIElement.LostFocusEvent, preco));
+        grade.MaxWidth = 720;
+        grade.HorizontalAlignment = HorizontalAlignment.Left;
+        return Cartao(grade);
+    }
 
-        var logo = new Border
-        {
-            Width = 30,
-            Height = 30,
-            CornerRadius = new CornerRadius(7),
-            Background = (Brush)recursos["LogoGradient"],
-            Child = new TextBlock { Text = "A", FontWeight = FontWeights.SemiBold, FontSize = 15, Foreground = (Brush)recursos["ButtonPrimaryText"], HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
-        };
-        var nomeApp = UiApoio.Texto("Assetly", 13.5, FontWeights.SemiBold, (Brush)recursos["TextTitle"]);
-        var subtitulo = UiApoio.Texto("Gestão local de bens", 10.5, FontWeights.Normal, (Brush)recursos["TextMuted"]);
-        var marca = new Border
-        {
-            Padding = new Thickness(15, 14, 14, 14),
-            BorderBrush = (Brush)recursos["BgSurface2"],
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = UiApoio.Linha(10, logo, UiApoio.Coluna(1, nomeApp, subtitulo))
-        };
-        menu.Children.Add(marca);
+    private static FrameworkElement Selos() => Cartao(UiApoio.Linha(10,
+        EtiquetaApoio.CriarEtiqueta("Vencido", "etiqueta-vencida"),
+        EtiquetaApoio.CriarEtiqueta("Em 5 dias", "etiqueta-perto-do-vencimento"),
+        EtiquetaApoio.CriarEtiqueta("Ativo", "etiqueta-ativo"),
+        EtiquetaApoio.CriarEtiqueta("Agendado", "etiqueta-agendada"),
+        EtiquetaApoio.CriarEtiqueta("Arquivado", "etiqueta-arquivado")));
 
-        var itensPainel = new StackPanel { Margin = new Thickness(10, 10, 10, 10) };
-        (string Titulo, string Descricao, string Contador, bool Selecionado)[] itens =
+    private sealed record LinhaGaleria(string Nome, string Status, string StatusClasse, string Valor, string LinhaClasse);
+
+    private static FrameworkElement ChipsAbasInterruptor()
+    {
+        var tabela = new DataGrid();
+        var filtro = new FiltroTabela<LinhaGaleria>(tabela, l => l.Nome, l => l.Nome,
         [
-            ("Painel", "Resumo operacional", "", true),
-            ("Alertas", "Pendências abertas", "8", false)
-        ];
+            new("Todos", _ => true),
+            new("Ativos", l => l.StatusClasse == "etiqueta-ativo"),
+            new("Vencidos", l => l.StatusClasse == "etiqueta-vencida", Alerta: true)
+        ]);
+        filtro.AtualizarDados(LinhasDemo());
 
-        foreach (var (titulo, descricao, contadorTexto, selecionado) in itens)
+        var abas = new StackPanel { Orientation = Orientation.Horizontal };
+        foreach (var (titulo, vencidos) in new[] { ("Bens", 0), ("Garantias", 1), ("Documentos", 0) })
         {
-            var icone = new Border { Width = 11, Height = 11, CornerRadius = new CornerRadius(3), Background = (Brush)recursos[selecionado ? "SidebarIconSelected" : "SidebarIconNormal"], VerticalAlignment = VerticalAlignment.Center };
-            var textos = UiApoio.Coluna(2,
-                new TextBlock { Text = titulo, FontSize = 12.5, FontWeight = selecionado ? FontWeights.SemiBold : FontWeights.Normal, Foreground = (Brush)recursos[selecionado ? "TextTitle" : "TextSecondary"] },
-                UiApoio.Texto(descricao, 11, FontWeights.Normal, (Brush)recursos["TextMuted"]));
-            textos.VerticalAlignment = VerticalAlignment.Center;
-
-            var grade = new Grid { Height = 46 };
-            grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(icone, 0);
-            Grid.SetColumn(textos, 1);
-            grade.Children.Add(icone);
-            grade.Children.Add(textos);
-            if (!string.IsNullOrEmpty(contadorTexto))
+            var rotulo = UiApoio.Linha(6, new TextBlock { Text = titulo, VerticalAlignment = VerticalAlignment.Center });
+            if (vencidos > 0)
             {
-                var contador = new TextBlock
+                rotulo.Children.Add(new Border
                 {
-                    Text = contadorTexto,
-                    FontFamily = (FontFamily)recursos["FontUi"],
-                    FontSize = 10.5,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = (Brush)recursos["StatusAvisoText"],
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                Grid.SetColumn(contador, 2);
-                grade.Children.Add(contador);
+                    Background = (Brush)Recursos["StatusVencidoTab"],
+                    CornerRadius = (CornerRadius)Recursos["RadiusBadge"],
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = vencidos.ToString(), FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = (Brush)Recursos["StatusVencidoText"], Padding = new Thickness(5, 1, 5, 1) }
+                });
             }
 
-            var item = new Border
-            {
-                Background = selecionado ? (Brush)recursos["BgSurface2"] : Brushes.Transparent,
-                BorderBrush = selecionado ? (Brush)recursos["AccentPrimary"] : Brushes.Transparent,
-                BorderThickness = new Thickness(2, 0, 0, 0),
-                CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(15, 0, 14, 0),
-                Margin = new Thickness(0, 0, 0, 2),
-                Child = grade
-            };
-            itensPainel.Children.Add(item);
+            abas.Children.Add(new ToggleButton { Style = (Style)Recursos["AbaStyle"], Content = rotulo, IsChecked = titulo == "Bens" });
         }
 
-        menu.Children.Add(itensPainel);
-
-        return new Border { BorderBrush = (Brush)recursos["CardBorder"], BorderThickness = new Thickness(1), Child = menu };
+        var faixaAbas = new Border { BorderBrush = (Brush)Recursos["Line"], BorderThickness = new Thickness(0, 0, 0, 1), Child = abas, Margin = new Thickness(0, 20, 0, 20) };
+        var interruptores = UiApoio.Linha(16,
+            new ToggleButton { Style = (Style)Recursos["InterruptorStyle"], IsChecked = true },
+            new ToggleButton { Style = (Style)Recursos["InterruptorStyle"], IsChecked = false });
+        return Cartao(new StackPanel { Children = { filtro.Barra, faixaAbas, interruptores } });
     }
 
-    private static FrameworkElement CardsEIndicadoresDemo()
+    private static FrameworkElement Indicadores()
     {
-        var grade = new UniformGrid { Columns = 3, Height = 88 };
-        grade.Children.Add(LayoutApoio.ResumoOperacao("Atenção necessária", "3", "itens pedem revisão", "StatusPerigo"));
-        grade.Children.Add(LayoutApoio.ResumoOperacao("Alertas críticos", "0", "sem pendências críticas", "StatusOk"));
-        grade.Children.Add(LayoutApoio.ResumoOperacao("Base local", "42", "registros sob controle", "StatusInfo"));
-
-        return grade;
+        var faixa = new FaixaResumo();
+        faixa.Mostrar(
+            new Indicador("Em uso", "10"),
+            new Indicador("Pagos", "R$ 725.740,00"),
+            new Indicador("Valem hoje", "R$ 693.236,00", Dica: "Estimativa pela depreciação de cada tipo de bem."),
+            new Indicador("Sem nota fiscal", "3", Status: "StatusAviso"));
+        faixa.Raiz.Margin = new Thickness(-12, 0, 0, 0);
+        return faixa.Raiz;
     }
 
-    private sealed record LinhaGaleria(string Nome, string Status, string StatusClasse, string LinhaClasse);
+    private static List<LinhaGaleria> LinhasDemo() =>
+    [
+        new("Notebook de trabalho", "Ativo", "etiqueta-ativo", "R$ 5.200,00", "linha-ok"),
+        new("Geladeira cozinha", "Em manutenção", "etiqueta-em-manutencao", "R$ 3.600,00", "linha-informativa"),
+        new("Seguro residencial", "Vencido", "etiqueta-vencida", "R$ 1.180,00", "linha-perigo"),
+        new("Impressora multifuncional", "Descartado", "etiqueta-descartado", "R$ 980,00", "linha-arquivada"),
+        new("Furadeira de impacto", "Arquivado", "etiqueta-arquivado", "R$ 420,00", "linha-arquivada")
+    ];
 
-    private static FrameworkElement TabelaDemo()
+    private static FrameworkElement Tabela()
     {
-        var linhas = new List<LinhaGaleria>
-        {
-            new("Notebook de trabalho", "Ativo", "etiqueta-ativo", "linha-ok"),
-            new("Ar-condicionado da sala", "Em manutenção", "etiqueta-em-manutencao", "linha-aviso"),
-            new("Geladeira", "Garantia a vencer", "etiqueta-perto-do-vencimento", "linha-aviso"),
-            new("Impressora antiga", "Descartado", "etiqueta-descartado", "linha-perigo"),
-            new("Monitor reserva", "Arquivado", "etiqueta-arquivado", "linha-neutra")
-        };
-
         var tabela = new DataGrid();
         TabelaApoio.AplicarEstiloBase(tabela);
         tabela.Columns.Add(TabelaApoio.ColunaTexto("Bem", nameof(LinhaGaleria.Nome), new DataGridLength(1, DataGridLengthUnitType.Star)));
-        tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Status", nameof(LinhaGaleria.Status), nameof(LinhaGaleria.StatusClasse), new DataGridLength(170)));
+        tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(LinhaGaleria.Status), nameof(LinhaGaleria.StatusClasse), new DataGridLength(170)));
+        tabela.Columns.Add(TabelaApoio.ColunaNumero("Vale hoje", nameof(LinhaGaleria.Valor), new DataGridLength(160)));
         TabelaApoio.ConfigurarLinhas<LinhaGaleria>(tabela, l => l.LinhaClasse);
-        tabela.ItemsSource = linhas;
-        tabela.MaxHeight = 220;
-
-        return new Border { Style = (Style)Application.Current.Resources["CardPanelStyle"], Child = tabela };
+        tabela.ItemsSource = LinhasDemo();
+        return new Border { Style = (Style)Recursos["CardPanelStyle"], Child = UiApoio.RecortarCantos(tabela, 11) };
     }
 
-    private static FrameworkElement FaixaControlesDemo()
+    private static FrameworkElement MenuEToast()
     {
-        var recursos = Application.Current.Resources;
+        // O menu de verdade abre num popup, que não aparece numa captura: aqui os mesmos itens num quadro com o visual do menu.
+        var itens = new StackPanel();
+        foreach (var texto in new[] { "Importar…", "Imprimir inventário", "Exportar CSV", "", "Lixeira…" })
+        {
+            itens.Children.Add(texto.Length == 0
+                ? new Separator()
+                : new MenuItem { Header = texto, Icon = AcoesApoio.IconeDoMenu(texto) });
+        }
 
-        var input = new TextBox { Style = (Style)recursos["CampoTextoStyle"], Text = "Campo com foco", Width = 200 };
-        var combo = new ComboBox { Style = (Style)recursos["ComboStyle"], Width = 160 };
-        combo.Items.Add("Eletrônico");
-        combo.Items.Add("Móvel");
-        combo.SelectedIndex = 0;
-
-        var primario = new Button { Content = "Salvar", Style = (Style)recursos["BotaoPrimarioStyle"], Margin = new Thickness(0, 0, 8, 0) };
-        var secundario = new Button { Content = "Cancelar", Style = (Style)recursos["BotaoSecundarioStyle"], Margin = new Thickness(0, 0, 8, 0) };
-        var perigo = new Button { Content = "Excluir", Style = (Style)recursos["BotaoPerigoStyle"] };
-        var linhaControles = UiApoio.Linha(16, input, combo, primario, secundario, perigo);
-        input.Loaded += (_, _) => input.Focus();
-
-        var chipTodos = new ToggleButton { Style = (Style)recursos["ChipFilterStyle"], Content = "Todos 9", IsChecked = true, Margin = new Thickness(0, 0, 8, 0) };
-        var chipAtivos = new ToggleButton { Style = (Style)recursos["ChipFilterStyle"], Content = "Ativos 6", Margin = new Thickness(0, 0, 8, 0) };
-        var chipArquivados = new ToggleButton { Style = (Style)recursos["ChipFilterStyle"], Content = "Arquivados 1" };
-        var linhaChips = UiApoio.Linha(0, chipTodos, chipAtivos, chipArquivados);
-        linhaChips.Margin = new Thickness(0, 14, 0, 0);
-
-        return UiApoio.Coluna(0, linhaControles, linhaChips);
+        var menu = new Border
+        {
+            Width = 220,
+            Background = (Brush)Recursos["Ink4"],
+            BorderBrush = (Brush)Recursos["LineStrong"],
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(4),
+            Effect = (System.Windows.Media.Effects.Effect)Recursos["ElevacaoMenu"],
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = itens
+        };
+        var toast = EstadosApoio.Toast(new TextBlock { Text = "Bem movido para a lixeira" }, () => { });
+        toast.Width = 420;
+        toast.VerticalAlignment = VerticalAlignment.Top;
+        toast.Margin = new Thickness(32, 0, 0, 0);
+        return UiApoio.Linha(0, menu, toast);
     }
 
-    private static FrameworkElement DialogoComScrimDemo()
+    private static FrameworkElement Estados()
     {
-        var recursos = Application.Current.Resources;
-        var fundo = new Border { Background = (Brush)recursos["CardBg"], Height = 160, CornerRadius = new CornerRadius(6) };
+        var grade = new UniformGrid { Columns = 3 };
+        var erro = EstadosApoio.BlocoErro("Não foi possível ler a nota fiscal.", "A foto está sem foco.", "Tentar outra", () => { });
+        var vazio = EstadosApoio.EstadoVazio("shield-check", "Nenhuma garantia ainda", out _, "Nova garantia", () => { });
+        foreach (var (elemento, margem) in new (FrameworkElement, Thickness)[]
+                 {
+                     (EstadosApoio.Esqueleto(), new Thickness(0, 0, 10, 0)),
+                     (erro, new Thickness(10, 0, 10, 0)),
+                     (vazio, new Thickness(10, 0, 0, 0))
+                 })
+        {
+            elemento.VerticalAlignment = VerticalAlignment.Top;
+            grade.Children.Add(new Border { Margin = margem, Child = Cartao(elemento) });
+        }
 
-        var barraTitulo = new Border { Background = (Brush)recursos["BgSurface1"], BorderBrush = (Brush)recursos["CardBorder"], BorderThickness = new Thickness(0, 0, 0, 1), Height = 32, Child = UiApoio.Texto("Novo bem", 12.5, FontWeights.SemiBold, (Brush)recursos["TextTitle"]) };
-        ((TextBlock)barraTitulo.Child).Margin = new Thickness(14, 0, 0, 0);
-        ((TextBlock)barraTitulo.Child).VerticalAlignment = VerticalAlignment.Center;
-
-        var nota = UiApoio.Texto("* campo obrigatório", 11, FontWeights.Normal, (Brush)recursos["TextMuted"]);
-        var salvar = new Button { Content = "Salvar", Style = (Style)recursos["BotaoPrimarioStyle"], MinWidth = 80 };
-        var rodapeGrade = new Grid();
-        rodapeGrade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        rodapeGrade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(nota, 0);
-        Grid.SetColumn(salvar, 1);
-        rodapeGrade.Children.Add(nota);
-        rodapeGrade.Children.Add(salvar);
-        var rodape = new Border { Background = (Brush)recursos["TableFooterBg"], BorderBrush = (Brush)recursos["CardBorder"], BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(14, 10, 14, 10), Child = rodapeGrade };
-
-        var corpo = new DockPanel();
-        DockPanel.SetDock(barraTitulo, Dock.Top);
-        DockPanel.SetDock(rodape, Dock.Bottom);
-        corpo.Children.Add(barraTitulo);
-        corpo.Children.Add(rodape);
-        corpo.Children.Add(new Border { Padding = new Thickness(16) });
-        fundo.Child = corpo;
-        fundo.BorderBrush = (Brush)recursos["CardBorder"];
-        fundo.BorderThickness = new Thickness(1);
-        fundo.Width = 420;
-        fundo.HorizontalAlignment = HorizontalAlignment.Center;
-
-        var scrim = new Border { Background = (Brush)recursos["DialogScrim"], Height = 200 };
-        var raiz = new Grid();
-        raiz.Children.Add(scrim);
-        raiz.Children.Add(new Border { Child = fundo, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 20, 0, 20) });
-        return raiz;
+        return grade;
     }
 }
-#endif

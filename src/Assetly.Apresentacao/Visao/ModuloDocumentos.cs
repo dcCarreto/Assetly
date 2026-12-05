@@ -108,7 +108,7 @@ internal sealed class ModuloDocumentos : IModulo
     {
         StatusDocumento.Disponivel => "linha-ok",
         StatusDocumento.Ausente => "linha-aviso",
-        StatusDocumento.Arquivado => "linha-neutra",
+        StatusDocumento.Arquivado => "linha-arquivada",
         _ => "linha-neutra"
     };
 

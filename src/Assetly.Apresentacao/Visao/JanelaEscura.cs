@@ -12,11 +12,7 @@ namespace Assetly.Apresentacao.Visao;
 internal static class JanelaEscura
 {
     private const double AlturaBarraTitulo = 38;
-    private const string FonteGlifos = "Segoe MDL2 Assets";
-    private const string GlifoMinimizar = "\uE921";
-    private const string GlifoMaximizar = "\uE922";
-    private const string GlifoRestaurar = "\uE923";
-    private const string GlifoFechar = "\uE8BB";
+    private const double AlturaBarraDialogo = 48;
 
     /// <summary>
     /// Alterna o scrim (esmaecimento) da janela principal enquanto um dialogo modal esta aberto.
@@ -139,11 +135,14 @@ internal static class JanelaEscura
         public PontoNativo ptMaxTrackSize;
     }
 
-    internal static void PrepararDialogo(Window dialogo, string titulo, UIElement conteudo)
+    /// <summary>Modal (ficha ou formulário): Tinta 3, cantos arredondados e borda Linha forte desenhados pelo Windows 11,
+    /// topo com a logo de 18 px e entrada com fade e 8 px de subida em 160 ms. Sem janela transparente: nela os ToolTips
+    /// apareciam como caixa branca em algumas máquinas.</summary>
+    internal static void PrepararDialogo(Window dialogo, string titulo, UIElement conteudo, bool tituloDiscreto = false)
     {
         Shell.WindowChrome.SetWindowChrome(dialogo, new Shell.WindowChrome
         {
-            CaptionHeight = AlturaBarraTitulo,
+            CaptionHeight = AlturaBarraDialogo,
             ResizeBorderThickness = new Thickness(0),
             GlassFrameThickness = new Thickness(0),
             CornerRadius = new CornerRadius(10),
@@ -154,7 +153,7 @@ internal static class JanelaEscura
         dialogo.ResizeMode = ResizeMode.NoResize;
 
         var raiz = new DockPanel();
-        var barra = CriarBarraTitulo(dialogo, titulo, comMaximizar: false, extraNaBarra: null);
+        var barra = CriarBarraTitulo(dialogo, titulo, comMaximizar: false, extraNaBarra: null, tituloDiscreto);
         DockPanel.SetDock(barra, Dock.Top);
         raiz.Children.Add(barra);
         raiz.Children.Add(conteudo);
@@ -170,15 +169,51 @@ internal static class JanelaEscura
                 e.Handled = true;
             }
         };
-        dialogo.Loaded += (_, _) => AlternarScrim?.Invoke(true);
+        dialogo.SourceInitialized += (_, _) => ArredondarComDwm(dialogo);
+        dialogo.Loaded += (_, _) =>
+        {
+            AlternarScrim?.Invoke(true);
+            Entrar(raiz);
+        };
         dialogo.Closed += (_, _) => AlternarScrim?.Invoke(false);
     }
+
+    private static void Entrar(FrameworkElement raiz)
+    {
+        var duracao = TimeSpan.FromMilliseconds(160);
+        var suave = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+        var subida = new TranslateTransform(0, 8);
+        raiz.RenderTransform = subida;
+        raiz.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, duracao) { EasingFunction = suave });
+        subida.BeginAnimation(TranslateTransform.YProperty, new System.Windows.Media.Animation.DoubleAnimation(8, 0, duracao) { EasingFunction = suave });
+    }
+
+    /// <summary>Windows 11: cantos arredondados e borda na cor Linha forte pelo DWM (o raio do sistema é 8, não os 16 do
+    /// protótipo: 16 exigiria janela transparente). Onde o DWM não aceita (Windows 10), fica a borda de 1 px da janela.</summary>
+    private static void ArredondarComDwm(Window janela)
+    {
+        const int dwmwaWindowCornerPreference = 33;
+        const int dwmwaBorderColor = 34;
+        const int dwmwcpRound = 2;
+        var hwnd = new WindowInteropHelper(janela).Handle;
+        var canto = dwmwcpRound;
+        var cor = ((SolidColorBrush)Application.Current.Resources["LineStrong"]).Color;
+        var corRef = cor.R | (cor.G << 8) | (cor.B << 16);
+        if (DwmSetWindowAttribute(hwnd, dwmwaWindowCornerPreference, ref canto, sizeof(int)) == 0
+            && DwmSetWindowAttribute(hwnd, dwmwaBorderColor, ref corRef, sizeof(int)) == 0)
+        {
+            janela.BorderThickness = new Thickness(0);
+        }
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int atributo, ref int valor, int tamanho);
 
     private static void AplicarMoldura(Window janela, bool ehDialogo = false)
     {
         janela.WindowStyle = WindowStyle.None;
-        janela.Background = (Brush)Application.Current.Resources[ehDialogo ? "CardBg" : "BgChrome"];
-        janela.BorderBrush = (Brush)Application.Current.Resources["CardBorder"];
+        janela.Background = (Brush)Application.Current.Resources[ehDialogo ? "Ink3" : "Ink0"];
+        janela.BorderBrush = (Brush)Application.Current.Resources[ehDialogo ? "LineStrong" : "Line"];
         janela.BorderThickness = new Thickness(1);
         janela.Foreground = (Brush)Application.Current.Resources["TextBody"];
         // Herdado por todos os controles da janela: datas em dd/mm/aaaa no seletor de data, por exemplo.
@@ -186,9 +221,10 @@ internal static class JanelaEscura
         System.Windows.Documents.Typography.SetNumeralAlignment(janela, FontNumeralAlignment.Tabular);
     }
 
-    private static UIElement CriarBarraTitulo(Window janela, string titulo, bool comMaximizar, UIElement? extraNaBarra)
+    private static UIElement CriarBarraTitulo(Window janela, string titulo, bool comMaximizar, UIElement? extraNaBarra, bool tituloDiscreto = false)
     {
-        var linha = new Grid { Height = AlturaBarraTitulo };
+        var altura = comMaximizar ? AlturaBarraTitulo : AlturaBarraDialogo;
+        var linha = new Grid { Height = altura };
         linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -197,17 +233,30 @@ internal static class JanelaEscura
         linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icone = CriarIcone();
-        icone.Margin = new Thickness(14, 0, 0, 0);
+        var icone = CriarIcone(comMaximizar ? 20 : 18);
+        icone.Margin = new Thickness(comMaximizar ? 14 : 20, 0, 0, 0);
         Grid.SetColumn(icone, 0);
 
         var tituloTexto = new TextBlock
         {
             Text = titulo,
             Style = (Style)Application.Current.Resources["TituloJanelaTextoStyle"],
-            Margin = new Thickness(9, 0, 0, 0),
+            Margin = new Thickness(comMaximizar ? 9 : 10, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
+        if (tituloDiscreto)
+        {
+            // Ficha: "Bens · Ficha do bem" em 13, Texto 2 (o nome do registro vem grande no corpo).
+            tituloTexto.FontSize = 13;
+            tituloTexto.SetResourceReference(TextBlock.ForegroundProperty, "Text2");
+        }
+        else if (!comMaximizar)
+        {
+            // Título do formulário: 15/600 em Texto 1.
+            tituloTexto.FontSize = 15;
+            tituloTexto.FontWeight = FontWeights.SemiBold;
+            tituloTexto.SetResourceReference(TextBlock.ForegroundProperty, "Text1");
+        }
         Grid.SetColumn(tituloTexto, 1);
 
         linha.Children.Add(icone);
@@ -224,14 +273,13 @@ internal static class JanelaEscura
             linha.Children.Add(extraNaBarra);
         }
 
-        var minimizar = CriarBotaoJanela("Minimizar", CriarGlifo(GlifoMinimizar));
+        var minimizar = CriarBotaoJanela("Minimizar", "minus", 14, altura);
         minimizar.Click += (_, _) => janela.WindowState = WindowState.Minimized;
         minimizar.Visibility = comMaximizar ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetColumn(minimizar, 4);
         Shell.WindowChrome.SetIsHitTestVisibleInChrome(minimizar, true);
 
-        var glifoMaximizar = CriarGlifo(GlifoMaximizar);
-        var maximizar = CriarBotaoJanela("Maximizar", glifoMaximizar);
+        var maximizar = CriarBotaoJanela("Maximizar", "square", 12, altura);
         maximizar.Click += (_, _) => janela.WindowState =
             janela.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         maximizar.Visibility = comMaximizar ? Visibility.Visible : Visibility.Collapsed;
@@ -240,10 +288,10 @@ internal static class JanelaEscura
         if (comMaximizar)
         {
             janela.StateChanged += (_, _) =>
-                glifoMaximizar.Text = janela.WindowState == WindowState.Maximized ? GlifoRestaurar : GlifoMaximizar;
+                maximizar.Content = IconeJanela(janela.WindowState == WindowState.Maximized ? "copy" : "square", 12);
         }
 
-        var fechar = CriarBotaoJanela("Fechar", CriarGlifo(GlifoFechar));
+        var fechar = CriarBotaoJanela("Fechar", "x", comMaximizar ? 16 : 18, altura);
         fechar.Style = (Style)Application.Current.Resources["BotaoJanelaFecharStyle"];
         fechar.Click += (_, _) => janela.Close();
         Grid.SetColumn(fechar, 6);
@@ -256,20 +304,20 @@ internal static class JanelaEscura
         // Na janela principal a barra se funde com a lateral (mesma superfície); nos diálogos, a linha separa do conteúdo.
         return new Border
         {
-            Background = (Brush)Application.Current.Resources["BgChrome"],
-            BorderBrush = (Brush)Application.Current.Resources["CardBorder"],
+            Background = (Brush)Application.Current.Resources[comMaximizar ? "Ink0" : "Ink3"],
+            BorderBrush = (Brush)Application.Current.Resources["Line"],
             BorderThickness = new Thickness(0, 0, 0, comMaximizar ? 0 : 1),
-            Height = AlturaBarraTitulo,
+            Height = altura,
             Child = linha
         };
     }
 
-    private static FrameworkElement CriarIcone()
+    private static FrameworkElement CriarIcone(double tamanho)
     {
         var imagem = new Image
         {
-            Width = 20,
-            Height = 20,
+            Width = tamanho,
+            Height = tamanho,
             VerticalAlignment = VerticalAlignment.Center,
             Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assetly;component/Recursos/Imagens/assetly-icon-64.png"))
         };
@@ -277,24 +325,25 @@ internal static class JanelaEscura
         return imagem;
     }
 
-    private static Button CriarBotaoJanela(string descricao, UIElement glifo)
+    private static Button CriarBotaoJanela(string descricao, string icone, double tamanho, double altura)
     {
         var botao = new Button
         {
             Style = (Style)Application.Current.Resources["BotaoJanelaStyle"],
-            Content = glifo,
+            Content = IconeJanela(icone, tamanho),
+            Height = altura,
             Focusable = false
         };
         AutomationProperties.SetName(botao, descricao);
         return botao;
     }
 
-    private static TextBlock CriarGlifo(string glifo) => new()
+    /// <summary>Ícone Lucide na cor do botão (o fechar fica branco sobre o vermelho no hover).</summary>
+    private static System.Windows.Shapes.Path IconeJanela(string nome, double tamanho)
     {
-        Text = glifo,
-        FontFamily = new FontFamily(FonteGlifos),
-        FontSize = 10,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center
-    };
+        var icone = Icone.Criar(nome, tamanho);
+        icone.SetBinding(System.Windows.Shapes.Shape.StrokeProperty,
+            new System.Windows.Data.Binding(nameof(Control.Foreground)) { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(Button), 1) });
+        return icone;
+    }
 }

@@ -51,7 +51,7 @@ internal sealed class ModuloAgenda : IModulo
         _filtro = new FiltroTabela<AgendaLinha>(_tabela, l => l.Chave, l => $"{l.Titulo} {l.Detalhe} {l.Modulo}",
         [
             new("Próximos 30 dias", l => l.Origem.Pendente && l.Origem.Data >= Hoje() && l.Origem.Data <= Hoje().AddDays(30)),
-            new("Atrasados", l => l.Origem.Pendente && l.Origem.Data < Hoje()),
+            new("Atrasados", l => l.Origem.Pendente && l.Origem.Data < Hoje(), Alerta: true),
             new("Este mês", l => l.Origem.Data.Year == Hoje().Year && l.Origem.Data.Month == Hoje().Month),
             new("Próximos 90 dias", l => l.Origem.Pendente && l.Origem.Data >= Hoje() && l.Origem.Data <= Hoje().AddDays(90)),
             new("Tudo", _ => true)

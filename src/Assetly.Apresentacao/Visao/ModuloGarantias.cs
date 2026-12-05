@@ -33,7 +33,7 @@ internal sealed class ModuloGarantias : IModulo
         _filtro = new FiltroTabela<GarantiaLinha>(_tabela, l => l.Id, l => $"{l.Bem} {l.Fornecedor} {l.Tipo} {l.Suporte}",
         [
             new("Todas", _ => true),
-            new("Vencidas", l => l.StatusClasse == "etiqueta-vencida"),
+            new("Vencidas", l => l.StatusClasse == "etiqueta-vencida", Alerta: true),
             new("Próximas", l => l.StatusClasse == "etiqueta-perto-do-vencimento"),
             new("Ativas", l => l.StatusClasse == "etiqueta-ativa")
         ]) { TextoSemRegistros = "Nenhuma garantia. Cadastre a primeira com os dados da nota fiscal ou do certificado — o Assetly avisa antes de vencer." };

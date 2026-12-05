@@ -18,6 +18,9 @@ internal interface IPagina
     void Atualizar();
 
     bool Localizar(object chave) => false;
+
+    /// <summary>Quantos registros vencidos a página tem: aparece em vermelho ao lado do nome da aba (0 = nada).</summary>
+    int Vencidos => 0;
 }
 
 /// <summary>
@@ -28,6 +31,7 @@ internal sealed class ModuloComAbas : IModulo
 {
     private readonly IReadOnlyList<IPagina> _paginas;
     private readonly List<ToggleButton> _abas = [];
+    private readonly List<TextBlock> _selos = [];
     private readonly ContentControl _area = new();
     private readonly Func<int> _contador;
     private int _selecionada;
@@ -52,7 +56,31 @@ internal sealed class ModuloComAbas : IModulo
         for (var i = 0; i < paginas.Length; i++)
         {
             var indice = i;
-            var aba = new ToggleButton { Style = (Style)Application.Current.Resources["AbaStyle"], Content = paginas[i].Titulo, IsChecked = i == 0 };
+            var recursos = Application.Current.Resources;
+            var selo = new TextBlock
+            {
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = (Brush)recursos["StatusVencidoText"],
+                Padding = new Thickness(5, 1, 5, 1),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            var fundoSelo = new Border
+            {
+                Background = (Brush)recursos["StatusVencidoTab"],
+                CornerRadius = (CornerRadius)recursos["RadiusBadge"],
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Visibility = Visibility.Collapsed,
+                Child = selo
+            };
+            _selos.Add(selo);
+            var aba = new ToggleButton
+            {
+                Style = (Style)recursos["AbaStyle"],
+                Content = UiApoio.Linha(0, new TextBlock { Text = paginas[i].Titulo, VerticalAlignment = VerticalAlignment.Center }, fundoSelo),
+                IsChecked = i == 0
+            };
             AutomationProperties.SetName(aba, $"Aba {paginas[i].Titulo}");
             aba.Click += (_, _) => Selecionar(indice);
             _abas.Add(aba);
@@ -61,7 +89,7 @@ internal sealed class ModuloComAbas : IModulo
 
         _faixa = new Border
         {
-            BorderBrush = (Brush)Application.Current.Resources["CardBorder"],
+            BorderBrush = (Brush)Application.Current.Resources["Line"],
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = barra
         };
@@ -87,9 +115,12 @@ internal sealed class ModuloComAbas : IModulo
 
     public void Atualizar()
     {
-        foreach (var pagina in _paginas)
+        for (var i = 0; i < _paginas.Count; i++)
         {
-            pagina.Atualizar();
+            _paginas[i].Atualizar();
+            var vencidos = _paginas[i].Vencidos;
+            _selos[i].Text = vencidos.ToString(System.Globalization.CultureInfo.CurrentCulture);
+            ((FrameworkElement)_selos[i].Parent).Visibility = vencidos > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
