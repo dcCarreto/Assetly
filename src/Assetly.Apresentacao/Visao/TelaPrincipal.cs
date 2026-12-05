@@ -551,14 +551,7 @@ internal sealed class TelaPrincipal
     /// <summary>Atalho visível para a busca geral, com cara de campo de busca (Ctrl+K).</summary>
     private Button BotaoBusca(ResourceDictionary recursos)
     {
-        var lupa = new TextBlock
-        {
-            Text = "\uE721",
-            FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-            FontSize = 13,
-            Foreground = (Brush)recursos["TextMuted"],
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        var lupa = Icone.Criar("search", 16, (Brush)recursos["Text3"]);
         var texto = new TextBlock { Text = "Buscar em tudo", FontWeight = FontWeights.Normal, Foreground = (Brush)recursos["TextMuted"], VerticalAlignment = VerticalAlignment.Center };
         var tecla = new Border
         {
@@ -590,43 +583,34 @@ internal sealed class TelaPrincipal
         return buscar;
     }
 
-    /// <summary>Ícone (fonte de símbolos do Windows) de cada módulo na barra lateral.</summary>
-    private static string GlifoModulo(string titulo) => titulo switch
+    /// <summary>Ícone Lucide de cada módulo na barra lateral (ver Temas/Icones.xaml).</summary>
+    private static string IconeModulo(string titulo) => titulo switch
     {
-        "Painel" => "\uECA5",
-        "Agenda" => "\uE787",
-        "Bens" => "\uE7B8",
-        "Patrimônio" => "\uE9D2",
-        "Finanças" => "\uE825",
-        "Investimentos" => "\uEAFC",
-        "Garantias" => "\uEA18",
-        "Manutenções" => "\uE90F",
-        "Documentos" => "\uE8A5",
-        "Alertas" => "\uEA8F",
-        "Convênios" => "\uE95E",
-        "Gastos de saúde" => "\uE8C7",
-        "Automóveis" => "\uE804",
-        "Imóveis" => "\uE80F",
-        "Backup" => "\uE81C",
-        "Saúde da família" => "\uE716",
-        "Configurações" => "\uE713",
-        _ => "\uE7C3"
+        "Painel" => "layout-dashboard",
+        "Agenda" => "calendar-days",
+        "Bens" => "package",
+        "Patrimônio" => "chart-pie",
+        "Finanças" => "wallet",
+        "Investimentos" => "trending-up",
+        "Garantias" => "shield-check",
+        "Manutenções" => "wrench",
+        "Documentos" => "file-text",
+        "Alertas" => "circle-alert",
+        "Convênios" => "heart-pulse",
+        "Gastos de saúde" => "receipt",
+        "Automóveis" => "car",
+        "Imóveis" => "house",
+        "Backup" => "hard-drive-download",
+        "Saúde da família" => "users",
+        "Configurações" => "settings",
+        _ => "package"
     };
 
     private ToggleButton BotaoNavegacao(IModulo modulo)
     {
         var recursos = Application.Current.Resources;
-        var icone = new TextBlock
-        {
-            Text = GlifoModulo(modulo.Titulo),
-            FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-            FontSize = 15,
-            Width = 18,
-            TextAlignment = TextAlignment.Center,
-            Foreground = (Brush)recursos["SidebarIconNormal"],
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 11, 0)
-        };
+        var icone = Icone.Criar(IconeModulo(modulo.Titulo), 18, (Brush)recursos["SidebarIconNormal"]);
+        icone.Margin = new Thickness(0, 0, 11, 0);
 
         var titulo = new TextBlock { Text = modulo.Titulo, Style = (Style)recursos["ItemMenuLateralTextoStyle"], VerticalAlignment = VerticalAlignment.Center };
 
@@ -670,7 +654,7 @@ internal sealed class TelaPrincipal
         void AtualizarEstadoVisual()
         {
             var selecionado = botao.IsChecked == true;
-            icone.Foreground = (Brush)recursos[selecionado ? "SidebarIconSelected" : "SidebarIconNormal"];
+            icone.Stroke = (Brush)recursos[selecionado ? "SidebarIconSelected" : "SidebarIconNormal"];
             titulo.Foreground = (Brush)recursos[selecionado ? "TextTitle" : "TextSecondary"];
             titulo.FontWeight = selecionado ? FontWeights.SemiBold : FontWeights.Normal;
         }

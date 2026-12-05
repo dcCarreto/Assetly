@@ -39,6 +39,8 @@
   <ItemGroup>
     <Resource Include="Recursos\Imagens\*.png" />
     <Resource Include="Recursos\Imagens\assetly.ico" />
+    <!-- Geist e Geist Mono (OFL 1.1, Fontes/OFL.txt): FontUi/FontMono em Temas/Tokens.xaml. -->
+    <Resource Include="Fontes\*.ttf" />
   </ItemGroup>
 
   <!-- Publicação em arquivo único (perfil win-x64): entrega só o Assetly.exe, sem os .pdb das

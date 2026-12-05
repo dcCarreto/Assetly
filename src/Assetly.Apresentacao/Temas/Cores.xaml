@@ -2,223 +2,117 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
-    <!-- Paleta tirada da logo: fundo tinta (#050F17 → #233843), "A" em teal (#90EDCD → #5CE0C6 → #129C8F).
-         O dourado do selo fica só na logo. Contraste de todo texto ≥ 4,5:1 (WCAG AA) sobre qualquer fundo abaixo. -->
+    <!-- As cores, fontes e medidas vêm de Tokens.xaml. Aqui ficam só as chaves antigas, como apelidos dos tokens (pincel com a Color do token: o compilador de XAML não aceita <StaticResource> como apelido), para
+         as telas ainda não migradas continuarem funcionando. Código novo usa os tokens direto (Ink1, Text2, StatusVencido…).
+         Ao fim da migração, todo apelido abaixo marcado "sai" pode ser apagado quando nenhuma tela o ler mais. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Tokens.xaml"/>
+        <ResourceDictionary Source="Icones.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
 
-    <!-- ================= Tipografia ================= -->
-    <!-- Números usam a mesma fonte com algarismos tabulares (Typography.NumeralAlignment na raiz de cada janela). -->
-    <FontFamily x:Key="FontUi">Segoe UI Variable Text, Segoe UI</FontFamily>
-    <FontFamily x:Key="FontDisplay">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <!-- ================= Fundos (sai) ================= -->
+    <SolidColorBrush x:Key="BgBase" Color="{StaticResource Ink1Color}"/>
+    <SolidColorBrush x:Key="BgChrome" Color="{StaticResource Ink0Color}"/>
+    <SolidColorBrush x:Key="BgSidebar" Color="{StaticResource Ink0Color}"/>
+    <SolidColorBrush x:Key="BgSurface1" Color="{StaticResource Ink4Color}"/>
+    <SolidColorBrush x:Key="BgSurface2" Color="{StaticResource Ink5Color}"/>
+    <SolidColorBrush x:Key="TrilhoBarra" Color="{StaticResource Ink5Color}"/>
+    <SolidColorBrush x:Key="CardBg" Color="{StaticResource Ink2Color}"/>
+    <SolidColorBrush x:Key="CardBorder" Color="{StaticResource LineColor}"/>
+    <SolidColorBrush x:Key="TableFooterBg" Color="{StaticResource Ink2Color}"/>
+    <SolidColorBrush x:Key="DialogScrim" Color="{StaticResource ScrimColor}"/>
+    <SolidColorBrush x:Key="RowDivider" Color="{StaticResource LineSoftColor}"/>
+    <SolidColorBrush x:Key="RowHover" Color="{StaticResource Ink4Color}"/>
 
-    <!-- ================= Fundos ================= -->
-    <Color x:Key="BgBaseColor">#08121A</Color>
-    <SolidColorBrush x:Key="BgBase" Color="{StaticResource BgBaseColor}"/>
-
-    <Color x:Key="BgChromeColor">#050D13</Color>
-    <SolidColorBrush x:Key="BgChrome" Color="{StaticResource BgChromeColor}"/>
-
-    <Color x:Key="BgSidebarColor">#050D13</Color>
-    <SolidColorBrush x:Key="BgSidebar" Color="{StaticResource BgSidebarColor}"/>
-
-    <Color x:Key="BgSurface1Color">#0F1E29</Color>
-    <SolidColorBrush x:Key="BgSurface1" Color="{StaticResource BgSurface1Color}"/>
-
-    <Color x:Key="BgSurface2Color">#152836</Color>
-    <SolidColorBrush x:Key="BgSurface2" Color="{StaticResource BgSurface2Color}"/>
-
-    <!-- ================= Gradientes ================= -->
+    <!-- A logo continua com o próprio gradiente; não é cor de interface. -->
     <LinearGradientBrush x:Key="LogoGradient" StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#90EDCD" Offset="0"/>
-        <GradientStop Color="#5CE0C6" Offset="0.45"/>
-        <GradientStop Color="#129C8F" Offset="1"/>
+        <GradientStop Color="{StaticResource TealHoverColor}" Offset="0"/>
+        <GradientStop Color="{StaticResource TealDeepColor}" Offset="1"/>
     </LinearGradientBrush>
 
+    <!-- ================= Destaque (sai) ================= -->
+    <!-- AparenciaApoio sobrescreve estas chaves em runtime (objetos novos): por isso são entradas próprias, não só apelidos. -->
+    <SolidColorBrush x:Key="AccentPrimary" Color="{StaticResource TealColor}"/>
+    <SolidColorBrush x:Key="AccentPrimaryHalo" Color="{StaticResource TealHaloColor}"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="{StaticResource TealSoftColor}"/>
+    <SolidColorBrush x:Key="SidebarIconSelected" Color="{StaticResource TealColor}"/>
+    <SolidColorBrush x:Key="InputFocusBorder" Color="{StaticResource TealColor}"/>
+    <SolidColorBrush x:Key="ButtonPrimaryText" Color="{StaticResource OnTealColor}"/>
+    <!-- O botão primário é teal sólido: os "gradientes" têm as duas paradas iguais. -->
     <LinearGradientBrush x:Key="PrimaryButtonGradient" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#6BE5CD" Offset="0"/>
-        <GradientStop Color="#44D2B8" Offset="1"/>
+        <GradientStop Color="{StaticResource TealColor}" Offset="0"/>
+        <GradientStop Color="{StaticResource TealColor}" Offset="1"/>
     </LinearGradientBrush>
-
     <LinearGradientBrush x:Key="PrimaryButtonHoverGradient" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#90EDCD" Offset="0"/>
-        <GradientStop Color="#5CE0C6" Offset="1"/>
+        <GradientStop Color="{StaticResource TealHoverColor}" Offset="0"/>
+        <GradientStop Color="{StaticResource TealHoverColor}" Offset="1"/>
     </LinearGradientBrush>
-
     <LinearGradientBrush x:Key="PrimaryButtonPressedGradient" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#34C9AE" Offset="0"/>
-        <GradientStop Color="#1FAF98" Offset="1"/>
+        <GradientStop Color="{StaticResource TealColor}" Offset="0"/>
+        <GradientStop Color="{StaticResource TealColor}" Offset="1"/>
     </LinearGradientBrush>
+    <DropShadowEffect x:Key="FocusHalo" Color="{StaticResource TealColor}" Opacity="0.18" BlurRadius="6" ShadowDepth="0"/>
 
-    <!-- ================= Destaque (teal da logo) ================= -->
-    <Color x:Key="AccentPrimaryColor">#5CE0C6</Color>
-    <SolidColorBrush x:Key="AccentPrimary" Color="{StaticResource AccentPrimaryColor}"/>
+    <!-- ================= Botões (sai) ================= -->
+    <SolidColorBrush x:Key="ButtonDisabledBg" Color="{StaticResource DisabledBgColor}"/>
+    <SolidColorBrush x:Key="ButtonDisabledText" Color="{StaticResource DisabledTextColor}"/>
+    <SolidColorBrush x:Key="ButtonSecondaryBg" Color="{StaticResource Ink2Color}"/>
+    <SolidColorBrush x:Key="ButtonSecondaryBorder" Color="{StaticResource LineStrongColor}"/>
+    <SolidColorBrush x:Key="ButtonSecondaryText" Color="{StaticResource Text1Color}"/>
+    <SolidColorBrush x:Key="ButtonDangerBg" Color="Transparent"/>
+    <SolidColorBrush x:Key="ButtonDangerBorder" Color="{StaticResource StatusVencidoColor}"/>
+    <SolidColorBrush x:Key="ButtonDangerText" Color="{StaticResource StatusVencidoTextColor}"/>
+    <SolidColorBrush x:Key="ButtonDangerHoverBg" Color="{StaticResource StatusVencidoHoverColor}"/>
 
-    <Color x:Key="AccentPrimaryHaloColor">#335CE0C6</Color>
-    <SolidColorBrush x:Key="AccentPrimaryHalo" Color="{StaticResource AccentPrimaryHaloColor}"/>
+    <!-- ================= Texto (sai) ================= -->
+    <SolidColorBrush x:Key="TextTitle" Color="{StaticResource Text1Color}"/>
+    <SolidColorBrush x:Key="TextBody" Color="{StaticResource Text1Color}"/>
+    <SolidColorBrush x:Key="TextSecondary" Color="{StaticResource Text2Color}"/>
+    <SolidColorBrush x:Key="TextLabel" Color="{StaticResource Text2Color}"/>
+    <SolidColorBrush x:Key="TextMuted" Color="{StaticResource Text3Color}"/>
 
-    <!-- Fundo do item selecionado (navegação, chips, linha da tabela): o destaque a ~12%. -->
-    <Color x:Key="AccentSoftColor">#1F5CE0C6</Color>
-    <SolidColorBrush x:Key="AccentSoft" Color="{StaticResource AccentSoftColor}"/>
+    <!-- ================= Campos (sai) ================= -->
+    <SolidColorBrush x:Key="InputBg" Color="{StaticResource FieldBgColor}"/>
+    <SolidColorBrush x:Key="InputBorder" Color="{StaticResource LineStrongColor}"/>
+    <SolidColorBrush x:Key="InputPlaceholder" Color="{StaticResource Text3Color}"/>
+    <SolidColorBrush x:Key="InputErrorBorder" Color="{StaticResource StatusVencidoColor}"/>
+    <SolidColorBrush x:Key="InputErrorText" Color="{StaticResource StatusVencidoTextColor}"/>
 
-    <!-- ================= Botão primário ================= -->
-    <Color x:Key="ButtonPrimaryTextColor">#03201B</Color>
-    <SolidColorBrush x:Key="ButtonPrimaryText" Color="{StaticResource ButtonPrimaryTextColor}"/>
+    <!-- ================= Status antigos → os cinco do redesenho (sai) =================
+         Ok → Em dia · Info → Informativo · Aviso → Vence em breve · Perigo → Vencido · Neutro → Neutro.
+         StatusInfoBg e StatusNeutroBg já são tokens com o mesmo nome. Lidos também por nome montado
+         ("Status" + tom + "Bg"/"Border"/"Text"/"RowTint"), por isso todas as combinações existem. -->
+    <SolidColorBrush x:Key="StatusOkBg" Color="{StaticResource StatusEmDiaBgColor}"/>
+    <SolidColorBrush x:Key="StatusOkBorder" Color="{StaticResource StatusEmDiaColor}"/>
+    <SolidColorBrush x:Key="StatusOkText" Color="{StaticResource StatusEmDiaColor}"/>
+    <SolidColorBrush x:Key="StatusInfoBorder" Color="{StaticResource StatusInfoColor}"/>
+    <SolidColorBrush x:Key="StatusInfoText" Color="{StaticResource StatusInfoColor}"/>
+    <SolidColorBrush x:Key="StatusAvisoBg" Color="{StaticResource StatusEmBreveBgColor}"/>
+    <SolidColorBrush x:Key="StatusAvisoBorder" Color="{StaticResource StatusEmBreveColor}"/>
+    <SolidColorBrush x:Key="StatusAvisoText" Color="{StaticResource StatusEmBreveColor}"/>
+    <SolidColorBrush x:Key="StatusPerigoBg" Color="{StaticResource StatusVencidoBgColor}"/>
+    <SolidColorBrush x:Key="StatusPerigoBorder" Color="{StaticResource StatusVencidoColor}"/>
+    <SolidColorBrush x:Key="StatusPerigoText" Color="{StaticResource StatusVencidoTextColor}"/>
+    <SolidColorBrush x:Key="StatusNeutroBorder" Color="{StaticResource StatusNeutroColor}"/>
+    <SolidColorBrush x:Key="StatusNeutroText" Color="{StaticResource StatusNeutroColor}"/>
 
-    <Color x:Key="ButtonDisabledBgColor">#152836</Color>
-    <SolidColorBrush x:Key="ButtonDisabledBg" Color="{StaticResource ButtonDisabledBgColor}"/>
+    <!-- Linha da tabela nunca recebe fundo de status (o badge é o único canal): os tingimentos ficam transparentes. -->
+    <SolidColorBrush x:Key="StatusOkRowTint" Color="Transparent"/>
+    <SolidColorBrush x:Key="StatusInfoRowTint" Color="Transparent"/>
+    <SolidColorBrush x:Key="StatusAvisoRowTint" Color="Transparent"/>
+    <SolidColorBrush x:Key="StatusPerigoRowTint" Color="Transparent"/>
+    <SolidColorBrush x:Key="StatusNeutroRowTint" Color="Transparent"/>
 
-    <Color x:Key="ButtonDisabledTextColor">#5E7684</Color>
-    <SolidColorBrush x:Key="ButtonDisabledText" Color="{StaticResource ButtonDisabledTextColor}"/>
+    <!-- ================= Menu lateral e barra de título (sai) ================= -->
+    <SolidColorBrush x:Key="SidebarIconNormal" Color="{StaticResource Text2Color}"/>
+    <SolidColorBrush x:Key="SidebarIconMuted" Color="{StaticResource Text3Color}"/>
+    <SolidColorBrush x:Key="TitleBarGlyph" Color="{StaticResource Text2Color}"/>
+    <SolidColorBrush x:Key="TitleBarButtonHoverBg" Color="{StaticResource Ink4Color}"/>
+    <SolidColorBrush x:Key="TitleBarCloseHoverBg" Color="{StaticResource StatusVencidoColor}"/>
+    <SolidColorBrush x:Key="TitleBarCloseHoverGlyph" Color="{StaticResource Ink0Color}"/>
 
-    <!-- ================= Botão secundário ================= -->
-    <Color x:Key="ButtonSecondaryBgColor">#0F1E29</Color>
-    <SolidColorBrush x:Key="ButtonSecondaryBg" Color="{StaticResource ButtonSecondaryBgColor}"/>
-
-    <Color x:Key="ButtonSecondaryBorderColor">#22394A</Color>
-    <SolidColorBrush x:Key="ButtonSecondaryBorder" Color="{StaticResource ButtonSecondaryBorderColor}"/>
-
-    <Color x:Key="ButtonSecondaryTextColor">#D3E1E6</Color>
-    <SolidColorBrush x:Key="ButtonSecondaryText" Color="{StaticResource ButtonSecondaryTextColor}"/>
-
-    <!-- ================= Botão de perigo ================= -->
-    <Color x:Key="ButtonDangerBgColor">#2A0F15</Color>
-    <SolidColorBrush x:Key="ButtonDangerBg" Color="{StaticResource ButtonDangerBgColor}"/>
-
-    <Color x:Key="ButtonDangerBorderColor">#C83A45</Color>
-    <SolidColorBrush x:Key="ButtonDangerBorder" Color="{StaticResource ButtonDangerBorderColor}"/>
-
-    <Color x:Key="ButtonDangerTextColor">#FFA3AC</Color>
-    <SolidColorBrush x:Key="ButtonDangerText" Color="{StaticResource ButtonDangerTextColor}"/>
-
-    <Color x:Key="ButtonDangerHoverBgColor">#3D141C</Color>
-    <SolidColorBrush x:Key="ButtonDangerHoverBg" Color="{StaticResource ButtonDangerHoverBgColor}"/>
-
-    <!-- ================= Texto (camadas de contraste) ================= -->
-    <Color x:Key="TextTitleColor">#F1F7F8</Color>
-    <SolidColorBrush x:Key="TextTitle" Color="{StaticResource TextTitleColor}"/>
-
-    <Color x:Key="TextBodyColor">#D3E1E6</Color>
-    <SolidColorBrush x:Key="TextBody" Color="{StaticResource TextBodyColor}"/>
-
-    <Color x:Key="TextSecondaryColor">#9DB1BC</Color>
-    <SolidColorBrush x:Key="TextSecondary" Color="{StaticResource TextSecondaryColor}"/>
-
-    <Color x:Key="TextLabelColor">#8EA4B0</Color>
-    <SolidColorBrush x:Key="TextLabel" Color="{StaticResource TextLabelColor}"/>
-
-    <Color x:Key="TextMutedColor">#8199A6</Color>
-    <SolidColorBrush x:Key="TextMuted" Color="{StaticResource TextMutedColor}"/>
-
-    <!-- ================= Cards ================= -->
-    <Color x:Key="CardBgColor">#0C1922</Color>
-    <SolidColorBrush x:Key="CardBg" Color="{StaticResource CardBgColor}"/>
-
-    <Color x:Key="CardBorderColor">#1A2F3C</Color>
-    <SolidColorBrush x:Key="CardBorder" Color="{StaticResource CardBorderColor}"/>
-
-    <!-- ================= Inputs ================= -->
-    <Color x:Key="InputBgColor">#091620</Color>
-    <SolidColorBrush x:Key="InputBg" Color="{StaticResource InputBgColor}"/>
-
-    <Color x:Key="InputBorderColor">#22394A</Color>
-    <SolidColorBrush x:Key="InputBorder" Color="{StaticResource InputBorderColor}"/>
-
-    <SolidColorBrush x:Key="InputPlaceholder" Color="{StaticResource TextMutedColor}"/>
-    <SolidColorBrush x:Key="InputFocusBorder" Color="{StaticResource AccentPrimaryColor}"/>
-    <SolidColorBrush x:Key="InputErrorBorder" Color="{StaticResource ButtonDangerBorderColor}"/>
-    <SolidColorBrush x:Key="InputErrorText" Color="{StaticResource ButtonDangerTextColor}"/>
-
-    <!-- ================= Status semântico (fundo / borda / texto) ================= -->
-    <!-- Info é azul (não teal) para não se confundir com o destaque; OK é verde puro pelo mesmo motivo. -->
-    <Color x:Key="StatusOkBgColor">#0B2A1C</Color>
-    <SolidColorBrush x:Key="StatusOkBg" Color="{StaticResource StatusOkBgColor}"/>
-    <Color x:Key="StatusOkBorderColor">#2FA866</Color>
-    <SolidColorBrush x:Key="StatusOkBorder" Color="{StaticResource StatusOkBorderColor}"/>
-    <Color x:Key="StatusOkTextColor">#8BE3A8</Color>
-    <SolidColorBrush x:Key="StatusOkText" Color="{StaticResource StatusOkTextColor}"/>
-
-    <Color x:Key="StatusInfoBgColor">#0B2036</Color>
-    <SolidColorBrush x:Key="StatusInfoBg" Color="{StaticResource StatusInfoBgColor}"/>
-    <Color x:Key="StatusInfoBorderColor">#3D86E8</Color>
-    <SolidColorBrush x:Key="StatusInfoBorder" Color="{StaticResource StatusInfoBorderColor}"/>
-    <Color x:Key="StatusInfoTextColor">#9CC8FF</Color>
-    <SolidColorBrush x:Key="StatusInfoText" Color="{StaticResource StatusInfoTextColor}"/>
-
-    <Color x:Key="StatusAvisoBgColor">#2A1E08</Color>
-    <SolidColorBrush x:Key="StatusAvisoBg" Color="{StaticResource StatusAvisoBgColor}"/>
-    <Color x:Key="StatusAvisoBorderColor">#D18F12</Color>
-    <SolidColorBrush x:Key="StatusAvisoBorder" Color="{StaticResource StatusAvisoBorderColor}"/>
-    <Color x:Key="StatusAvisoTextColor">#F6C15C</Color>
-    <SolidColorBrush x:Key="StatusAvisoText" Color="{StaticResource StatusAvisoTextColor}"/>
-
-    <Color x:Key="StatusPerigoBgColor">#331219</Color>
-    <SolidColorBrush x:Key="StatusPerigoBg" Color="{StaticResource StatusPerigoBgColor}"/>
-    <Color x:Key="StatusPerigoBorderColor">#C83A45</Color>
-    <SolidColorBrush x:Key="StatusPerigoBorder" Color="{StaticResource StatusPerigoBorderColor}"/>
-    <Color x:Key="StatusPerigoTextColor">#FFA3AC</Color>
-    <SolidColorBrush x:Key="StatusPerigoText" Color="{StaticResource StatusPerigoTextColor}"/>
-
-    <Color x:Key="StatusNeutroBgColor">#172531</Color>
-    <SolidColorBrush x:Key="StatusNeutroBg" Color="{StaticResource StatusNeutroBgColor}"/>
-    <Color x:Key="StatusNeutroBorderColor">#3E5566</Color>
-    <SolidColorBrush x:Key="StatusNeutroBorder" Color="{StaticResource StatusNeutroBorderColor}"/>
-    <Color x:Key="StatusNeutroTextColor">#C0CED8</Color>
-    <SolidColorBrush x:Key="StatusNeutroText" Color="{StaticResource StatusNeutroTextColor}"/>
-
-    <!-- ================= Tabela / listas ================= -->
-    <Color x:Key="RowDividerColor">#132632</Color>
-    <SolidColorBrush x:Key="RowDivider" Color="{StaticResource RowDividerColor}"/>
-
-    <Color x:Key="RowHoverColor">#102029</Color>
-    <SolidColorBrush x:Key="RowHover" Color="{StaticResource RowHoverColor}"/>
-
-
-    <Color x:Key="TableFooterBgColor">#0A161F</Color>
-    <SolidColorBrush x:Key="TableFooterBg" Color="{StaticResource TableFooterBgColor}"/>
-
-    <Color x:Key="DialogScrimColor">#B3030A0F</Color>
-    <SolidColorBrush x:Key="DialogScrim" Color="{StaticResource DialogScrimColor}"/>
-
-    <!-- Tingimento de linha por status — mais sutil que o fundo do badge (evita que a
-         maioria das linhas OK vire um bloco só de cor); OK é transparente de propósito. -->
-    <Color x:Key="StatusOkRowTintColor">#00000000</Color>
-    <SolidColorBrush x:Key="StatusOkRowTint" Color="{StaticResource StatusOkRowTintColor}"/>
-
-    <Color x:Key="StatusInfoRowTintColor">#0B1B2A</Color>
-    <SolidColorBrush x:Key="StatusInfoRowTint" Color="{StaticResource StatusInfoRowTintColor}"/>
-
-    <Color x:Key="StatusAvisoRowTintColor">#1A1710</Color>
-    <SolidColorBrush x:Key="StatusAvisoRowTint" Color="{StaticResource StatusAvisoRowTintColor}"/>
-
-    <Color x:Key="StatusPerigoRowTintColor">#1F1219</Color>
-    <SolidColorBrush x:Key="StatusPerigoRowTint" Color="{StaticResource StatusPerigoRowTintColor}"/>
-
-    <Color x:Key="StatusNeutroRowTintColor">#0E1A23</Color>
-    <SolidColorBrush x:Key="StatusNeutroRowTint" Color="{StaticResource StatusNeutroRowTintColor}"/>
-
-    <!-- ================= Séries de gráfico (composição do patrimônio) ================= -->
-    <!-- Família da logo, separadas pela luminosidade: teal claro, teal profundo e ardósia. -->
-    <SolidColorBrush x:Key="Serie1" Color="#5CE0C6"/>
-    <SolidColorBrush x:Key="Serie2" Color="#1E9C8C"/>
-    <SolidColorBrush x:Key="Serie3" Color="#8EA4B0"/>
-    <SolidColorBrush x:Key="TrilhoBarra" Color="#152836"/>
-
-    <!-- ================= Menu lateral ================= -->
-    <Color x:Key="SidebarIconNormalColor">#6F8794</Color>
-    <SolidColorBrush x:Key="SidebarIconNormal" Color="{StaticResource SidebarIconNormalColor}"/>
-    <SolidColorBrush x:Key="SidebarIconSelected" Color="{StaticResource AccentPrimaryColor}"/>
-    <Color x:Key="SidebarIconMutedColor">#3E5566</Color>
-    <SolidColorBrush x:Key="SidebarIconMuted" Color="{StaticResource SidebarIconMutedColor}"/>
-
-    <!-- ================= Barra de título ================= -->
-    <SolidColorBrush x:Key="TitleBarGlyph" Color="{StaticResource TextSecondaryColor}"/>
-    <SolidColorBrush x:Key="TitleBarButtonHoverBg" Color="{StaticResource BgSurface1Color}"/>
-    <SolidColorBrush x:Key="TitleBarCloseHoverBg" Color="{StaticResource ButtonDangerBorderColor}"/>
-    <SolidColorBrush x:Key="TitleBarCloseHoverGlyph" Color="{StaticResource TextTitleColor}"/>
-
-    <!-- ================= Efeitos ================= -->
-    <!-- Bordas comunicam elevação; o halo de foco e a sombra dos menus suspensos são as exceções. -->
-    <DropShadowEffect x:Key="FocusHalo" Color="{StaticResource AccentPrimaryColor}" Opacity="0.35" BlurRadius="6" ShadowDepth="0"/>
-    <DropShadowEffect x:Key="SombraSuspensa" Color="#000000" Opacity="0.45" BlurRadius="18" ShadowDepth="4" Direction="270"/>
+    <!-- ================= Efeitos (sai) ================= -->
+    <DropShadowEffect x:Key="SombraSuspensa" Color="#000000" Opacity="0.35" BlurRadius="24" ShadowDepth="8" Direction="270"/>
 
     <!-- ================= Densidade da tabela ================= -->
     <!-- Confortável (padrão). AparenciaApoio troca estas duas chaves em runtime para Compacta. -->

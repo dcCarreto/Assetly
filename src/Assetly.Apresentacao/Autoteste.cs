@@ -76,6 +76,7 @@ internal static class Autoteste
             Etapa("Telas (todos os módulos e abas)", () => DesenharTelas(contexto, pastaTelas));
             Etapa($"Telas na largura mínima ({LarguraMinima}×{AlturaMinima})",
                 () => DesenharTelas(contexto, Subpasta(pastaTelas, "largura-minima"), formularios: false, LarguraMinima, AlturaMinima));
+            Etapa("Ícones (Temas/Icones.xaml)", () => DesenharIcones(pastaTelas));
             Etapa("Seções de Configurações e Backup (cada uma em janela)", () =>
             {
                 var paginas = Subpasta(pastaTelas, "paginas-inteiras");
@@ -370,6 +371,31 @@ internal static class Autoteste
         }
 
         return null;
+    }
+
+    /// <summary>Folha com todos os ícones Lucide (nome embaixo), para conferir a conversão dos SVGs.</summary>
+    private static string DesenharIcones(string? pastaTelas)
+    {
+        static IEnumerable<string> Chaves(ResourceDictionary d) =>
+            d.Keys.OfType<string>().Where(k => k.StartsWith("icon-", StringComparison.Ordinal)).Concat(d.MergedDictionaries.SelectMany(Chaves));
+
+        var nomes = Chaves(Application.Current.Resources).Select(k => k["icon-".Length..]).Order(StringComparer.Ordinal).ToList();
+        var grade = new WrapPanel { Margin = new Thickness(16) };
+        foreach (var nome in nomes)
+        {
+            var legenda = new TextBlock { Text = nome, FontSize = 10, Foreground = (Brush)Application.Current.Resources["Text3"], HorizontalAlignment = HorizontalAlignment.Center };
+            var icone = Icone.Criar(nome, 22);
+            icone.HorizontalAlignment = HorizontalAlignment.Center;
+            grade.Children.Add(new StackPanel { Width = 116, Margin = new Thickness(0, 0, 0, 14), Children = { icone, legenda } });
+        }
+
+        if (pastaTelas is not null)
+        {
+            Directory.CreateDirectory(pastaTelas);
+            DesenharJanela(new Window { Width = 960, Background = (Brush)Application.Current.Resources["Ink1"], Content = grade }, pastaTelas, "icones");
+        }
+
+        return nomes.Count > 0 ? $"{nomes.Count} ícones" : throw new InvalidOperationException("nenhum ícone em Temas/Icones.xaml");
     }
 
     private static void DesenharJanela(Window janela, string? pastaTelas, string nome)

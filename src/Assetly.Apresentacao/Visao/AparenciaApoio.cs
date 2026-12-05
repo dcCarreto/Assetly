@@ -26,11 +26,11 @@ internal static class AparenciaApoio
         var paleta = ObterPaletaAccent(corDestaque);
         var recursos = Application.Current.Resources;
         recursos["AccentPrimary"] = new SolidColorBrush(paleta.Principal);
-        recursos["AccentPrimaryHalo"] = new SolidColorBrush(Color.FromArgb(0x33, paleta.Principal.R, paleta.Principal.G, paleta.Principal.B));
-        recursos["AccentSoft"] = new SolidColorBrush(Color.FromArgb(0x1F, paleta.Principal.R, paleta.Principal.G, paleta.Principal.B));
+        recursos["AccentPrimaryHalo"] = new SolidColorBrush(Color.FromArgb(0x2E, paleta.Principal.R, paleta.Principal.G, paleta.Principal.B));
+        recursos["AccentSoft"] = new SolidColorBrush(Color.FromArgb(0x1A, paleta.Principal.R, paleta.Principal.G, paleta.Principal.B));
         recursos["SidebarIconSelected"] = new SolidColorBrush(paleta.Principal);
         recursos["InputFocusBorder"] = new SolidColorBrush(paleta.Principal);
-        recursos["FocusHalo"] = new DropShadowEffect { Color = paleta.Principal, Opacity = 0.35, BlurRadius = 6, ShadowDepth = 0 };
+        recursos["FocusHalo"] = new DropShadowEffect { Color = paleta.Principal, Opacity = 0.18, BlurRadius = 6, ShadowDepth = 0 };
         recursos["ButtonPrimaryText"] = new SolidColorBrush(paleta.TextoBotao);
         recursos["PrimaryButtonGradient"] = Gradiente(paleta.Normal);
         recursos["PrimaryButtonHoverGradient"] = Gradiente(paleta.Hover);
@@ -55,7 +55,7 @@ internal static class AparenciaApoio
         CorDestaque.Violeta => new(Cor("#A78BFA"), Cor("#1E0B4B"), ("#B9A2FB", "#9A7AF7"), ("#CDBDFD", "#B09AFA"), ("#8B6CF0", "#7656E6")),
         CorDestaque.Verde => new(Cor("#A3E635"), Cor("#1A2E05"), ("#B5EC55", "#98DB2C"), ("#C9F27F", "#AEE64A"), ("#84CC16", "#71B111")),
         CorDestaque.Ambar => new(Cor("#FB923C"), Cor("#3A1204"), ("#FCA15A", "#F98A2E"), ("#FDBA74", "#FB9C4C"), ("#EA7A1E", "#D96A12")),
-        _ => new(Cor("#5CE0C6"), Cor("#03201B"), ("#6BE5CD", "#44D2B8"), ("#90EDCD", "#5CE0C6"), ("#34C9AE", "#1FAF98"))
+        _ => new(Cor("#5CE0C6"), Cor("#04221D"), ("#5CE0C6", "#5CE0C6"), ("#90EDCD", "#90EDCD"), ("#5CE0C6", "#5CE0C6")) // Teal, OnTeal e TealHover de Tokens.xaml
     };
 
     private static Color Cor(string hex) => (Color)ColorConverter.ConvertFromString(hex)!;

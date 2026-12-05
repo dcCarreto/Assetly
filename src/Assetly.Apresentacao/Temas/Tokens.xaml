@@ -1,0 +1,154 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Tokens do redesenho (handoff/Tokens.xaml + ESPECIFICACAO.md §2). Fonte da verdade de cor, fonte, raio e medida:
+         nenhuma cor fora daqui. Convenção da casa: XColor = Color, X = pincel. Os tamanhos de fonte levam o prefixo
+         FontSize para não colidir com as famílias FontUi/FontDisplay. -->
+
+    <!-- ================= Tinta ================= -->
+    <Color x:Key="Ink0Color">#050D13</Color>        <!-- barra lateral -->
+    <Color x:Key="Ink1Color">#08141C</Color>        <!-- fundo do conteúdo -->
+    <Color x:Key="Ink2Color">#0C1A24</Color>        <!-- cards, tabelas -->
+    <Color x:Key="Ink3Color">#0E1D28</Color>        <!-- modais -->
+    <Color x:Key="Ink4Color">#11222E</Color>        <!-- hover, campo elevado, menu, toast -->
+    <Color x:Key="Ink5Color">#132634</Color>        <!-- trilho de barra, tile de ícone -->
+    <Color x:Key="FieldBgColor">#0B1822</Color>     <!-- fundo de campo -->
+    <Color x:Key="LineColor">#172B38</Color>        <!-- borda de card, divisória -->
+    <Color x:Key="LineStrongColor">#1E3546</Color>  <!-- borda de controle -->
+    <Color x:Key="LineHoverColor">#2A4556</Color>   <!-- borda de controle no hover -->
+    <Color x:Key="LineSoftColor">#12232E</Color>    <!-- divisória interna de lista -->
+    <SolidColorBrush x:Key="Ink0" Color="{StaticResource Ink0Color}"/>
+    <SolidColorBrush x:Key="Ink1" Color="{StaticResource Ink1Color}"/>
+    <SolidColorBrush x:Key="Ink2" Color="{StaticResource Ink2Color}"/>
+    <SolidColorBrush x:Key="Ink3" Color="{StaticResource Ink3Color}"/>
+    <SolidColorBrush x:Key="Ink4" Color="{StaticResource Ink4Color}"/>
+    <SolidColorBrush x:Key="Ink5" Color="{StaticResource Ink5Color}"/>
+    <SolidColorBrush x:Key="FieldBg" Color="{StaticResource FieldBgColor}"/>
+    <SolidColorBrush x:Key="Line" Color="{StaticResource LineColor}"/>
+    <SolidColorBrush x:Key="LineStrong" Color="{StaticResource LineStrongColor}"/>
+    <SolidColorBrush x:Key="LineHover" Color="{StaticResource LineHoverColor}"/>
+    <SolidColorBrush x:Key="LineSoft" Color="{StaticResource LineSoftColor}"/>
+
+    <!-- ================= Texto ================= -->
+    <Color x:Key="Text1Color">#E6EFF1</Color>       <!-- títulos e valores -->
+    <Color x:Key="TextMidColor">#C4D3D7</Color>     <!-- texto intermediário -->
+    <Color x:Key="Text2Color">#9DB2B9</Color>       <!-- rótulos, subtítulos, ícones -->
+    <Color x:Key="Text3Color">#6F8791</Color>       <!-- cabeçalho de tabela, dica -->
+    <SolidColorBrush x:Key="Text1" Color="{StaticResource Text1Color}"/>
+    <SolidColorBrush x:Key="TextMid" Color="{StaticResource TextMidColor}"/>
+    <SolidColorBrush x:Key="Text2" Color="{StaticResource Text2Color}"/>
+    <SolidColorBrush x:Key="Text3" Color="{StaticResource Text3Color}"/>
+
+    <!-- ================= Marca (teal da logo; o amarelo #FCD55F fica só na logo) ================= -->
+    <Color x:Key="TealColor">#5CE0C6</Color>        <!-- ação primária, seleção, foco -->
+    <Color x:Key="TealHoverColor">#90EDCD</Color>
+    <Color x:Key="TealDeepColor">#129C8F</Color>
+    <Color x:Key="OnTealColor">#04221D</Color>      <!-- texto sobre teal -->
+    <Color x:Key="TealSoftColor">#1A5CE0C6</Color>  <!-- 10%: item ativo, chip ativo -->
+    <Color x:Key="TealHaloColor">#2E5CE0C6</Color>  <!-- 18%: halo de foco do campo -->
+    <Color x:Key="TealEdgeColor">#735CE0C6</Color>  <!-- 45%: borda do chip ativo -->
+    <SolidColorBrush x:Key="Teal" Color="{StaticResource TealColor}"/>
+    <SolidColorBrush x:Key="TealHover" Color="{StaticResource TealHoverColor}"/>
+    <SolidColorBrush x:Key="TealDeep" Color="{StaticResource TealDeepColor}"/>
+    <SolidColorBrush x:Key="OnTeal" Color="{StaticResource OnTealColor}"/>
+    <SolidColorBrush x:Key="TealSoft" Color="{StaticResource TealSoftColor}"/>
+    <SolidColorBrush x:Key="TealHalo" Color="{StaticResource TealHaloColor}"/>
+    <SolidColorBrush x:Key="TealEdge" Color="{StaticResource TealEdgeColor}"/>
+    <LinearGradientBrush x:Key="TealGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#90EDCD" Offset="0"/>
+        <GradientStop Color="#129C8F" Offset="1"/>
+    </LinearGradientBrush>
+
+    <!-- Botão desabilitado -->
+    <Color x:Key="DisabledBgColor">#1A3142</Color>
+    <Color x:Key="DisabledTextColor">#5C7480</Color>
+    <SolidColorBrush x:Key="DisabledBg" Color="{StaticResource DisabledBgColor}"/>
+    <SolidColorBrush x:Key="DisabledText" Color="{StaticResource DisabledTextColor}"/>
+
+    <!-- ================= Status: o único uso de cor com significado =================
+         Badge = fundo suave (a mesma cor a 12%; neutro a 10%) + texto colorido + ponto de 6 px. -->
+    <Color x:Key="StatusVencidoColor">#F27C7C</Color>      <!-- passou do prazo / exige ação -->
+    <Color x:Key="StatusVencidoTextColor">#F7A1A1</Color>
+    <Color x:Key="StatusEmBreveColor">#F0B062</Color>      <!-- dentro da janela de aviso; cadastro incompleto -->
+    <Color x:Key="StatusEmDiaColor">#74D39A</Color>        <!-- tudo certo; resultado positivo -->
+    <Color x:Key="StatusInfoColor">#79A8F7</Color>         <!-- previsto, agendado, em manutenção -->
+    <Color x:Key="StatusNeutroColor">#9DB2B9</Color>       <!-- arquivado, descartado, cancelado (linha a 62%) -->
+    <Color x:Key="StatusVencidoBgColor">#1FF27C7C</Color>
+    <Color x:Key="StatusEmBreveBgColor">#1FF0B062</Color>
+    <Color x:Key="StatusEmDiaBgColor">#1F74D39A</Color>
+    <Color x:Key="StatusInfoBgColor">#1F79A8F7</Color>
+    <Color x:Key="StatusNeutroBgColor">#1A9DB2B9</Color>
+    <Color x:Key="StatusVencidoFaixaColor">#14F27C7C</Color>  <!-- 8%: faixa de aviso (backup) -->
+    <Color x:Key="StatusVencidoHoverColor">#1AF27C7C</Color>  <!-- 10%: hover do botão destrutivo -->
+    <SolidColorBrush x:Key="StatusVencido" Color="{StaticResource StatusVencidoColor}"/>
+    <SolidColorBrush x:Key="StatusVencidoText" Color="{StaticResource StatusVencidoTextColor}"/>
+    <SolidColorBrush x:Key="StatusEmBreve" Color="{StaticResource StatusEmBreveColor}"/>
+    <SolidColorBrush x:Key="StatusEmDia" Color="{StaticResource StatusEmDiaColor}"/>
+    <SolidColorBrush x:Key="StatusInfo" Color="{StaticResource StatusInfoColor}"/>
+    <SolidColorBrush x:Key="StatusNeutro" Color="{StaticResource StatusNeutroColor}"/>
+    <SolidColorBrush x:Key="StatusVencidoBg" Color="{StaticResource StatusVencidoBgColor}"/>
+    <SolidColorBrush x:Key="StatusEmBreveBg" Color="{StaticResource StatusEmBreveBgColor}"/>
+    <SolidColorBrush x:Key="StatusEmDiaBg" Color="{StaticResource StatusEmDiaBgColor}"/>
+    <SolidColorBrush x:Key="StatusInfoBg" Color="{StaticResource StatusInfoBgColor}"/>
+    <SolidColorBrush x:Key="StatusNeutroBg" Color="{StaticResource StatusNeutroBgColor}"/>
+    <SolidColorBrush x:Key="StatusVencidoFaixa" Color="{StaticResource StatusVencidoFaixaColor}"/>
+    <SolidColorBrush x:Key="StatusVencidoHover" Color="{StaticResource StatusVencidoHoverColor}"/>
+    <sys:Double x:Key="OpacidadeArquivado">0.62</sys:Double>
+
+    <!-- ================= Gráficos ================= -->
+    <!-- Receita = Série 1; despesa = SerieDespesa (nunca vermelho); resultado negativo = StatusVencido abaixo do zero. -->
+    <Color x:Key="Serie1Color">#5CE0C6</Color>
+    <Color x:Key="Serie2Color">#79A8F7</Color>
+    <Color x:Key="Serie3Color">#B49CF5</Color>
+    <Color x:Key="Serie4Color">#D9B67A</Color>
+    <Color x:Key="Serie5Color">#E58FB0</Color>
+    <Color x:Key="SerieDespesaColor">#8FA3AD</Color>
+    <SolidColorBrush x:Key="Serie1" Color="{StaticResource Serie1Color}"/>
+    <SolidColorBrush x:Key="Serie2" Color="{StaticResource Serie2Color}"/>
+    <SolidColorBrush x:Key="Serie3" Color="{StaticResource Serie3Color}"/>
+    <SolidColorBrush x:Key="Serie4" Color="{StaticResource Serie4Color}"/>
+    <SolidColorBrush x:Key="Serie5" Color="{StaticResource Serie5Color}"/>
+    <SolidColorBrush x:Key="SerieDespesa" Color="{StaticResource SerieDespesaColor}"/>
+
+    <!-- ================= Elevação ================= -->
+    <!-- 0 = card (Ink2 + borda Line) · 1 = menu e toast (Ink4, borda LineStrong) · 2 = modal (Ink3 sobre o véu). -->
+    <Color x:Key="ScrimColor">#B803080C</Color>     <!-- rgba(3,8,12,.72) -->
+    <SolidColorBrush x:Key="Scrim" Color="{StaticResource ScrimColor}"/>
+    <DropShadowEffect x:Key="ElevacaoMenu" Color="#000000" Opacity="0.35" BlurRadius="24" ShadowDepth="8" Direction="270"/>
+    <DropShadowEffect x:Key="ElevacaoModal" Color="#000000" Opacity="0.55" BlurRadius="64" ShadowDepth="24" Direction="270"/>
+
+    <!-- ================= Tipografia: Geist / Geist Mono embarcadas (OFL, Fontes/OFL.txt) ================= -->
+    <!-- Geist Mono só em placa, RENAVAM, chassi, chave NF-e, etiqueta e atalhos. Valores: algarismos tabulares. -->
+    <FontFamily x:Key="FontUi">pack://application:,,,/Fontes/#Geist</FontFamily>
+    <FontFamily x:Key="FontDisplay">pack://application:,,,/Fontes/#Geist</FontFamily>
+    <FontFamily x:Key="FontMono">pack://application:,,,/Fontes/#Geist Mono</FontFamily>
+    <sys:Double x:Key="FontSizeHero">44</sys:Double>       <!-- 600, −2,5% -->
+    <sys:Double x:Key="FontSizeDisplay">32</sys:Double>    <!-- 600, −2% -->
+    <sys:Double x:Key="FontSizePageTitle">26</sys:Double>  <!-- 600, −1,5% -->
+    <sys:Double x:Key="FontSizeCardTitle">17</sys:Double>  <!-- 600 -->
+    <sys:Double x:Key="FontSizeBody">14</sys:Double>       <!-- 400–500: corpo, lista -->
+    <sys:Double x:Key="FontSizeLabel">13</sys:Double>      <!-- subtítulo, rótulo de campo, botão -->
+    <sys:Double x:Key="FontSizeCaption">12</sys:Double>    <!-- cabeçalho de tabela, ajuda -->
+
+    <!-- ================= Raios ================= -->
+    <CornerRadius x:Key="RadiusBadge">4</CornerRadius>
+    <CornerRadius x:Key="RadiusControl">8</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">12</CornerRadius>
+    <CornerRadius x:Key="RadiusModal">16</CornerRadius>
+
+    <!-- ================= Espaço (grade de 4) e medidas ================= -->
+    <Thickness x:Key="PagePadding">32,28,32,32</Thickness>
+    <Thickness x:Key="CardPadding">24,20,24,20</Thickness>
+    <sys:Double x:Key="GapCards">20</sys:Double>
+    <sys:Double x:Key="RowComfortable">56</sys:Double>
+    <sys:Double x:Key="RowCompact">40</sys:Double>
+    <sys:Double x:Key="TableHeaderHeight">40</sys:Double>
+    <sys:Double x:Key="ControlHeight">36</sys:Double>
+    <sys:Double x:Key="FieldHeight">38</sys:Double>
+    <sys:Double x:Key="ChipHeight">30</sys:Double>
+    <sys:Double x:Key="SidebarWidth">232</sys:Double>
+    <sys:Double x:Key="SidebarRailWidth">64</sys:Double>
+    <sys:Double x:Key="SidebarRailBreakpoint">1180</sys:Double>
+
+</ResourceDictionary>
