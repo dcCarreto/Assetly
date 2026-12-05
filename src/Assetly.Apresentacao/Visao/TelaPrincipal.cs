@@ -310,7 +310,7 @@ internal sealed class TelaPrincipal
         _raizComScrim.Children.Add(CriarPainelEspera(recursos));
     }
 
-    /// <summary>Toast no rodapé logo depois de uma exclusão: "Movido para a lixeira: ... · Desfazer · Ctrl Z". Some sozinho;
+    /// <summary>Toast no rodapé logo depois de uma exclusão: "Garantia: ... foi para a lixeira · Desfazer · Ctrl Z". Some sozinho;
     /// Ctrl+Z e a Lixeira continuam desfazendo depois.</summary>
     private Border CriarAvisoDesfazer()
     {
@@ -329,7 +329,7 @@ internal sealed class TelaPrincipal
         ExclusaoApoio.AoExcluir = (descricao, lote) =>
         {
             _ultimoLote = lote;
-            _textoDesfazer.Text = $"Movido para a lixeira: {descricao}";
+            _textoDesfazer.Text = $"{descricao} foi para a lixeira";
             _avisoDesfazer.Visibility = Visibility.Visible;
             _tempoDesfazer.Stop();
             _tempoDesfazer.Start();
