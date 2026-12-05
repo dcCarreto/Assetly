@@ -153,7 +153,7 @@ internal sealed class TelaPrincipal
             _bens, new ModuloGarantias(_contexto), new ModuloManutencoes(_contexto), new ModuloDocumentos(_contexto)));
         _modulos.Add(ModulosVeiculoImovel.Automoveis(_contexto));
         _modulos.Add(ModulosVeiculoImovel.Imoveis(_contexto));
-        _modulos.Add(ModuloFinancas.Criar(_contexto));
+        _modulos.Add(ModuloFinancas.Criar(_contexto, IrPara));
         _modulos.Add(ModuloInvestimentos.Criar(_contexto));
         _modulos.Add(new ModuloComAbas("Saúde", "Compromissos, gastos e convênios", () => compromissos.Contador,
             compromissos, new ModuloGastosSaude(_contexto), new ModuloSaude(_contexto)));

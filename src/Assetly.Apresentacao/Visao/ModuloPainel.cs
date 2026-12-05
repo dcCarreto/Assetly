@@ -10,6 +10,7 @@ using Assetly.Dominio.Bem;
 using Assetly.Dominio.Garantia;
 using Assetly.Dominio.Manutencao;
 using Assetly.Dominio.Saude;
+using static Assetly.Apresentacao.Visao.CartaoApoio;
 using static Assetly.Apresentacao.Visao.ContextoApoio;
 
 namespace Assetly.Apresentacao.Visao;
@@ -28,7 +29,6 @@ internal sealed class ModuloPainel : IModulo
     private const int VencidosNoPainel = 6;
     private const int ProximosNoPainel = 3;
 
-    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
 
     private readonly ContextoAplicacao _contexto;
     private readonly Action<string> _irPara;
@@ -771,34 +771,6 @@ internal sealed class ModuloPainel : IModulo
         { } data when data <= hoje.AddDays(7) => 1,
         { } data when data <= hoje.AddDays(30) => 2,
         _ => 3
-    };
-
-    private static ResourceDictionary Recursos => Application.Current.Resources;
-
-    private static Brush Pincel(string chave) => (Brush)Recursos[chave];
-
-    private static TextBlock Texto(string texto, double tamanho, string cor, FontWeight? peso = null) => new()
-    {
-        Text = texto,
-        FontSize = tamanho,
-        Foreground = Pincel(cor),
-        FontWeight = peso ?? FontWeights.Normal
-    };
-
-    private static string Inteiro(decimal valor) => valor < 0 ? "− " + Formatador.Reais(-valor) : Formatador.Reais(valor);
-
-    private static string Centavos(decimal valor) => valor.ToString("C2", PtBr);
-
-    private static string Quantos(int n, string singular, string plural) => $"{n} {(n == 1 ? singular : plural)}";
-
-    /// <summary>Card do Painel: Tinta 2, borda Linha, raio 12.</summary>
-    private static Border Card(Thickness espaco) => new()
-    {
-        Background = Pincel("Ink2"),
-        BorderBrush = Pincel("Line"),
-        BorderThickness = new Thickness(1),
-        CornerRadius = (CornerRadius)Recursos["RadiusCard"],
-        Padding = espaco
     };
 
     /// <summary>"Ver patrimônio →" em teal: leva à tela dona do número.</summary>

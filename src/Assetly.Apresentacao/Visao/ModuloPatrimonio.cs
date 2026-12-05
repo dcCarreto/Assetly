@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Assetly.Aplicacao.CasoDeUso;
 using Assetly.Aplicacao.Financeiro;
+using static Assetly.Apresentacao.Visao.CartaoApoio;
 using static Assetly.Apresentacao.Visao.ContextoApoio;
 
 namespace Assetly.Apresentacao.Visao;
@@ -16,7 +17,6 @@ namespace Assetly.Apresentacao.Visao;
 /// </summary>
 internal sealed class ModuloPatrimonio : IModulo
 {
-    private static readonly CultureInfo PtBr = CultureInfo.GetCultureInfo("pt-BR");
     private const double LarguraDuasColunas = 932;
 
     private readonly ContextoAplicacao _contexto;
@@ -350,14 +350,14 @@ internal sealed class ModuloPatrimonio : IModulo
             grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
             var resta = Math.Min(1m, grupo.PercentualQueResta);
-            var nome = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Texto(Formatador.TextoEnum(tipo), 14, "Text1"), Texto(Quantos(grupo.Quantidade), 12, "Text3") } };
+            var nome = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Texto(Formatador.TextoEnum(tipo), 14, "Text1"), Texto(Quantos(grupo.Quantidade, "bem", "bens"), 12, "Text3") } };
             var barra = new StackPanel
             {
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(12, 0, 12, 0),
                 Children =
                 {
-                    Barra(8, (double)resta, "Teal"),
+                    Barra(8, (double)resta, Pincel("Teal")),
                     Margem(Texto($"{resta.ToString("P0", PtBr)} de {Inteiro(grupo.ValorCompra)}", 11, "Text2"), new Thickness(0, 4, 0, 0))
                 }
             };
@@ -381,19 +381,6 @@ internal sealed class ModuloPatrimonio : IModulo
         }
 
         return lista;
-    }
-
-    /// <summary>Trilho Tinta 5 com o preenchimento na fração dada (raio = metade da altura).</summary>
-    private static Grid Barra(double altura, double fracao, string cor)
-    {
-        var grade = new Grid { Height = altura };
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0, fracao), GridUnitType.Star) });
-        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(0, 1 - fracao), GridUnitType.Star) });
-        var trilho = new Border { Background = Pincel("Ink5"), CornerRadius = new CornerRadius(altura / 2) };
-        Grid.SetColumnSpan(trilho, 2);
-        grade.Children.Add(trilho);
-        grade.Children.Add(new Border { Background = Pincel(cor), CornerRadius = new CornerRadius(altura / 2) });
-        return grade;
     }
 
     private UIElement Maiores(IReadOnlyList<ItemPatrimonio> itens)
@@ -423,7 +410,7 @@ internal sealed class ModuloPatrimonio : IModulo
             percentual.Width = 34;
             percentual.Margin = new Thickness(8, 0, 0, 0);
             DockPanel.SetDock(percentual, Dock.Right);
-            var mini = Barra(4, (double)resta, "Text3");
+            var mini = Barra(4, (double)resta, Pincel("Text3"));
             var meio = new DockPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Children = { percentual, mini } };
             var valor = Direita(Texto(Inteiro(item.ValorAtual), 14, "Text1", FontWeights.Medium));
             valor.VerticalAlignment = VerticalAlignment.Center;
@@ -462,7 +449,7 @@ internal sealed class ModuloPatrimonio : IModulo
 
             var amostra = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(2), Background = cor, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
             var nome = Texto(casa ? "Bens da casa" : grupo.Rotulo, 14, "Text1");
-            nome.Inlines.Add(new System.Windows.Documents.Run($" · {Quantos(grupo.Quantidade)}") { Foreground = Pincel("Text3") });
+            nome.Inlines.Add(new System.Windows.Documents.Run($" · {Quantos(grupo.Quantidade, "bem", "bens")}") { Foreground = Pincel("Text3") });
             nome.TextTrimming = TextTrimming.CharacterEllipsis;
             var percentual = Direita(Texto((grupo.ValorAtual / total).ToString("P0", PtBr), 14, "Text2"));
             percentual.Width = 46;
@@ -485,52 +472,7 @@ internal sealed class ModuloPatrimonio : IModulo
 
     // ------------------------------------------------------------------ apoio
 
-    private static ResourceDictionary Recursos => Application.Current.Resources;
-
-    private static Brush Pincel(string chave) => (Brush)Recursos[chave];
-
-    private static TextBlock Texto(string texto, double tamanho, string cor, FontWeight? peso = null) => new()
-    {
-        Text = texto,
-        FontSize = tamanho,
-        Foreground = Pincel(cor),
-        FontWeight = peso ?? FontWeights.Normal
-    };
-
-    private static T Margem<T>(T elemento, Thickness margem) where T : FrameworkElement
-    {
-        elemento.Margin = margem;
-        return elemento;
-    }
-
-    /// <summary>Valor grande que encolhe em vez de cortar quando a coluna fica estreita.</summary>
-    private static Viewbox Encolher(TextBlock texto) =>
-        new() { Child = texto, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left };
-
-    private static TextBlock Direita(TextBlock texto)
-    {
-        texto.HorizontalAlignment = HorizontalAlignment.Right;
-        texto.TextAlignment = TextAlignment.Right;
-        return texto;
-    }
-
     private static Border Amostra(string cor) => new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(2), Background = Pincel(cor) };
-
-    private static string Inteiro(decimal valor) => valor < 0 ? "− " + Formatador.Reais(-valor) : Formatador.Reais(valor);
-
-    private static string Quantos(int n) => n == 1 ? "1 bem" : $"{n} bens";
-
-    private static TextBlock Vazio(string texto) => new() { Text = texto, TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Pincel("Text2") };
-
-    /// <summary>Card da tela: Tinta 2, borda Linha, raio 12.</summary>
-    private static Border Card(Thickness espaco) => new()
-    {
-        Background = Pincel("Ink2"),
-        BorderBrush = Pincel("Line"),
-        BorderThickness = new Thickness(1),
-        CornerRadius = (CornerRadius)Recursos["RadiusCard"],
-        Padding = espaco
-    };
 
     /// <summary>Título 17/600 e a legenda 13 em Texto 2 em cima do conteúdo.</summary>
     private static StackPanel Bloco(string titulo, string legenda, UIElement corpo) => new()
@@ -543,19 +485,6 @@ internal sealed class ModuloPatrimonio : IModulo
         }
     };
 
-    /// <summary>Link teal que leva à tela dona do número.</summary>
-    private Button Link(string texto, string destino)
-    {
-        var botao = new Button
-        {
-            Style = (Style)Recursos["BotaoTextoStyle"],
-            Padding = new Thickness(0),
-            Height = 20,
-            VerticalAlignment = VerticalAlignment.Center,
-            Content = Texto(texto, 13, "Teal", FontWeights.Medium)
-        };
-        System.Windows.Automation.AutomationProperties.SetName(botao, texto);
-        botao.Click += (_, _) => AcoesApoio.ExecutarComTratamento(() => _irPara(destino));
-        return botao;
-    }
+    private Button Link(string texto, string destino) => CartaoApoio.Link(texto, () => _irPara(destino));
+
 }

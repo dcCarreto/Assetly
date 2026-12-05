@@ -20,4 +20,12 @@ public class PainelTests
     [InlineData(1_000, 9_000, 1_000, 11_000)]
     public void EixoDoPatrimonioCobreOsValoresComPassoRedondo(double menor, double maior, double minimo, double maximo) =>
         ModuloPatrimonio.Eixo((decimal)menor, (decimal)maior).ShouldBe(((decimal)minimo, (decimal)maximo));
+
+    /// <summary>Nota do gráfico de saldo em Finanças: só a palavra que identifica o lançamento.</summary>
+    [Theory]
+    [InlineData("Escola das crianças · mensal", "escola")]
+    [InlineData("IPVA (2/3)", "IPVA")]
+    [InlineData("Financiamento da moto 3/36", "financiamento")]
+    [InlineData("  ", "")]
+    public void NotaDoSaldoUsaAPrimeiraPalavra(string descricao, string esperado) => PaginaVisaoFinanceira.Palavra(descricao).ShouldBe(esperado);
 }
