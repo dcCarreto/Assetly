@@ -28,4 +28,16 @@ public class PainelTests
     [InlineData("Financiamento da moto 3/36", "financiamento")]
     [InlineData("  ", "")]
     public void NotaDoSaldoUsaAPrimeiraPalavra(string descricao, string esperado) => PaginaVisaoFinanceira.Palavra(descricao).ShouldBe(esperado);
+
+    /// <summary>Frase do fluxo de caixa: o protótipo lê "Abril e junho fecharam negativos: houve despesas sem receita registrada.
+    /// De janeiro a agosto não há salário lançado."</summary>
+    [Fact]
+    public void LeituraDoFluxoApontaMesesNegativosEOInicioSemReceita()
+    {
+        decimal[] despesas = [0, 0, 0, 1340, 0, 2850, 0, 0, 1084.30m, 3403.46m, 4893.56m, 3934.86m];
+        var fluxo = despesas.Select((d, i) => new Assetly.Aplicacao.Financeiro.FluxoMes(new DateOnly(2026, i + 1, 1), i >= 8 ? 6500 : 0, d)).ToList();
+
+        PaginaRelatoriosFinanceiros.LeituraFluxo(fluxo).ShouldBe("Abril e junho fecharam negativos: houve despesas sem receita registrada. De janeiro a agosto não há receita lançada.");
+        PaginaRelatoriosFinanceiros.LeituraFluxo(fluxo.Select(f => f with { Receitas = 0, Despesas = 0 }).ToList()).ShouldBe("Nada lançado no período.");
+    }
 }

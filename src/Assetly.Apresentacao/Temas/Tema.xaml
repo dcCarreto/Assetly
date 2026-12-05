@@ -338,6 +338,37 @@
         </Setter>
     </Style>
 
+    <!-- Seletor segmentado (Relatórios): opções de 30 px, raio 7, dentro de uma moldura Tinta 2 de raio 10 (ver PaginaRelatoriosFinanceiros);
+         a escolhida ganha fundo Tinta 5 e peso 600. -->
+    <Style x:Key="SegmentoStyle" TargetType="RadioButton">
+        <Setter Property="FontFamily" Value="{DynamicResource FontUi}"/>
+        <Setter Property="FontSize" Value="{DynamicResource FontSizeLabel}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Text2}"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoSimplesStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="fundo" Background="Transparent" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Text1}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="fundo" Property="Background" Value="{DynamicResource Ink5}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Text1}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Chip de filtro: 30 px, raio 8, 13 px. A contagem vem em outro TextBlock (cor por estado, ver FiltroTabela). -->
     <Style x:Key="ChipFilterStyle" TargetType="ToggleButton">
         <Setter Property="FontFamily" Value="{DynamicResource FontUi}"/>
