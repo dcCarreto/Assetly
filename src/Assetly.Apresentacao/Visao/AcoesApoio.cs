@@ -58,22 +58,27 @@ internal static class AcoesApoio
         return botao;
     }
 
-    /// <summary>Cartão ou texto clicável que não é botão: entra na ordem do Tab, mostra o anel de foco do teclado e abre
-    /// com Enter ou espaço, além do clique.</summary>
-    internal static void Clicavel(FrameworkElement elemento, Action acao)
+    /// <summary>Cartão ou texto clicável: devolve um botão sem aparência própria em volta dele, que entra na ordem do Tab,
+    /// mostra o anel de foco, abre com Enter ou espaço e aparece para o Narrador como botão com o nome do elemento.
+    /// Ponha o botão devolvido no lugar do elemento (margem, alinhamento e posição na grade passam para ele).</summary>
+    internal static Button Clicavel(FrameworkElement elemento, Action acao)
     {
-        elemento.Focusable = true;
-        elemento.FocusVisualStyle = (Style)Application.Current.Resources["FocoTecladoStyle"];
-        elemento.Cursor = Cursors.Hand;
-        elemento.MouseLeftButtonUp += (_, _) => ExecutarComTratamento(acao);
-        elemento.KeyDown += (_, e) =>
+        var botao = new Button
         {
-            if (e.Key is Key.Enter or Key.Space)
-            {
-                e.Handled = true;
-                ExecutarComTratamento(acao);
-            }
+            Style = (Style)Application.Current.Resources["BotaoCartaoStyle"],
+            Margin = elemento.Margin,
+            HorizontalAlignment = elemento.HorizontalAlignment,
+            VerticalAlignment = elemento.VerticalAlignment
         };
+        Grid.SetRow(botao, Grid.GetRow(elemento));
+        Grid.SetColumn(botao, Grid.GetColumn(elemento));
+        var nome = System.Windows.Automation.AutomationProperties.GetName(elemento);
+        System.Windows.Automation.AutomationProperties.SetName(botao, string.IsNullOrEmpty(nome) ? (elemento as TextBlock)?.Text ?? string.Empty : nome);
+        elemento.Margin = new Thickness(0);
+        elemento.Cursor = null;
+        botao.Content = elemento;
+        botao.Click += (_, _) => ExecutarComTratamento(acao);
+        return botao;
     }
 
     /// <summary>Estado "carregando" de um botão: troca o conteúdo pelo ícone girando + "Salvando" e desabilita; devolve

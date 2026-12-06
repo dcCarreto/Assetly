@@ -201,7 +201,7 @@ internal sealed class FiltroTabela<T> where T : class
         TabelaApoio.RecarregarTabela(_tabela, lista, _chave);
         _contagem.Text = $"{lista.Count} de {_mestre.Count} {Contados}";
         TabelaApoio.MostrarAvisoVazio(_tabela, _mestre.Count == 0 ? TextoSemRegistros
-            : lista.Count == 0 ? "Nada encontrado com este filtro ou busca. Volte ao primeiro filtro ou limpe a busca." : null);
+            : lista.Count == 0 ? "Nada encontrado com este filtro ou busca. Volte ao primeiro filtro ou limpe a busca." : null, _mestre.Count == 0);
         Aplicado?.Invoke(lista);
     }
 }

@@ -32,9 +32,7 @@ internal static class EstadosApoio
         if (textoAcao is not null && acao is not null)
         {
             var link = new TextBlock { Text = textoAcao, Style = (Style)Recursos["PanelLinkStyle"], FontSize = (double)Recursos["FontSizeCaption"], HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 8, 0, 0) };
-            AcoesApoio.Clicavel(link, acao);
-            System.Windows.Automation.AutomationProperties.SetName(link, textoAcao);
-            conteudo.Children.Add(link);
+            conteudo.Children.Add(AcoesApoio.Clicavel(link, acao));
         }
 
         // Border do WPF não tem traço tracejado: o retângulo atrás faz a moldura.

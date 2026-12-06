@@ -74,7 +74,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
                 Child = UiApoio.Coluna(1, nome, situacao)
             };
             AutomationProperties.SetName(item, titulo);
-            AcoesApoio.Clicavel(item, () =>
+            var botao = AcoesApoio.Clicavel(item, () =>
             {
                 foreach (var outra in entradas)
                 {
@@ -92,7 +92,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
                 situacao.Foreground = Pincel(cor);
             });
             entradas.Add(item);
-            indice.Children.Add(item);
+            indice.Children.Add(botao);
         }
 
         Entrada("Versão e atualizações", versao, EstadoVersao);

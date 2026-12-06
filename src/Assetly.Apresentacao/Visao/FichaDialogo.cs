@@ -384,11 +384,11 @@ internal static class FichaDialogo
             };
             cartao.MouseEnter += (_, _) => cartao.BorderBrush = (Brush)recursos[ligacao.Alerta ? "StatusVencido" : "Teal"];
             cartao.MouseLeave += (_, _) => cartao.BorderBrush = linhaPadrao;
-            AcoesApoio.Clicavel(cartao, () => escolher(ligacao.Abrir));
             System.Windows.Automation.AutomationProperties.SetName(cartao, $"{ligacao.Rotulo}: {ligacao.Valor}");
-            Grid.SetRow(cartao, i / ColunasPorLinha);
-            Grid.SetColumn(cartao, i % ColunasPorLinha);
-            grade.Children.Add(cartao);
+            var botao = AcoesApoio.Clicavel(cartao, () => escolher(ligacao.Abrir));
+            Grid.SetRow(botao, i / ColunasPorLinha);
+            Grid.SetColumn(botao, i % ColunasPorLinha);
+            grade.Children.Add(botao);
         }
 
         return grade;

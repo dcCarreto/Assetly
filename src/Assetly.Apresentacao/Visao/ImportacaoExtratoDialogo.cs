@@ -38,6 +38,8 @@ internal static class ImportacaoExtratoDialogo
         {
             Title = "Extrato do banco ou do cartão",
             CheckFileExists = true,
+            // O extrato baixado do banco cai em Downloads; sem isto a janela abria na pasta de trabalho do processo (System32).
+            InitialDirectory = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
             Filter = "Extratos (*.ofx;*.qfx;*.csv;*.txt)|*.ofx;*.qfx;*.csv;*.txt|Todos os arquivos|*.*"
         };
         if (arquivo.ShowDialog(Application.Current.MainWindow) != true)

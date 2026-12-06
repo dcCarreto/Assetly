@@ -132,7 +132,7 @@ internal sealed partial class ModuloBackup
             var partes = new[]
             {
                 (contexto.RepositorioDocumento.Listar().Count, "documento", "documentos"),
-                (contexto.RepositorioBem.Listar().Count, "bem", "bens"),
+                (contexto.RepositorioBem.Listar().Count(b => b.Tipo != Dominio.Bem.TipoBem.Pessoa), "bem", "bens"),
                 (contexto.RepositorioLancamento.Listar().Count, "lançamento", "lançamentos")
             }.Where(p => p.Item1 > 0).Select(p => Quantos(p.Item1, p.Item2, p.Item3)).ToList();
             return partes.Count switch

@@ -571,7 +571,8 @@ internal static class DialogoApoio
             Margin = new Thickness(16)
         };
 
-        var fechar = new Button { Content = "Fechar", Style = (Style)Application.Current.Resources["BotaoPrimarioStyle"], MinWidth = 96, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(16) };
+        // Enter fecha o aviso, como Esc.
+        var fechar = new Button { Content = "Fechar", Style = (Style)Application.Current.Resources["BotaoPrimarioStyle"], MinWidth = 96, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(16), IsDefault = true };
 
         var janela = new Window
         {
@@ -623,7 +624,9 @@ internal static class DialogoApoio
             Content = textoConfirmar,
             Style = (Style)Application.Current.Resources[destrutiva ? "BotaoPerigoStyle" : "BotaoPrimarioStyle"],
             MinWidth = 96,
-            Margin = new Thickness(8, 0, 0, 0)
+            Margin = new Thickness(8, 0, 0, 0),
+            // Enter confirma só o que não apaga nada; no destrutivo, só o clique ou o Tab até o botão.
+            IsDefault = !destrutiva
         };
         var cancelar = new Button { Content = "Cancelar", Style = (Style)Application.Current.Resources["BotaoSecundarioStyle"], MinWidth = 96 };
         confirmar.Click += (_, _) => { confirmou = true; janela.Close(); };

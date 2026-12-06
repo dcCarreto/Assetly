@@ -511,6 +511,22 @@
          Menu lateral (a barra é refeita na etapa de navegação)
          ============================================================ -->
     <!-- Linha clicável de lista fora de tabela (Painel: "Precisa de atenção", "Cadastros"): divisória em cima, hover Tinta 4. -->
+    <!-- Cartão ou texto clicável (AcoesApoio.Clicavel): só o conteúdo, sem fundo nem borda; é botão para o teclado e o Narrador. -->
+    <Style x:Key="BotaoCartaoStyle" TargetType="Button">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocoTecladoStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="LinhaListaStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>

@@ -479,7 +479,7 @@ internal sealed class PaginaVisaoFinanceira : IPagina
 
     // ------------------------------------------------------------------ atalhos
 
-    private Border Atalho(string titulo, Border? selo, string texto, string destino)
+    private Button Atalho(string titulo, Border? selo, string texto, string destino)
     {
         var cabecalho = new DockPanel();
         if (selo is not null)
@@ -495,12 +495,11 @@ internal sealed class PaginaVisaoFinanceira : IPagina
         card.Child = new StackPanel { Children = { cabecalho, Margem(linha, new Thickness(0, 6, 0, 0)) } };
         card.MouseEnter += (_, _) => card.BorderBrush = Pincel("LineHover");
         card.MouseLeave += (_, _) => card.BorderBrush = Pincel("Line");
-        AcoesApoio.Clicavel(card, () => _irPara(destino));
         System.Windows.Automation.AutomationProperties.SetName(card, $"{titulo}: {texto}");
-        return card;
+        return AcoesApoio.Clicavel(card, () => _irPara(destino));
     }
 
-    private Border AtalhoOrcamento()
+    private Button AtalhoOrcamento()
     {
         var acompanhamento = _contexto.PlanejamentoFinanceiro().Acompanhar(_mes).Where(a => a.Orcamento.TitularId is null).ToList();
         var nomes = NomesCategorias(_contexto.RepositorioCategoria.Listar());
@@ -511,7 +510,7 @@ internal sealed class PaginaVisaoFinanceira : IPagina
         return Atalho("Orçamento", estourados.Count == 0 ? null : Selo(Quantos(estourados.Count, "estourado", "estourados"), "StatusVencidoBg", "StatusVencidoText"), texto, "Orçamento");
     }
 
-    private Border AtalhoFatura(IReadOnlyList<SaldoConta> saldos, IReadOnlyList<MovimentoFinanceiro> movimentos, DateOnly hoje)
+    private Button AtalhoFatura(IReadOnlyList<SaldoConta> saldos, IReadOnlyList<MovimentoFinanceiro> movimentos, DateOnly hoje)
     {
         var faturas = saldos.Where(s => s.Conta.EhCartao)
             .SelectMany(s => LivroCaixa.Faturas(s.Conta, movimentos, hoje).Where(f => f.Status is StatusFatura.Fechada or StatusFatura.Vencida or StatusFatura.Aberta && f.Restante > 0))
@@ -531,7 +530,7 @@ internal sealed class PaginaVisaoFinanceira : IPagina
         return Atalho("Fatura do cartão", selo, $"{Centavos(proxima.Restante)} · {situacao}", "Contas e cartões");
     }
 
-    private Border AtalhoMetas(DateOnly hoje)
+    private Button AtalhoMetas(DateOnly hoje)
     {
         var andamento = _contexto.PlanejamentoFinanceiro().Metas(hoje).Where(p => !p.Atingida).ToList();
         return Atalho("Metas", null, andamento.Count == 0 ? "Nenhuma meta em andamento"

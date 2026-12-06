@@ -95,7 +95,7 @@ internal static class LayoutApoio
         corpoGrade.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         corpoGrade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         corpoGrade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var avisoVazio = TabelaApoio.CriarAvisoVazio(tabela);
+        var avisoVazio = TabelaApoio.CriarAvisoVazio(tabela, Criacoes.TryGetValue(direitaCabecalho, out var criacao) ? (criacao.Texto, criacao.Acao) : null);
         TabelaApoio.ColunasConfiguraveis(tabela, titulo);
         Grid.SetRow(tabela, 0);
         Grid.SetRow(avisoVazio, 0);
@@ -212,8 +212,15 @@ internal static class LayoutApoio
         System.Windows.Automation.AutomationProperties.SetName(busca, "Buscar");
         System.Windows.Automation.AutomationProperties.SetHelpText(busca, placeholder);
         var criar = AcoesApoio.BotaoPrimarioCriacao(textoNovo, acaoNovo, comSinalMais);
-        return (UiApoio.Linha(8, busca, criar), busca);
+        var direita = UiApoio.Linha(8, busca, criar);
+        Criacoes.AddOrUpdate(direita, new Criacao(textoNovo, acaoNovo));
+        return (direita, busca);
     }
+
+    private sealed record Criacao(string Texto, Action Acao);
+
+    /// <summary>O "Novo…" de cada cabeçalho, para o convite em teal do estado vazio da tabela da mesma tela.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, Criacao> Criacoes = new();
 
     /// <summary>Acrescenta um controle às ações do cabeçalho (ao lado da busca) mantendo o mesmo espaço entre todos.</summary>
     internal static void InserirNoCabecalho(FrameworkElement direita, int indice, FrameworkElement elemento)

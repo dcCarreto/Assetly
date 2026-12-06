@@ -122,24 +122,31 @@ internal static class TabelaApoio
 
     /// <summary>Texto por cima da tabela vazia, dizendo o que vai ali e como começar (ver FiltroTabela.TextoSemRegistros).</summary>
     /// <summary>Estado vazio da tabela (borda tracejada, ícone e a frase de <see cref="MostrarAvisoVazio"/>), por cima da área das linhas.</summary>
-    internal static FrameworkElement CriarAvisoVazio(DataGrid tabela)
+    /// <param name="convite">O "Novo…" da tela: vira o convite em teal, mostrado só quando ainda não há nenhum registro.</param>
+    internal static FrameworkElement CriarAvisoVazio(DataGrid tabela, (string Texto, Action Acao)? convite = null)
     {
-        var aviso = EstadosApoio.EstadoVazio("list", string.Empty, out var texto);
+        var aviso = EstadosApoio.EstadoVazio("list", string.Empty, out var texto, convite?.Texto, convite?.Acao);
         aviso.HorizontalAlignment = HorizontalAlignment.Center;
         aviso.VerticalAlignment = VerticalAlignment.Top;
         aviso.MaxWidth = 460;
         aviso.Margin = new Thickness(24, 72, 24, 24);
-        aviso.IsHitTestVisible = false;
+        aviso.IsHitTestVisible = convite is not null;
         aviso.Visibility = Visibility.Collapsed;
         AvisosVazio.AddOrUpdate(tabela, texto);
         return aviso;
     }
 
-    internal static void MostrarAvisoVazio(DataGrid tabela, string? texto)
+    /// <param name="comConvite">Falso quando a tabela está vazia só pelo filtro ou pela busca: aí o convite some.</param>
+    internal static void MostrarAvisoVazio(DataGrid tabela, string? texto, bool comConvite = true)
     {
         if (AvisosVazio.TryGetValue(tabela, out var aviso))
         {
             aviso.Text = texto ?? string.Empty;
+            foreach (var irmao in ((Panel)aviso.Parent).Children.OfType<TextBlock>().Where(t => !ReferenceEquals(t, aviso)))
+            {
+                irmao.Visibility = comConvite ? Visibility.Visible : Visibility.Collapsed;
+            }
+
             // O texto mora dentro do estado vazio (moldura > painel > texto): quem aparece e some é a moldura.
             ((FrameworkElement)((FrameworkElement)aviso.Parent).Parent).Visibility = texto is null ? Visibility.Collapsed : Visibility.Visible;
         }
