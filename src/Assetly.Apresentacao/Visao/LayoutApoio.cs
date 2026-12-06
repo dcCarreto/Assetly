@@ -350,7 +350,7 @@ internal static class LayoutApoio
 
     /// <summary>Mostra o conteúdo da seção numa janela. O mesmo elemento volta a ser usado na próxima abertura, por isso é
     /// solto do lugar anterior antes (uma janela fechada, ou o desenho em memória do autoteste).</summary>
-    private static void AbrirSecao(string titulo, FrameworkElement conteudo)
+    internal static void AbrirSecao(string titulo, FrameworkElement conteudo)
     {
         Soltar(conteudo);
 

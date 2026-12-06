@@ -1,12 +1,13 @@
 using System.Diagnostics;
-using System.IO;
 using System.Windows;
-using Assetly.Aplicacao.Servico;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Assetly.Aplicacao.Dados;
 using Assetly.Dominio.Preferencias;
 using static Assetly.Apresentacao.Visao.AcoesApoio;
+using static Assetly.Apresentacao.Visao.CartaoApoio;
 using static Assetly.Apresentacao.Visao.DialogoApoio;
 using static Assetly.Apresentacao.Visao.LayoutApoio;
 
@@ -14,18 +15,18 @@ namespace Assetly.Apresentacao.Visao;
 
 /// <summary>Módulo fixo na barra lateral (não aparece na lista reordenável/ocultável de
 /// <see cref="ConfiguracaoPreferencias"/> — <see cref="TelaPrincipal"/> sempre o anexa por último).
-/// Cor/densidade pedem reconstrução da árvore visual para refletir em toda a janela (ver
-/// AparenciaApoio); ordem/visibilidade/módulo inicial só valem no próximo lançamento; intervalo de
-/// atualização aplica ao vivo — ver a nota de cada card abaixo.</summary>
+/// À esquerda, um índice com o estado de cada seção; à direita, os grupos com uma linha por ajuste
+/// (rótulo e ajuda | controle), que muda ali mesmo. Densidade e módulos pedem reconstrução da árvore
+/// visual (ver AparenciaApoio); o módulo inicial vale no próximo lançamento; o intervalo aplica ao vivo.</summary>
 internal sealed partial class ModuloConfiguracoes : IModulo
 {
     private readonly ContextoAplicacao _contexto;
     private readonly Action _aplicarAparenciaEReconstruir;
     private readonly Action<TimeSpan> _aplicarIntervaloAtualizacao;
     private readonly ContentControl _modulosSlot = new();
-    private readonly Action _atualizarTela;
     private readonly GerenciadorAtualizacoes? _atualizacoes;
-    private Action? _atualizarVersao;
+    /// <summary>O que mostra estado (ajudas, índice, botões): refeito a cada mudança aqui e quando os dados mudam.</summary>
+    private readonly List<Action> _refrescar = [];
 
     public string Titulo => "Configurações";
     public string Descricao => "Aparência e módulos";
@@ -41,86 +42,183 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         _aplicarIntervaloAtualizacao = aplicarIntervaloAtualizacao;
         _atualizacoes = atualizacoes;
 
-        var preferenciasIniciais = _contexto.ObterPreferencias().Executar();
+        var preferencias = _contexto.ObterPreferencias().Executar();
+        var versao = GrupoVersao(preferencias.AtualizarAutomaticamente);
+        var aparencia = GrupoAparencia(preferencias);
+        var atualizacao = GrupoAtualizacao(preferencias);
+        var cadastros = Grupo("Cadastros", null,
+            LinhaAjuste("Pessoas da família", Ajuda("Responsáveis pelos bens, titulares de contas e convênios, dependentes no IR."),
+                BotaoAbrir("Abrir", "Pessoas da família", () => AbrirPaginaEmJanela(pessoas, _contexto))),
+            LinhaAjuste("Categorias", Ajuda("Categorias e subcategorias dos lançamentos. Também no \"Mais\" de Lançamentos."),
+                BotaoAbrir("Abrir", "Categorias", () => AbrirPaginaEmJanela(categorias, _contexto))));
+        var avisos = GrupoAvisos();
+        var servicos = GrupoServicosOnline();
+        var privacidade = GrupoPrivacidade();
+        var dados = GrupoDadosLocais();
 
-        var corCombo = Combo(preferenciasIniciais.CorDestaque);
-        System.Windows.Automation.AutomationProperties.SetName(corCombo, "Cor de destaque");
-        corCombo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
+        var grupos = UiApoio.Coluna(20, versao, aparencia, atualizacao, cadastros, avisos, servicos, privacidade, dados);
+        var rolagem = new ScrollViewer { Content = grupos, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 4, 0) };
+
+        var indice = UiApoio.Coluna(2);
+        var entradas = new List<Border>();
+        void Entrada(string titulo, FrameworkElement grupo, Func<(string Texto, string Cor)> estado)
         {
-            _contexto.DefinirCorDestaque().Executar(new DefinirCorDestaqueComando(ValorEnum<CorDestaque>(corCombo)));
-            _aplicarAparenciaEReconstruir();
-        });
+            var nome = Texto(titulo, 14, "Text1");
+            var situacao = Texto(string.Empty, 12, "Text2");
+            situacao.TextTrimming = TextTrimming.CharacterEllipsis;
+            var item = new Border
+            {
+                Padding = new Thickness(12, 8, 12, 8),
+                CornerRadius = new CornerRadius(8),
+                Background = Brushes.Transparent,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Child = UiApoio.Coluna(1, nome, situacao)
+            };
+            AutomationProperties.SetName(item, titulo);
+            item.MouseLeftButtonUp += (_, _) =>
+            {
+                foreach (var outra in entradas)
+                {
+                    var selecionada = ReferenceEquals(outra, item);
+                    outra.Background = selecionada ? Pincel("Ink4") : Brushes.Transparent;
+                    ((TextBlock)((StackPanel)outra.Child).Children[0]).FontWeight = selecionada ? FontWeights.SemiBold : FontWeights.Normal;
+                }
 
-        var densidadeCombo = Combo(preferenciasIniciais.DensidadeTabela);
-        System.Windows.Automation.AutomationProperties.SetName(densidadeCombo, "Densidade das tabelas");
-        densidadeCombo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
+                rolagem.ScrollToVerticalOffset(grupo.TranslatePoint(new Point(), grupos).Y);
+            };
+            _refrescar.Add(() =>
+            {
+                var (texto, cor) = estado();
+                situacao.Text = texto;
+                situacao.Foreground = Pincel(cor);
+            });
+            entradas.Add(item);
+            indice.Children.Add(item);
+        }
+
+        Entrada("Versão e atualizações", versao, EstadoVersao);
+        Entrada("Aparência", aparencia, () => (Formatador.TextoEnum(Preferencias().DensidadeTabela), "Text2"));
+        Entrada("Módulos", aparencia, () =>
         {
-            _contexto.DefinirDensidadeTabela().Executar(new DefinirDensidadeTabelaComando(ValorEnum<DensidadeTabela>(densidadeCombo)));
-            _aplicarAparenciaEReconstruir();
+            var atuais = Preferencias();
+            return ($"{atuais.OrdemModulos.Count(m => !atuais.ModulosOcultos.Contains(m))} de {atuais.OrdemModulos.Count} visíveis", "Text2");
         });
+        Entrada("Atualização da tela", atualizacao, () => ($"a cada {Formatador.TextoEnum(Preferencias().IntervaloAtualizacao)}", "Text2"));
+        Entrada("Cadastros", cadastros, () => ("pessoas e categorias", "Text2"));
+        Entrada("Avisos de vencimento", avisos, () => (TextoDias(Dominio.Compartilhado.Antecedencias.Atual.Garantias), "Text2"));
+        Entrada("Serviços online", servicos, () => (EstadoServicos(), "Text2"));
+        Entrada("Segundo plano e privacidade", privacidade, () => (EstadoPrivacidade(), "Text2"));
+        Entrada("Dados locais", dados, () => ($"{Megabytes(_ocupacao.Bytes)} neste computador", "Text2"));
+        entradas[0].Background = Pincel("Ink4");
+        ((TextBlock)((StackPanel)entradas[0].Child).Children[0]).FontWeight = FontWeights.SemiBold;
 
-        var grade = GradeFormulario();
-        AdicionarCampo(grade, 0, 0, "Cor de destaque", corCombo);
-        AdicionarCampo(grade, 0, 1, "Densidade da tabela", densidadeCombo);
-        var cardAparencia = CardConfiguracao("Aparência", "Cor de destaque e densidade das tabelas.", grade);
+        var corpo = new Grid { Margin = new Thickness(0, 20, 0, 0) };
+        corpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
+        corpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(28) });
+        corpo.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(rolagem, 2);
+        corpo.Children.Add(indice);
+        corpo.Children.Add(rolagem);
 
-        var cardModulos = CardConfiguracao("Módulos", "Quais aparecem na barra lateral, em que ordem e qual abre primeiro.", _modulosSlot);
-        // Cadastros de apoio que saíram das telas de leitura: abrem a tela inteira numa janela.
-        var cardPessoas = CardConfiguracao("Pessoas da família", "Quem é da família: responsável pelos bens, titular de contas e convênios, dependentes no IR.",
-            () => AbrirPaginaEmJanela(pessoas, _contexto));
-        var cardCategorias = CardConfiguracao("Categorias", "Categorias e subcategorias dos lançamentos e o grupo de cada uma. Também no \"Mais\" de Lançamentos.",
-            () => AbrirPaginaEmJanela(categorias, _contexto));
-
-        var intervaloCombo = Combo(preferenciasIniciais.IntervaloAtualizacao);
-        System.Windows.Automation.AutomationProperties.SetName(intervaloCombo, "Intervalo de atualização");
-        intervaloCombo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
-        {
-            var atualizado = _contexto.DefinirIntervaloAtualizacao().Executar(new DefinirIntervaloAtualizacaoComando(ValorEnum<IntervaloAtualizacao>(intervaloCombo)));
-            _aplicarIntervaloAtualizacao(atualizado.IntervaloComoTimeSpan());
-        });
-        intervaloCombo.Width = 200;
-        intervaloCombo.HorizontalAlignment = HorizontalAlignment.Left;
-        var cardAtualizacao = CardConfiguracao("Atualização dos dados na tela", "De quanto em quanto tempo as telas se atualizam sozinhas.", intervaloCombo);
-
-        var cabecalho = CabecalhoTela("Configurações", "Personalize aparência, navegação e comportamento do Assetly.", null);
-        cabecalho.Margin = new Thickness(0, 0, 0, 14);
-
-        var cartoes = UiApoio.Coluna(14, CardVersao(preferenciasIniciais.AtualizarAutomaticamente), cardAparencia, cardModulos, cardPessoas, cardCategorias, cardAtualizacao, CardAvisos(), CardServicosOnline(), CardSegundoPlanoPrivacidade(), CardDadosLocais());
-
-        var rolagem = new ScrollViewer { Content = cartoes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var cabecalho = CabecalhoTela("Configurações", "Cada ajuste mostra o estado atual e muda aqui mesmo.", null);
         var raiz = new Grid { Margin = UiApoio.MargemPagina };
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        Grid.SetRow(cabecalho, 0);
-        Grid.SetRow(rolagem, 1);
+        Grid.SetRow(corpo, 1);
         raiz.Children.Add(cabecalho);
-        raiz.Children.Add(rolagem);
+        raiz.Children.Add(corpo);
         Conteudo = raiz;
 
-        _atualizarTela = () => _modulosSlot.Content = PainelModulos(_contexto.ObterPreferencias().Executar());
-        _atualizarTela();
+        _modulosSlot.Content = PainelModulos(preferencias);
+        Refrescar();
     }
 
-    public void Atualizar() => _atualizarVersao?.Invoke();
+    public void Atualizar() => Refrescar();
+
+    private void Refrescar()
+    {
+        foreach (var refrescar in _refrescar)
+        {
+            refrescar();
+        }
+    }
+
+    private ConfiguracaoPreferencias Preferencias() => _contexto.ObterPreferencias().Executar();
+
+    /// <summary>Grupo em card: título 16/600, descrição opcional e as linhas separadas por um traço.</summary>
+    private static Border Grupo(string titulo, string? descricao, params UIElement[] linhas)
+    {
+        var cabeca = UiApoio.Coluna(2, Texto(titulo, 16, "Text1", FontWeights.SemiBold));
+        if (descricao is not null)
+        {
+            var texto = Texto(descricao, 13, "Text2");
+            texto.TextWrapping = TextWrapping.Wrap;
+            cabeca.Children.Add(texto);
+        }
+
+        cabeca.Margin = new Thickness(20, 16, 20, 12);
+        var card = Card(new Thickness(0));
+        card.Child = UiApoio.RecortarCantos(UiApoio.Coluna(0, [cabeca, .. linhas]), 11);
+        return card;
+    }
+
+    /// <summary>Linha de ajuste: rótulo 14 e ajuda 12 à esquerda; o controle (interruptor, lista, botão ou texto) à direita.</summary>
+    private static Border LinhaAjuste(string rotulo, TextBlock? ajuda, params FrameworkElement[] controles)
+    {
+        var textos = UiApoio.Coluna(2, Texto(rotulo, 14, "Text1"));
+        if (ajuda is not null)
+        {
+            textos.Children.Add(ajuda);
+        }
+
+        textos.VerticalAlignment = VerticalAlignment.Center;
+        var direita = UiApoio.Linha(8, controles);
+        direita.VerticalAlignment = VerticalAlignment.Center;
+        direita.Margin = new Thickness(16, 0, 0, 0);
+        foreach (var controle in controles)
+        {
+            controle.VerticalAlignment = VerticalAlignment.Center;
+        }
+
+        var grade = new Grid();
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(direita, 1);
+        grade.Children.Add(textos);
+        grade.Children.Add(direita);
+        return new Border { BorderBrush = Pincel("LineSoft"), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(20, 12, 20, 12), Child = grade };
+    }
+
+    private static TextBlock Ajuda(string texto) => new() { Text = texto, FontSize = 12, Foreground = Pincel("Text2"), TextWrapping = TextWrapping.Wrap };
+
+    private static ToggleButton Interruptor(string nome, bool ligado)
+    {
+        var interruptor = new ToggleButton { Style = (Style)Recursos["InterruptorStyle"], IsChecked = ligado };
+        AutomationProperties.SetName(interruptor, nome);
+        return interruptor;
+    }
+
+    /// <summary>Botão que abre uma janela; o nome "Abrir: …" é o que o autoteste procura para desenhar cada uma.</summary>
+    private static Button BotaoAbrir(string texto, string secao, Action abrir)
+    {
+        var botao = BotaoSecundario(texto, abrir);
+        AutomationProperties.SetName(botao, "Abrir: " + secao);
+        return botao;
+    }
+
+    private static ComboBox Lista(ComboBox combo, string nome)
+    {
+        combo.Width = 200;
+        AutomationProperties.SetName(combo, nome);
+        return combo;
+    }
 
     /// <summary>Versão instalada e atualizações do programa: estado atual, verificação manual, reinício
     /// para aplicar uma versão baixada e a opção de desligar a atualização automática.</summary>
-    private Border CardVersao(bool automaticaAtiva)
+    private Border GrupoVersao(bool automaticaAtiva)
     {
-        var recursos = Application.Current.Resources;
-        var versao = new TextBlock
-        {
-            FontFamily = (FontFamily)recursos["FontUi"],
-            FontSize = 12,
-            Foreground = (Brush)recursos["TextBody"],
-            Text = $"Versão instalada: {_atualizacoes?.VersaoAtual ?? "desenvolvimento"}"
-        };
-        var estado = UiApoio.Texto(string.Empty, 12, FontWeights.Normal, (Brush)recursos["TextSecondary"]);
-
-        var automatica = CaixaMarcacao("Procurar e baixar versões novas automaticamente (ao abrir e a cada 6 horas)", automaticaAtiva);
-        automatica.Click += (_, _) => ExecutarComTratamento(() => _contexto.DefinirAtualizacaoAutomatica().Executar(automatica.IsChecked == true));
-
-        var procurar = BotaoSecundario("Procurar atualizações agora", () => { });
+        var estado = Ajuda(string.Empty);
+        var procurar = BotaoSecundario("Procurar agora", () => { });
         procurar.Click += async (_, _) =>
         {
             if (_atualizacoes is null)
@@ -143,34 +241,33 @@ internal sealed partial class ModuloConfiguracoes : IModulo
             }
             finally
             {
-                procurar.IsEnabled = true;
-                _atualizarVersao?.Invoke();
+                Refrescar();
             }
         };
 
-        var reiniciar = new Button { Content = "Reiniciar e atualizar", Style = (Style)recursos["BotaoPrimarioStyle"] };
+        var reiniciar = new Button { Content = "Reiniciar e atualizar", Style = (Style)Recursos["BotaoPrimarioStyle"] };
         reiniciar.Click += (_, _) => ExecutarComTratamento(() => ((App)Application.Current).ConfirmarReinicioParaAtualizar());
 
-        var novidades = BotaoSecundario("Ver versões publicadas", () =>
+        var automatica = Interruptor("Procurar atualizações ao abrir", automaticaAtiva);
+        automatica.Click += (_, _) => ExecutarComTratamento(() => _contexto.DefinirAtualizacaoAutomatica().Executar(automatica.IsChecked == true));
+
+        var publicadas = BotaoSecundario("Ver versões", () =>
             Process.Start(new ProcessStartInfo(GerenciadorAtualizacoes.PaginaReleases) { UseShellExecute = true }));
 
-        var botoes = UiApoio.Linha(10, procurar, reiniciar, novidades);
-        _atualizarVersao = () =>
+        _refrescar.Add(() =>
         {
             var gerenciador = _atualizacoes;
-            estado.Text = gerenciador?.DescricaoEstado() ?? "Atualização automática disponível apenas na versão instalada pelo instalador.";
-            var disponivel = gerenciador?.Disponivel == true;
-            automatica.IsEnabled = disponivel;
+            estado.Text = gerenciador?.DescricaoEstado() ?? "A atualização automática só funciona na versão instalada pelo instalador.";
+            automatica.IsEnabled = gerenciador?.Disponivel == true;
             procurar.IsEnabled = gerenciador is not null && gerenciador.Estado is not (EstadoAtualizacao.Procurando or EstadoAtualizacao.Baixando);
             reiniciar.Visibility = gerenciador?.Estado == EstadoAtualizacao.Pronta ? Visibility.Visible : Visibility.Collapsed;
-        };
-        _atualizarVersao();
+        });
 
         if (_atualizacoes is not null)
         {
             // O gerenciador vive mais que esta tela (a tela é recriada ao mudar a aparência), então a
-            // inscrição é desfeita quando o card sai da árvore visual.
-            Action aoMudar = () => _atualizarVersao?.Invoke();
+            // inscrição é desfeita quando o grupo sai da árvore visual.
+            Action aoMudar = Refrescar;
             _atualizacoes.Mudou += aoMudar;
             estado.Unloaded += (_, _) => _atualizacoes.Mudou -= aoMudar;
             estado.Loaded += (_, _) =>
@@ -180,7 +277,54 @@ internal sealed partial class ModuloConfiguracoes : IModulo
             };
         }
 
-        return CardConfiguracao("Versão e atualizações", "A versão instalada e a busca de versões novas.", UiApoio.Coluna(10, versao, estado, automatica, botoes));
+        return Grupo("Versão e atualizações", null,
+            LinhaAjuste($"Assetly {_atualizacoes?.VersaoAtual ?? "em desenvolvimento"}", estado, reiniciar, procurar),
+            LinhaAjuste("Procurar atualizações ao abrir", Ajuda("Ao abrir e a cada 6 horas consulta a página de versões do Assetly e baixa a nova, se houver. Não envia dados seus."), automatica),
+            LinhaAjuste("Versões publicadas", Ajuda("O que mudou em cada versão, no site do Assetly."), publicadas));
+    }
+
+    private (string, string) EstadoVersao()
+    {
+        var versao = _atualizacoes?.VersaoAtual ?? "desenvolvimento";
+        return _atualizacoes?.Estado switch
+        {
+            EstadoAtualizacao.Atualizado => ($"{versao} · mais recente", "StatusEmDia"),
+            EstadoAtualizacao.Pronta => ($"{versao} · versão nova pronta", "Teal"),
+            EstadoAtualizacao.Procurando => ($"{versao} · procurando…", "Text2"),
+            EstadoAtualizacao.Baixando => ($"{versao} · baixando…", "Text2"),
+            EstadoAtualizacao.Falhou => ($"{versao} · a busca falhou", "Text2"),
+            _ => (versao, "Text2")
+        };
+    }
+
+    private Border GrupoAparencia(ConfiguracaoPreferencias preferencias)
+    {
+        var densidade = Lista(Combo(preferencias.DensidadeTabela), "Densidade das listas");
+        densidade.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
+        {
+            _contexto.DefinirDensidadeTabela().Executar(new DefinirDensidadeTabelaComando(ValorEnum<DensidadeTabela>(densidade)));
+            _aplicarAparenciaEReconstruir();
+        });
+
+        var organizar = BotaoAbrir("Organizar…", "Módulos", () => AbrirSecao("Módulos na barra lateral", _modulosSlot));
+
+        return Grupo("Aparência e módulos", null,
+            LinhaAjuste("Densidade das listas", Ajuda("Confortável mostra 56 px por linha; compacta, 40 px."), densidade),
+            LinhaAjuste("Abrir o Assetly em", Ajuda("A tela que aparece primeiro, a partir da próxima abertura."), ComboModuloInicial(preferencias)),
+            LinhaAjuste("Módulos na barra lateral", Ajuda("Quais aparecem e em que ordem."), organizar));
+    }
+
+    private Border GrupoAtualizacao(ConfiguracaoPreferencias preferencias)
+    {
+        var intervalo = Lista(Combo(preferencias.IntervaloAtualizacao), "Intervalo de atualização");
+        intervalo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
+        {
+            var atualizado = _contexto.DefinirIntervaloAtualizacao().Executar(new DefinirIntervaloAtualizacaoComando(ValorEnum<IntervaloAtualizacao>(intervalo)));
+            _aplicarIntervaloAtualizacao(atualizado.IntervaloComoTimeSpan());
+            Refrescar();
+        });
+        return Grupo("Atualização da tela", null,
+            LinhaAjuste("Atualizar as telas a cada", Ajuda("De quanto em quanto tempo as telas buscam os dados de novo sozinhas."), intervalo));
     }
 
     private UIElement PainelModulos(ConfiguracaoPreferencias preferencias)
@@ -192,22 +336,16 @@ internal sealed partial class ModuloConfiguracoes : IModulo
             linhas.Add(LinhaModulo(preferencias, ordem[indice], indice, ordem.Count));
         }
 
-        var listaModulos = UiApoio.Coluna(8, [.. linhas]);
-
-        var rotuloInicial = new TextBlock { Text = "Módulo inicial ao abrir", Style = (Style)Application.Current.Resources["RotuloKpiStyle"] };
-        var comboInicial = ComboModuloInicial(preferencias);
-        var blocoInicial = UiApoio.Coluna(6, rotuloInicial, comboInicial);
-
         var nota = new TextBlock
         {
-            Text = "Na barra lateral, os módulos ficam no grupo indicado e a ordem vale dentro de cada grupo. Ordem e visibilidade são aplicadas na hora. O módulo inicial vale a partir da próxima abertura do Assetly. Configurações fica sempre visível.",
-            FontSize = 11.5,
-            Foreground = (Brush)Application.Current.Resources["TextMuted"],
+            Text = "Na barra lateral, os módulos ficam no grupo indicado e a ordem vale dentro de cada grupo. Ordem e visibilidade são aplicadas na hora. Configurações fica sempre visível.",
+            FontSize = 12,
+            Foreground = Pincel("Text2"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 12, 0, 0)
         };
 
-        return UiApoio.Coluna(16, listaModulos, blocoInicial, nota);
+        return UiApoio.Coluna(16, UiApoio.Coluna(8, [.. linhas]), nota);
     }
 
     private UIElement LinhaModulo(ConfiguracaoPreferencias preferencias, string titulo, int indice, int total)
@@ -216,7 +354,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
 
         var checkbox = new CheckBox
         {
-            Style = (Style)Application.Current.Resources["CheckBoxStyle"],
+            Style = (Style)Recursos["CheckBoxStyle"],
             Content = titulo,
             IsChecked = visivel,
             VerticalAlignment = VerticalAlignment.Center
@@ -255,19 +393,13 @@ internal sealed partial class ModuloConfiguracoes : IModulo
         descer.Padding = new Thickness(10, 2, 10, 2);
 
         // O grupo da barra lateral: a ordem escolhida aqui vale dentro de cada grupo.
-        var grupo = new TextBlock
-        {
-            Text = TelaPrincipal.GrupoModulo(titulo),
-            FontSize = 11.5,
-            Foreground = (Brush)Application.Current.Resources["TextMuted"],
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(10, 0, 0, 0)
-        };
+        var grupo = Texto(TelaPrincipal.GrupoModulo(titulo), 12, "Text2");
+        grupo.VerticalAlignment = VerticalAlignment.Center;
+        grupo.Margin = new Thickness(10, 0, 0, 0);
         var grade = new Grid();
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(checkbox, 0);
         Grid.SetColumn(grupo, 1);
         var botoes = UiApoio.Linha(6, subir, descer);
         Grid.SetColumn(botoes, 2);
@@ -280,19 +412,14 @@ internal sealed partial class ModuloConfiguracoes : IModulo
     private ComboBox ComboModuloInicial(ConfiguracaoPreferencias preferencias)
     {
         var visiveis = preferencias.OrdemModulos.Where(titulo => !preferencias.ModulosOcultos.Contains(titulo)).ToList();
-        var combo = new ComboBox
+        var combo = Lista(new ComboBox
         {
-            Style = (Style)Application.Current.Resources["ComboDialogoStyle"],
+            Style = (Style)Recursos["ComboDialogoStyle"],
             ItemsSource = visiveis,
-            SelectedItem = preferencias.ResolverModuloInicial(),
-            Width = 260,
-            HorizontalAlignment = HorizontalAlignment.Left
-        };
-        System.Windows.Automation.AutomationProperties.SetName(combo, "Módulo que abre ao iniciar");
+            SelectedItem = preferencias.ResolverModuloInicial()
+        }, "Módulo que abre ao iniciar");
         combo.SelectionChanged += (_, _) => ExecutarComTratamento(() =>
-        {
-            _contexto.DefinirModuloInicial().Executar(new DefinirModuloInicialComando((string?)combo.SelectedItem));
-        });
+            _contexto.DefinirModuloInicial().Executar(new DefinirModuloInicialComando((string?)combo.SelectedItem)));
         return combo;
     }
 }

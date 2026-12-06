@@ -1,84 +1,81 @@
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
-using Assetly.Aplicacao.Servico;
 using System.Windows.Controls;
-using System.Windows.Media;
-using Assetly.Aplicacao.Dados;
-using Assetly.Dominio.Preferencias;
 using static Assetly.Apresentacao.Visao.AcoesApoio;
+using static Assetly.Apresentacao.Visao.CartaoApoio;
 using static Assetly.Apresentacao.Visao.DialogoApoio;
-using static Assetly.Apresentacao.Visao.LayoutApoio;
 
 namespace Assetly.Apresentacao.Visao;
 
 internal sealed partial class ModuloConfiguracoes
 {
-    private Border CardSegundoPlanoPrivacidade()
+    /// <summary>Bandeja + iniciar com o Windows (para os avisos funcionarem com a janela fechada), PIN de abertura,
+    /// Windows Hello, cifragem dos documentos e o estado da criptografia de disco do Windows.</summary>
+    private Border GrupoPrivacidade()
     {
-        var recursos = Application.Current.Resources;
-        var bandeja = CaixaMarcacao("Manter o Assetly na bandeja e abrir com o Windows — avisa garantias, contas, licenciamento e documentos " +
-            "vencendo mesmo com a janela fechada", !_contexto.AmbienteTeste && InicioComWindows.Ativo);
-        bandeja.IsEnabled = !_contexto.AmbienteTeste;
-        bandeja.ToolTip = _contexto.AmbienteTeste ? "Disponível só no ambiente de produção." : "Fechar a janela passa a escondê-la na bandeja; para sair de vez, use o ícone da bandeja → Sair.";
+        var producao = !_contexto.AmbienteTeste;
+        var bandeja = Interruptor("Ícone na bandeja", producao && InicioComWindows.Ativo);
+        bandeja.IsEnabled = producao;
         bandeja.Click += (_, _) => ExecutarComTratamento(() =>
         {
             InicioComWindows.Definir(bandeja.IsChecked == true);
             (Application.Current as App)?.AplicarBandeja();
+            Refrescar();
         });
 
-        var estadoPin = UiApoio.Texto(string.Empty, 12, FontWeights.Normal, (Brush)recursos["TextSecondary"]);
-        estadoPin.TextWrapping = TextWrapping.Wrap;
-        var helloDisponivel = !_contexto.AmbienteTeste && WindowsHelloApoio.Disponivel();
-        var hello = CaixaMarcacao("Desbloquear também com o Windows Hello (rosto, digital ou PIN do Windows) — o PIN continua valendo", _contexto.Bloqueio.WindowsHello);
-        hello.ToolTip = helloDisponivel ? "Quem confere é o Windows; nada sai do computador." : "O Windows Hello não está configurado neste computador.";
+        var bloqueio = _contexto.Bloqueio;
+        var ajudaPin = Ajuda(string.Empty);
+        var pin = Interruptor("PIN para abrir", bloqueio.Ativo);
+        var trocar = BotaoSecundario("Trocar PIN…", () =>
+        {
+            if (DesbloqueioDialogo.Pedir(bloqueio, "Confirme o PIN atual"))
+            {
+                DesbloqueioDialogo.Definir(bloqueio);
+            }
+        });
+        pin.Click += (_, _) => ExecutarComTratamento(() =>
+        {
+            if (pin.IsChecked == true)
+            {
+                DesbloqueioDialogo.Definir(bloqueio);
+            }
+            else if (DesbloqueioDialogo.Pedir(bloqueio, "Confirme o PIN atual"))
+            {
+                bloqueio.Remover();
+            }
+
+            Refrescar();
+        });
+
+        var helloDisponivel = producao && WindowsHelloApoio.Disponivel();
+        var hello = Interruptor("Windows Hello", bloqueio.WindowsHello);
         hello.Click += (_, _) => ExecutarComTratamento(() =>
         {
             var usar = hello.IsChecked == true;
-            if (usar && !WindowsHelloApoio.Verificar("Confirme para usar o Windows Hello no Assetly"))
+            if (!usar || WindowsHelloApoio.Verificar("Confirme para usar o Windows Hello no Assetly"))
             {
-                hello.IsChecked = false;
-                return;
+                bloqueio.DefinirWindowsHello(usar);
             }
 
-            _contexto.Bloqueio.DefinirWindowsHello(usar);
+            Refrescar();
         });
-        var definir = BotaoSecundario("Definir PIN…", () => { });
-        var remover = BotaoSecundario("Remover PIN…", () => { });
-        void Atualizar()
+
+        _refrescar.Add(() =>
         {
-            var ativo = _contexto.Bloqueio.Ativo;
-            definir.Content = ativo ? "Trocar PIN…" : "Definir PIN…";
-            remover.Visibility = ativo ? Visibility.Visible : Visibility.Collapsed;
+            var ativo = bloqueio.Ativo;
+            pin.IsChecked = ativo;
+            trocar.Visibility = ativo ? Visibility.Visible : Visibility.Collapsed;
             hello.IsEnabled = ativo && helloDisponivel;
-            hello.IsChecked = ativo && _contexto.Bloqueio.WindowsHello;
-            estadoPin.Text = ativo
-                ? "PIN ativo: pedido ao abrir o Assetly e ao trazê-lo da bandeja."
-                : "Sem PIN: qualquer pessoa com acesso a esta conta do Windows abre o Assetly.";
-        }
-
-        definir.Click += (_, _) => ExecutarComTratamento(() =>
-        {
-            if (DesbloqueioDialogo.Pedir(_contexto.Bloqueio, "Confirme o PIN atual") && DesbloqueioDialogo.Definir(_contexto.Bloqueio))
-            {
-                Atualizar();
-            }
+            hello.IsChecked = ativo && bloqueio.WindowsHello;
+            bandeja.IsChecked = producao && InicioComWindows.Ativo;
+            ajudaPin.Text = ativo
+                ? "Pedido ao abrir o Assetly e ao trazê-lo da bandeja. Protege a abertura, não os arquivos. Esqueceu? Com o Assetly fechado, " +
+                  $"apague {Path.GetFileName(bloqueio.Arquivo)} em {Path.GetDirectoryName(bloqueio.Arquivo)}."
+                : "Sem PIN, qualquer pessoa com acesso a esta conta do Windows abre o Assetly.";
         });
-        remover.Click += (_, _) => ExecutarComTratamento(() =>
-        {
-            if (DesbloqueioDialogo.Pedir(_contexto.Bloqueio, "Confirme o PIN atual"))
-            {
-                _contexto.Bloqueio.Remover();
-                Atualizar();
-            }
-        });
-        Atualizar();
 
-        var cifrar = CaixaMarcacao("Cifrar os documentos neste computador (proteção de dados do Windows): a pasta de documentos só abre " +
-            "no seu usuário do Windows", _contexto.CifraDocumentos.Ativa);
-        cifrar.ToolTip = "Quem copiar a pasta ou ler o disco de outro jeito não abre os arquivos. Backups e a sincronização continuam levando os " +
-            "documentos legíveis (protegidos pela senha dos backups). Atenção: se a conta do Windows for recriada ou a senha dela for redefinida por " +
-            "um administrador, os documentos cifrados se perdem — mantenha o backup em dia.";
+        var cifra = _contexto.CifraDocumentos;
+        var cifrar = Interruptor("Cifrar documentos anexados", cifra.Ativa);
         cifrar.Click += (_, _) => ExecutarComTratamento(() =>
         {
             var ligar = cifrar.IsChecked == true;
@@ -92,41 +89,48 @@ internal sealed partial class ModuloConfiguracoes
 
             if (ligar)
             {
-                _contexto.CifraDocumentos.Ativar();
+                cifra.Ativar();
             }
 
             var diretorio = _contexto.DiretorioDocumentos;
             OperacaoEmSegundoPlano.ComEspera(ligar ? "Cifrando os documentos…" : "Decifrando os documentos…",
-                () => ligar ? _contexto.CifraDocumentos.CifrarPendentes(diretorio) : Infraestrutura.Seguranca.CifraDocumentos.DecifrarTodos(diretorio),
+                () => ligar ? cifra.CifrarPendentes(diretorio) : Infraestrutura.Seguranca.CifraDocumentos.DecifrarTodos(diretorio),
                 quantidade =>
                 {
                     if (!ligar)
                     {
-                        _contexto.CifraDocumentos.Desativar();
+                        cifra.Desativar();
                     }
 
                     MostrarInformacao(ligar ? "Documentos cifrados" : "Documentos decifrados", $"{quantidade} arquivo(s) {(ligar ? "cifrado(s)" : "decifrado(s)")}.");
                 });
         });
 
-        var disco = DiscoCifradoApoio.Ligado(_contexto.ArquivoBanco);
-        var situacaoDisco = UiApoio.Texto(disco switch
+        var linhas = new List<UIElement>
         {
-            true => "Criptografia de disco do Windows (BitLocker): ligada no disco dos dados. Ótimo — o banco também fica protegido se o computador for perdido.",
-            false => "Criptografia de disco do Windows (BitLocker ou criptografia do dispositivo): desligada no disco dos dados. Recomendado ligar em " +
-                     "Configurações do Windows → Privacidade e segurança → Criptografia do dispositivo — protege o banco, que este programa não cifra.",
-            _ => string.Empty
-        }, 12, FontWeights.Normal, (Brush)recursos[disco == false ? "StatusAvisoText" : "TextSecondary"]);
-        situacaoDisco.TextWrapping = TextWrapping.Wrap;
-        situacaoDisco.Visibility = disco is null ? Visibility.Collapsed : Visibility.Visible;
+            LinhaAjuste("Ícone na bandeja", Ajuda(producao
+                ? "Continua avisando com a janela fechada e abre com o Windows. Para sair de vez, use o ícone da bandeja → Sair."
+                : "Continua avisando com a janela fechada. Disponível só no ambiente de produção."), bandeja),
+            LinhaAjuste("PIN para abrir", ajudaPin, trocar, pin),
+            LinhaAjuste("Windows Hello", Ajuda(helloDisponivel
+                ? "Rosto, digital ou PIN do Windows também desbloqueiam. Quem confere é o Windows; o PIN continua valendo."
+                : "Rosto, digital ou PIN do Windows também desbloqueiam. Não está configurado neste computador."), hello),
+            LinhaAjuste("Cifrar documentos anexados", Ajuda("Proteção de dados do Windows: a pasta de documentos só abre no seu usuário. " +
+                "Se a conta do Windows for recriada, só o backup os traz de volta. Backups levam os documentos protegidos pela senha deles."), cifrar)
+        };
 
-        var nota = UiApoio.Texto("O PIN protege a abertura do programa, não os arquivos: o banco continua legível na pasta de dados, e os documentos " +
-            "também, se não forem cifrados acima (para proteger tudo, use a criptografia de disco do Windows e a senha dos backups). Esqueceu o PIN? " +
-            $"Com o Assetly fechado, apague o arquivo {Path.GetFileName(_contexto.Bloqueio.Arquivo)} em {Path.GetDirectoryName(_contexto.Bloqueio.Arquivo)}.",
-            11.5, FontWeights.Normal, (Brush)recursos["TextMuted"]);
-        nota.TextWrapping = TextWrapping.Wrap;
-        var botoes = UiApoio.Linha(8, definir, remover);
-        botoes.HorizontalAlignment = HorizontalAlignment.Left;
-        return CardConfiguracao("Segundo plano e privacidade", "Bandeja do Windows, PIN de abertura, Windows Hello e cifragem dos documentos.", UiApoio.Coluna(10, bandeja, estadoPin, botoes, hello, cifrar, situacaoDisco, nota));
+        if (DiscoCifradoApoio.Ligado(_contexto.ArquivoBanco) is { } disco)
+        {
+            var situacao = Texto(disco ? "Ligada" : "Desligada", 13, disco ? "StatusEmDia" : "StatusAvisoText", FontWeights.Medium);
+            linhas.Add(LinhaAjuste("Criptografia do disco", Ajuda(disco
+                ? "BitLocker ligado no disco dos dados: o banco também fica protegido se o computador for perdido."
+                : "Recomendado ligar em Configurações do Windows → Privacidade e segurança → Criptografia do dispositivo. Protege o banco, que o Assetly não cifra."),
+                situacao));
+        }
+
+        return Grupo("Segundo plano e privacidade", null, [.. linhas]);
     }
+
+    private string EstadoPrivacidade() =>
+        $"{(!_contexto.AmbienteTeste && InicioComWindows.Ativo ? "bandeja ligada" : "bandeja desligada")} · {(_contexto.Bloqueio.Ativo ? "com PIN" : "sem PIN")}";
 }

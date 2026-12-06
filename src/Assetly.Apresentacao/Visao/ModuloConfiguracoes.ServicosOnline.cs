@@ -1,90 +1,83 @@
-using System.Diagnostics;
-using System.IO;
 using System.Windows;
-using Assetly.Aplicacao.Servico;
 using System.Windows.Controls;
-using System.Windows.Media;
-using Assetly.Aplicacao.Dados;
-using Assetly.Dominio.Preferencias;
+using Assetly.Aplicacao.Servico;
 using static Assetly.Apresentacao.Visao.AcoesApoio;
-using static Assetly.Apresentacao.Visao.DialogoApoio;
-using static Assetly.Apresentacao.Visao.LayoutApoio;
+using static Assetly.Apresentacao.Visao.CartaoApoio;
 
 namespace Assetly.Apresentacao.Visao;
 
 internal sealed partial class ModuloConfiguracoes
 {
-    private Border CardServicosOnline()
+    /// <summary>
+    /// Todos os lugares onde o Assetly busca informação fora do computador: para cada um, o que é enviado, a opção de buscar
+    /// sozinho (desligada por padrão; ligar pede o aviso de privacidade na primeira vez) e, nos periódicos, o botão para buscar
+    /// agora. As atualizações do programa ficam em "Versão e atualizações".
+    /// </summary>
+    private Border GrupoServicosOnline()
     {
-        var recursos = Application.Current.Resources;
-        var linhas = new List<UIElement>();
-
-        UIElement Servico(string titulo, string declaracao, string textoAutomatico, bool automatico, Func<bool, bool> definir, Func<string> estado,
-            Action? obterAgora, string? ondeFica = null)
+        Border Servico(string titulo, string automatico, string envia, bool ligado, Func<bool, bool> definir, Func<string> estado, Action<Action>? buscarAgora)
         {
-            var nome = UiApoio.Texto(titulo, 13, FontWeights.SemiBold, (Brush)recursos["TextTitle"]);
-            var caixa = CaixaMarcacao(textoAutomatico, automatico);
-            var situacao = UiApoio.Texto(estado(), 11.5, FontWeights.Normal, (Brush)recursos["TextSecondary"]);
-            caixa.Click += (_, _) => ExecutarComTratamento(() =>
+            var ajuda = Ajuda(string.Empty);
+            var interruptor = Interruptor(titulo, ligado);
+            interruptor.Click += (_, _) => ExecutarComTratamento(() =>
             {
-                if (!definir(caixa.IsChecked == true))
+                if (!definir(interruptor.IsChecked == true))
                 {
-                    caixa.IsChecked = false;
+                    interruptor.IsChecked = false;
                 }
 
-                situacao.Text = estado();
+                Refrescar();
             });
-            var nota = UiApoio.Texto(declaracao, 11.5, FontWeights.Normal, (Brush)recursos["TextMuted"]);
-            nota.TextWrapping = TextWrapping.Wrap;
-            var itens = new List<UIElement> { nome, caixa, situacao };
-            if (obterAgora is not null)
+            _refrescar.Add(() => ajuda.Text = $"{automatico}. {envia}\n{estado()}");
+            if (buscarAgora is null)
             {
-                var botao = BotaoSecundario("Obter agora", () =>
-                {
-                    obterAgora();
-                    situacao.Text = estado();
-                });
-                botao.HorizontalAlignment = HorizontalAlignment.Left;
-                itens.Add(botao);
-            }
-            else if (ondeFica is not null)
-            {
-                itens.Add(UiApoio.Texto(ondeFica, 11.5, FontWeights.Normal, (Brush)recursos["TextSecondary"]));
+                return LinhaAjuste(titulo, ajuda, interruptor);
             }
 
-            itens.Add(nota);
-            var bloco = UiApoio.Coluna(6, itens.ToArray());
-            bloco.Margin = new Thickness(0, 0, 0, 8);
-            return bloco;
+            var buscar = BotaoSecundario("Buscar agora", () => buscarAgora(Refrescar));
+            return LinhaAjuste(titulo, ajuda, buscar, interruptor);
         }
 
-        // Cotações e índices (guardados com o financeiro).
-        string EstadoCotacoes() => (_contexto.RepositorioConfiguracaoFinanceira.Obter().CotacoesAtualizadasEm is { } em
-            ? $"Última atualização: {Formatador.DataHora(em.LocalDateTime)}." : "Ainda não obtidas neste computador.")
+        var financeira = _contexto.RepositorioConfiguracaoFinanceira;
+        string EstadoCotacoes() => (financeira.Obter().CotacoesAtualizadasEm is { } em
+            ? $"Última atualização: {Formatador.DataHora(em.LocalDateTime)}." : "Ainda não buscadas neste computador.")
             + (CotacoesApoio.UltimaFalha is { } falha
                 ? $" A busca automática falhou em {Formatador.DataHora(falha.Em.LocalDateTime)} ({falha.Motivo}); as cotações anteriores continuam valendo e ela tenta de novo em 1 hora."
                 : string.Empty);
-        linhas.Add(Servico("Cotações e índices (investimentos)", _contexto.DeclaracaoCotacoes,
-            $"Obter cotações e índices automaticamente (ao abrir e a cada {Aplicacao.Financeiro.ObterCotacoes.IntervaloHoras} horas)",
-            _contexto.RepositorioConfiguracaoFinanceira.Obter().CotacoesAutomaticas,
-            ligar =>
-            {
-                if (ligar && !CotacoesApoio.AceitarAviso(_contexto))
+        var linhas = new List<UIElement>
+        {
+            Servico("Cotações e índices", $"Ligado, busca ao abrir e a cada {Aplicacao.Financeiro.ObterCotacoes.IntervaloHoras} horas",
+                "Envia só os códigos dos investimentos (ex.: PETR4) e as séries do Banco Central (CDI, Selic, IPCA).",
+                financeira.Obter().CotacoesAutomaticas,
+                ligar =>
                 {
-                    return false;
-                }
+                    if (ligar && !CotacoesApoio.AceitarAviso(_contexto))
+                    {
+                        return false;
+                    }
 
-                _contexto.RepositorioConfiguracaoFinanceira.Salvar(_contexto.RepositorioConfiguracaoFinanceira.Obter() with { CotacoesAutomaticas = ligar });
-                if (ligar)
+                    financeira.Salvar(financeira.Obter() with { CotacoesAutomaticas = ligar });
+                    if (ligar)
+                    {
+                        CotacoesApoio.ObterSeDevida(_contexto);
+                    }
+
+                    return true;
+                }, EstadoCotacoes, depois =>
                 {
-                    CotacoesApoio.ObterSeDevida(_contexto);
-                }
+                    CotacoesApoio.ObterAgora(_contexto);
+                    depois();
+                })
+        };
 
-                return true;
-            }, EstadoCotacoes, () => CotacoesApoio.ObterAgora(_contexto)));
-
-        var servicos = _contexto.ServicosOnline();
-        foreach (var servico in new[] { ServicoOnline.Cambio, ServicoOnline.Fipe, ServicoOnline.Feriados, ServicoOnline.Cep, ServicoOnline.Cnpj })
+        foreach (var (servico, titulo, automatico, envia) in new[]
+        {
+            (ServicoOnline.Fipe, "Tabela FIPE", "Ligado, atualiza todo mês o valor dos veículos ligados à FIPE", "Envia só marca, modelo, código FIPE e ano do veículo."),
+            (ServicoOnline.Cep, "Endereço pelo CEP", "Ligado, preenche o endereço ao terminar de digitar o CEP", "Envia só o CEP digitado. O botão \"Buscar\" fica ao lado do CEP."),
+            (ServicoOnline.Cnpj, "Empresa pelo CNPJ", "Ligado, preenche o nome ao terminar de digitar o CNPJ", "Envia só o CNPJ digitado. O botão \"Buscar\" fica ao lado do CNPJ."),
+            (ServicoOnline.Cambio, "Câmbio", "Ligado, atualiza o câmbio uma vez por dia", "Envia só os códigos das moedas (USD, EUR…)."),
+            (ServicoOnline.Feriados, "Feriados nacionais", "Ligado, busca os feriados deste ano e do próximo", "Envia só o ano.")
+        })
         {
             string Estado()
             {
@@ -95,8 +88,8 @@ internal sealed partial class ModuloConfiguracoes
                       (configuracao.Automatico ? " (a busca automática tenta de novo em 1 hora)." : ".")
                     : texto;
             }
-            linhas.Add(Servico(ServicosOnlineApoio.Nome(servico), servicos.Declaracao(servico), ServicosOnlineApoio.TextoAutomatico(servico),
-                servicos.Configuracao(servico).Automatico,
+
+            linhas.Add(Servico(titulo, automatico, envia, _contexto.ServicosOnline().Configuracao(servico).Automatico,
                 ligar =>
                 {
                     if (ligar && !ServicosOnlineApoio.AceitarAviso(_contexto, servico))
@@ -112,15 +105,17 @@ internal sealed partial class ModuloConfiguracoes
 
                     return true;
                 }, Estado,
-                servico is ServicoOnline.Cep or ServicoOnline.Cnpj ? null : () => ServicosOnlineApoio.ObterAgora(_contexto, servico),
-                servico == ServicoOnline.Cep ? "O botão \"Buscar\" fica ao lado do CEP, no cadastro do imóvel."
-                    : servico == ServicoOnline.Cnpj ? "O botão \"Buscar\" fica ao lado do CNPJ (gastos de saúde e investimentos)." : null));
+                servico is ServicoOnline.Cep or ServicoOnline.Cnpj ? null : depois => ServicosOnlineApoio.ObterAgora(_contexto, servico, depois)));
         }
 
-        var resumo = UiApoio.Texto("Tudo desligado por padrão: o Assetly só acessa a internet quando você clica num botão de consulta ou liga a opção automática aqui.",
-            12, FontWeights.Normal, (Brush)recursos["TextSecondary"]);
-        resumo.TextWrapping = TextWrapping.Wrap;
-        linhas.Insert(0, resumo);
-        return CardConfiguracao("Serviços online", "O que o Assetly pode buscar na internet: cotações, câmbio, FIPE, feriados, CEP e CNPJ. Tudo desligado por padrão.", UiApoio.Coluna(12, linhas.ToArray()));
+        return Grupo("Serviços online", "Tudo desligado por padrão. Ligado, o serviço busca sozinho; cada um também tem um botão onde é usado.", [.. linhas]);
+    }
+
+    private string EstadoServicos()
+    {
+        var ligados = (_contexto.RepositorioConfiguracaoFinanceira.Obter().CotacoesAutomaticas ? 1 : 0)
+            + new[] { ServicoOnline.Fipe, ServicoOnline.Cep, ServicoOnline.Cnpj, ServicoOnline.Cambio, ServicoOnline.Feriados }
+                .Count(s => _contexto.ServicosOnline().Configuracao(s).Automatico);
+        return ligados == 0 ? "todos desligados" : Quantos(ligados, "ligado", "ligados");
     }
 }

@@ -22,16 +22,6 @@ internal static class ServicosOnlineApoio
         _ => "Feriados nacionais (dias úteis)"
     };
 
-    /// <summary>Texto da opção automática de cada serviço.</summary>
-    internal static string TextoAutomatico(ServicoOnline servico) => servico switch
-    {
-        ServicoOnline.Cep => "Preencher o endereço sozinho ao terminar de digitar o CEP",
-        ServicoOnline.Cnpj => "Preencher o nome sozinho ao terminar de digitar o CNPJ",
-        ServicoOnline.Fipe => "Atualizar o valor dos veículos ligados à FIPE todo mês",
-        ServicoOnline.Cambio => "Atualizar o câmbio uma vez por dia",
-        _ => "Obter os feriados deste ano e do próximo sozinho"
-    };
-
     /// <summary>Na primeira vez, mostra o que é enviado e a quem; só segue se o usuário concordar.</summary>
     internal static bool AceitarAviso(ContextoAplicacao contexto, ServicoOnline servico)
     {

@@ -17,7 +17,7 @@ internal static class AparenciaApoio
 {
     internal static void Aplicar(ConfiguracaoPreferencias preferencias)
     {
-        AplicarCorDestaque(preferencias.CorDestaque);
+        AplicarCorDestaque(CorDestaque.Ciano); // só teal: a cor escolhida antes da reforma deixa de valer
         AplicarDensidade(preferencias.DensidadeTabela);
     }
 
