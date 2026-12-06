@@ -343,6 +343,18 @@ internal static class TabelaApoio
         };
     }
 
+    /// <summary>Coluna desenhada por um trecho de XAML (o corpo do DataTemplate, ligado às propriedades da linha).</summary>
+    internal static DataGridTemplateColumn ColunaModelo(string titulo, string ordenarPor, DataGridLength largura, string corpo, double minima) => new()
+    {
+        Header = titulo,
+        CellTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse(
+            $"<DataTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">{corpo}</DataTemplate>"),
+        SortMemberPath = ordenarPor,
+        ClipboardContentBinding = new Binding(ordenarPor),
+        Width = largura,
+        MinWidth = minima
+    };
+
     /// <summary>Geometria do ícone Lucide escalada para 16 px, para a coluna <see cref="ColunaRegistro"/>.</summary>
     internal static System.Windows.Media.Geometry IconeDeLista(string nome) => Icone.Criar(nome, 16).Data;
 

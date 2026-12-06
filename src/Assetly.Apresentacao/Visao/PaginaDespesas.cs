@@ -260,7 +260,7 @@ internal sealed class PaginaDespesas : IPagina
         }
     }
 
-    private void Pagar(Despesa despesa)
+    internal void Pagar(Despesa despesa)
     {
         if (despesa.PagaEm is not null)
         {

@@ -9,6 +9,12 @@ internal sealed record VeiculoLinha(
     BemId Id, string Nome, string Placa, string MarcaModelo, string Ano, string Quilometragem, string Situacao, string SituacaoClasse,
     string LinhaClasse, string Licenciamento, string Seguro, string Revisao, string Consumo, string Motivo, Veiculo Origem)
 {
+    public string Titular { get; init; } = string.Empty;
+    public System.Windows.Media.Geometry? Icone { get; init; }
+    public System.Windows.Visibility PlacaVisivel => Origem.PlacaFormatada is { Length: > 0 } ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+    public string Prazo { get; init; } = string.Empty;
+    public string PrazoQuando { get; init; } = string.Empty;
+    public DateOnly? PrazoOrdenacao { get; init; }
     public int QuilometragemOrdenacao => Origem.Quilometragem;
     public DateOnly? LicenciamentoOrdenacao => Origem.VencimentoLicenciamento;
     public DateOnly? SeguroOrdenacao => Origem.VencimentoSeguro;

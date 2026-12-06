@@ -357,7 +357,7 @@ internal sealed class PaginaCarteira : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(Coluna("Investimento", nameof(PosicaoLinha.Nome), Estrela(1), """
+        _tabela.Columns.Add(TabelaApoio.ColunaModelo("Investimento", nameof(PosicaoLinha.Nome), Estrela(1), """
             <DockPanel VerticalAlignment="Center">
               <Border DockPanel.Dock="Left" Width="4" Height="28" CornerRadius="2" Background="{Binding Cor}" Margin="0,0,12,0"/>
               <StackPanel VerticalAlignment="Center">
@@ -366,7 +366,7 @@ internal sealed class PaginaCarteira : IPagina
               </StackPanel>
             </DockPanel>
             """, 150));
-        _tabela.Columns.Add(Coluna("Peso na carteira", nameof(PosicaoLinha.Peso), new DataGridLength(150), """
+        _tabela.Columns.Add(TabelaApoio.ColunaModelo("Peso na carteira", nameof(PosicaoLinha.Peso), new DataGridLength(150), """
             <DockPanel VerticalAlignment="Center">
               <TextBlock DockPanel.Dock="Right" Text="{Binding PesoTexto}" Width="34" Margin="8,0,0,0" TextAlignment="Right" FontSize="12" Foreground="{DynamicResource Text2}"/>
               <Grid Height="4" VerticalAlignment="Center">
@@ -377,7 +377,7 @@ internal sealed class PaginaCarteira : IPagina
             </DockPanel>
             """, 100));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vale hoje", nameof(PosicaoLinha.Atual), new DataGridLength(130), nameof(PosicaoLinha.AtualOrdenacao)));
-        var resultado = Coluna("Resultado", nameof(PosicaoLinha.ResultadoOrdenacao), new DataGridLength(140), """
+        var resultado = TabelaApoio.ColunaModelo("Resultado", nameof(PosicaoLinha.ResultadoOrdenacao), new DataGridLength(140), """
             <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
               <TextBlock Text="{Binding Resultado}" FontSize="14" Foreground="{Binding CorResultado}" HorizontalAlignment="Right"/>
               <TextBlock Text="{Binding Rentabilidade}" FontSize="12" Foreground="{Binding CorResultado}" HorizontalAlignment="Right"/>
@@ -387,17 +387,6 @@ internal sealed class PaginaCarteira : IPagina
         _tabela.Columns.Add(resultado);
         TabelaApoio.ConfigurarLinhas<PosicaoLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
-
-    private static DataGridTemplateColumn Coluna(string titulo, string ordenarPor, DataGridLength largura, string corpo, double minima) => new()
-    {
-        Header = titulo,
-        CellTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse(
-            $"<DataTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">{corpo}</DataTemplate>"),
-        SortMemberPath = ordenarPor,
-        ClipboardContentBinding = new Binding(ordenarPor),
-        Width = largura,
-        MinWidth = minima
-    };
 
     internal static void AbrirFormulario(ContextoAplicacao contexto, Ativo? ativo)
     {

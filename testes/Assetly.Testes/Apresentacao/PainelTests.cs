@@ -1,4 +1,8 @@
 using Assetly.Apresentacao.Visao;
+using Assetly.Dominio.Bem;
+using Assetly.Dominio.Compartilhado;
+using Assetly.Dominio.Despesa;
+using Assetly.Dominio.Veiculo;
 using Shouldly;
 
 namespace Assetly.Testes.Apresentacao;
@@ -39,5 +43,25 @@ public class PainelTests
 
         PaginaRelatoriosFinanceiros.LeituraFluxo(fluxo).ShouldBe("Abril e junho fecharam negativos: houve despesas sem receita registrada. De janeiro a agosto não há receita lançada.");
         PaginaRelatoriosFinanceiros.LeituraFluxo(fluxo.Select(f => f with { Receitas = 0, Despesas = 0 }).ToList()).ShouldBe("Nada lançado no período.");
+    }
+
+    /// <summary>Prazos da ficha do veículo: contas em aberto e datas da ficha por data; a conta de licenciamento em aberto já é o prazo.</summary>
+    [Fact]
+    public void PrazosDoVeiculoJuntamContasEDatasSemRepetirOLicenciamento()
+    {
+        var carro = BemId.Novo();
+        var veiculo = Veiculo.Criar(carro, new DadosVeiculo("BRA2E19", "VW", "Gol", 2020, 2021, null, null, null, TipoCombustivel.Flex, 41200,
+            null, new DateOnly(2027, 2, 1), new DateOnly(2026, 12, 23), null, null, new DateOnly(2027, 6, 23)));
+        var ipva = Despesa.Registrar(carro, TipoDespesa.Ipva, "IPVA (2/3)", new DateOnly(2026, 11, 25), Dinheiro.De(980m, "BRL"));
+        var paga = Despesa.Registrar(carro, TipoDespesa.Multa, "Multa paga", new DateOnly(2026, 11, 1), Dinheiro.De(50m, "BRL"));
+        paga.Pagar(new DateOnly(2026, 11, 2));
+
+        var prazos = PaginaVeiculos.Prazos(veiculo, [ipva, paga]);
+        prazos.Select(p => p.Titulo).ShouldBe(["IPVA (2/3)", "Licenciamento anual", "Revisão", "Seguro"]);
+        prazos[0].Valor.ShouldBe(980m);
+        prazos[0].Despesa.ShouldBe(ipva);
+
+        var licenciamento = Despesa.Registrar(carro, TipoDespesa.Licenciamento, "Licenciamento 2026", new DateOnly(2026, 12, 20), Dinheiro.De(160.22m, "BRL"));
+        PaginaVeiculos.Prazos(veiculo, [licenciamento]).Select(p => p.Titulo).ShouldBe(["Licenciamento 2026", "Revisão", "Seguro"]);
     }
 }

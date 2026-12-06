@@ -34,18 +34,18 @@ internal sealed class PaginaVeiculos : IPagina
         _despesas = despesas;
         ConfigurarTabela();
 
-        var (direita, busca) = CabecalhoBuscaCriacao("Buscar por nome, placa, marca ou modelo", "Novo veículo", () => AbrirDialogo(null));
+        var (direita, busca) = CabecalhoBuscaCriacao("Nome, placa, marca…", "Novo veículo", () => AbrirDialogo(null));
 
-        _filtro = new FiltroTabela<VeiculoLinha>(_tabela, l => l.Id, l => $"{l.Nome} {l.Placa} {l.MarcaModelo} {l.Origem.Renavam}",
+        _filtro = new FiltroTabela<VeiculoLinha>(_tabela, l => l.Id, l => $"{l.Nome} {l.Placa} {l.MarcaModelo} {l.Titular} {l.Origem.Renavam}",
         [
             new("Todos", _ => true),
-            new("Com pendência", l => l.SituacaoClasse == "etiqueta-pendencia"),
-            new("Atenção", l => l.SituacaoClasse == "etiqueta-atencao"),
+            new("Com vencidos", l => l.SituacaoClasse == "etiqueta-vencida", Alerta: true),
+            new("Vencendo", l => l.SituacaoClasse == "etiqueta-a-vencer"),
             new("Em dia", l => l.SituacaoClasse == "etiqueta-em-dia")
         ]) { TextoSemRegistros = "Nenhum veículo. Cadastre a ficha para acompanhar licenciamento, seguro, revisões e consumo." };
         _filtro.ConectarBusca(busca);
 
-        Conteudo = TelaComTabela("Veículos", "Clique num veículo para ver documentação, seguro, revisões e custos.", direita,
+        Conteudo = TelaComTabela("Veículos", "Documentação, seguro, revisões, abastecimentos e custos de cada veículo.", direita,
             _filtro.Barra, _tabela, null, null, _indicadores, []);
         ConfigurarAtalhosTabela(Conteudo, _tabela, busca, () => AbrirDialogo(null), () => AbrirDialogo(Selecionado().Origem), () => Excluir(Selecionado()));
     }
@@ -64,14 +64,32 @@ internal sealed class PaginaVeiculos : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        // Mais importante primeiro (o que pede ação vem logo depois do nome): numa janela estreita, o que não cabe some
-        // pela direita, sem cortar tudo. Nome, modelo e revisão dividem o que sobra, com mínimo para nunca sumirem; as
-        // colunas de data e número têm a largura do conteúdo (fonte monoespaçada).
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Veículo", nameof(VeiculoLinha.Nome), Estrela(1.6), larguraMinima: 150, estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(VeiculoLinha.Situacao), nameof(VeiculoLinha.SituacaoClasse), new DataGridLength(104), dica: nameof(VeiculoLinha.Motivo)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Licenciamento", nameof(VeiculoLinha.Licenciamento), new DataGridLength(156), nameof(VeiculoLinha.LicenciamentoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Placa", nameof(VeiculoLinha.Placa), new DataGridLength(96)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Km", nameof(VeiculoLinha.Quilometragem), new DataGridLength(100), nameof(VeiculoLinha.QuilometragemOrdenacao)));
+        // Desenho do protótipo: tile do carro, nome e embaixo a placa (mono, contornada) com o titular; situação; próximo prazo; km.
+        _tabela.Columns.Add(TabelaApoio.ColunaModelo("Veículo", nameof(VeiculoLinha.Nome), Estrela(1), """
+            <DockPanel VerticalAlignment="Center" Margin="0,4">
+              <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="8" Background="{DynamicResource Ink5}" Margin="0,0,12,0">
+                <Path Data="{Binding Icone}" Width="18" Height="18" Stroke="{DynamicResource Text2}" StrokeThickness="1.5"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Nome}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource Text1}" TextTrimming="CharacterEllipsis"/>
+                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                  <Border Visibility="{Binding PlacaVisivel}" BorderBrush="{DynamicResource LineHover}" BorderThickness="1" CornerRadius="3" Padding="5,0" Margin="0,0,8,0">
+                    <TextBlock Text="{Binding Placa}" FontFamily="{DynamicResource FontMono}" FontSize="12" Foreground="{DynamicResource TextMid}"/>
+                  </Border>
+                  <TextBlock Text="{Binding Titular}" FontSize="12" Foreground="{DynamicResource Text2}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </StackPanel>
+            </DockPanel>
+            """, 200));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(VeiculoLinha.Situacao), nameof(VeiculoLinha.SituacaoClasse), new DataGridLength(150), dica: nameof(VeiculoLinha.Motivo)));
+        _tabela.Columns.Add(TabelaApoio.ColunaModelo("Próximo prazo", nameof(VeiculoLinha.PrazoOrdenacao), new DataGridLength(200), """
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Prazo}" FontSize="14" Foreground="{DynamicResource Text1}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding PrazoQuando}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="0,1,0,0"/>
+            </StackPanel>
+            """, 140));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Km", nameof(VeiculoLinha.Quilometragem), new DataGridLength(110), nameof(VeiculoLinha.QuilometragemOrdenacao)));
         TabelaApoio.ConfigurarLinhas<VeiculoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => MostrarFicha(l)));
     }
 
@@ -79,13 +97,17 @@ internal sealed class PaginaVeiculos : IPagina
     {
         var hoje = Hoje();
         var nomeBem = NomesBens(_contexto);
+        var bens = _contexto.ListarBens().Executar().ToDictionary(b => b.Id);
         var abastecimentos = _contexto.ListarAbastecimentos().Executar().ToLookup(a => a.BemId);
         var despesas = _contexto.ListarDespesas().Executar().ToLookup(d => d.BemId);
+        var icone = Icone.Criar("car", 18).Data;
         var linhas = veiculos.Select(v =>
         {
             var pendencias = Pendencias(v, despesas[v.BemId], hoje);
-            var (situacao, classe, linha) = ApoioFichas.Situacao(pendencias.Vencidos, pendencias.Proximos);
+            var (situacao, classe, linha) = Situacao(pendencias.Vencidos, pendencias.Proximos);
             var consumo = CalculoConsumo.Medio(abastecimentos[v.BemId]);
+            var proximo = Prazos(v, despesas[v.BemId]).FirstOrDefault(p => p.Data >= hoje);
+            var dono = bens.GetValueOrDefault(v.BemId)?.ResponsavelId;
             return new VeiculoLinha(
                 v.BemId,
                 nomeBem(v.BemId),
@@ -101,20 +123,59 @@ internal sealed class PaginaVeiculos : IPagina
                 Revisao(v),
                 consumo is null ? Formatador.TextoOuTraco(null) : $"{Formatador.Numero(consumo, 1)} km/l",
                 pendencias.Motivo,
-                v);
+                v)
+            {
+                Titular = dono is { } pessoa && bens.TryGetValue(pessoa, out var titular) ? titular.Nome.Valor : string.Empty,
+                Icone = icone,
+                Prazo = proximo is null ? Formatador.TextoOuTraco(null) : $"{proximo.Titulo.Replace(" anual", string.Empty, StringComparison.Ordinal)} · {proximo.Data:dd/MM}",
+                PrazoQuando = proximo is null ? string.Empty : Formatador.Prazo(proximo.Data, hoje),
+                PrazoOrdenacao = proximo?.Data
+            };
         }).ToList();
 
-        var comPendencia = linhas.Count(l => l.SituacaoClasse == "etiqueta-pendencia");
         var anoAtual = hoje.Year;
         var combustivelAno = _contexto.ListarAbastecimentos().Executar().Where(a => a.Data.Year == anoAtual).Select(a => (Dinheiro?)a.Valor);
-        var licenciamento = veiculos.Where(v => v.VencimentoLicenciamento >= hoje).MinBy(v => v.VencimentoLicenciamento);
-        var seguro = veiculos.Where(v => v.VencimentoSeguro >= hoje).MinBy(v => v.VencimentoSeguro);
+        var consumos = veiculos.Select(v => CalculoConsumo.Medio(abastecimentos[v.BemId])).OfType<decimal>().ToList();
+        var vencidas = veiculos.SelectMany(v => despesas[v.BemId]).Where(d => d.StatusEm(hoje) == StatusDespesa.Vencida).Select(d => (Dinheiro?)d.Valor).ToList();
         _indicadores.Mostrar(
-            new Indicador("Veículos", veiculos.Count.ToString(), comPendencia == 0 ? "documentação em dia" : $"{comPendencia} com pendência", comPendencia > 0 ? "StatusAviso" : null),
-            new Indicador($"Combustível em {anoAtual}", Formatador.Total(combustivelAno), "veja o consumo em Abastecimentos"),
-            new Indicador("Próximo licenciamento", licenciamento is null ? "—" : Formatador.Prazo(licenciamento.VencimentoLicenciamento!.Value, hoje), licenciamento is null ? null : nomeBem(licenciamento.BemId)),
-            new Indicador("Próximo seguro", seguro is null ? "—" : Formatador.Prazo(seguro.VencimentoSeguro!.Value, hoje), seguro is null ? "sem vencimento cadastrado" : nomeBem(seguro.BemId)));
+            new Indicador("Veículos", veiculos.Count.ToString(), null),
+            new Indicador($"Combustível em {anoAtual}", Formatador.Total(combustivelAno), null),
+            new Indicador("Consumo médio", consumos.Count == 0 ? "—" : $"{Formatador.Numero(consumos.Average(), 1)} km/l", null),
+            new Indicador("Despesas vencidas", Formatador.Total(vencidas), null, vencidas.Count > 0 ? "StatusPerigo" : null));
         return linhas;
+    }
+
+    /// <summary>Situação da lista: quantos prazos venceram, quantos vencem logo, ou em dia.</summary>
+    private static (string Texto, string Classe, string Linha) Situacao(int vencidos, int proximos) =>
+        vencidos > 0 ? (vencidos == 1 ? "1 vencido" : $"{vencidos} vencidos", "etiqueta-vencida", "linha-perigo")
+        : proximos > 0 ? (proximos == 1 ? "1 vence logo" : $"{proximos} vencem logo", "etiqueta-a-vencer", "linha-aviso")
+        : ("Em dia", "etiqueta-em-dia", "linha-ok");
+
+    /// <summary>Um prazo do veículo: uma conta em aberto (com valor) ou uma data da ficha (licenciamento, seguro, revisão).</summary>
+    internal sealed record PrazoVeiculo(string Titulo, DateOnly Data, decimal? Valor, string Moeda, Dominio.Despesa.Despesa? Despesa);
+
+    /// <summary>Contas em aberto e datas da ficha, por data. Uma conta de licenciamento ou de seguro em aberto já é o prazo:
+    /// a data da ficha não se repete.</summary>
+    internal static IReadOnlyList<PrazoVeiculo> Prazos(Veiculo veiculo, IEnumerable<Dominio.Despesa.Despesa> despesas)
+    {
+        var abertas = despesas.Where(d => d.PagaEm is null).ToList();
+        var lista = abertas.Select(d => new PrazoVeiculo(d.Descricao, d.Vencimento, d.Valor.Valor, d.Valor.CodigoMoeda, d)).ToList();
+        void Somar(string titulo, DateOnly? data, TipoDespesa conta)
+        {
+            if (data is { } d && abertas.All(a => a.Tipo != conta))
+            {
+                lista.Add(new PrazoVeiculo(titulo, d, null, ApoioFichas.MoedaPadrao, null));
+            }
+        }
+
+        Somar("Licenciamento anual", veiculo.VencimentoLicenciamento, TipoDespesa.Licenciamento);
+        Somar("Seguro", veiculo.VencimentoSeguro, TipoDespesa.SeguroVeiculo);
+        if (veiculo.ProximaRevisaoEm is { } revisao)
+        {
+            lista.Add(new PrazoVeiculo("Revisão", revisao, null, ApoioFichas.MoedaPadrao, null));
+        }
+
+        return lista.OrderBy(p => p.Data).ToList();
     }
 
     /// <summary>Conta prazos vencidos e próximos (licenciamento, seguro, revisão por km e por data).</summary>
@@ -290,6 +351,8 @@ internal sealed class PaginaVeiculos : IPagina
         }
     }
 
+    /// <summary>Ficha de 700 px do protótipo: placa ao lado do nome, valor de hoje com o link da FIPE, os prazos com a ação de pagar
+    /// os vencidos e a grade de identificação e consumo.</summary>
     private void MostrarFicha(VeiculoLinha linha)
     {
         var veiculo = linha.Origem;
@@ -297,54 +360,57 @@ internal sealed class PaginaVeiculos : IPagina
         var bem = _contexto.BuscarBem().Executar(veiculo.BemId);
         var abastecimentos = _contexto.RepositorioAbastecimento.ListarPorBem(veiculo.BemId);
         var despesas = _contexto.RepositorioDespesa.ListarPorBem(veiculo.BemId);
-        var manutencoes = _contexto.RepositorioManutencao.ListarPorBem(veiculo.BemId);
         var consumo = CalculoConsumo.Medio(abastecimentos);
-        var ultimos12 = abastecimentos.Where(a => a.Data >= hoje.AddYears(-1)).ToList();
+        var doAno = abastecimentos.Where(a => a.Data.Year == hoje.Year).Select(a => (Dinheiro?)a.Valor).ToList();
 
         // Custo de combustível por km: gasto depois do primeiro abastecimento dividido pela distância percorrida desde ele.
         var ordenados = abastecimentos.OrderBy(a => a.Quilometragem).ToList();
         var distancia = ordenados.Count >= 2 ? ordenados[^1].Quilometragem - ordenados[0].Quilometragem : 0;
         var custoKm = distancia > 0 ? ordenados.Skip(1).Sum(a => a.Valor.Valor) / distancia : (decimal?)null;
 
-        var descricao = string.Join(" · ", new[] { veiculo.Descricao, Ano(veiculo), veiculo.Cor, Formatador.TextoEnum(veiculo.Combustivel) }
-            .Where(t => !string.IsNullOrWhiteSpace(t) && t != Formatador.TextoOuTraco(null)));
-        var ficha = new Ficha(bem.Nome.Valor, linha.Situacao, linha.SituacaoClasse, veiculo.PlacaFormatada, descricao,
+        var prazos = Prazos(veiculo, despesas).Where(p => p.Data <= hoje.AddYears(1)).Take(8).Select(p =>
+        {
+            var vencido = p.Data < hoje;
+            var cor = vencido ? "StatusVencido" : p.Data.DayNumber - hoje.DayNumber <= Veiculo.DiasAvisoVencimento ? "StatusEmBreve" : "StatusInfo";
+            var quando = vencido ? $"venceu em {p.Data:dd/MM} · {Formatador.Prazo(p.Data, hoje)}" : $"{Formatador.Data(p.Data)} · {Formatador.Prazo(p.Data, hoje)}";
+            var valor = p.Valor is { } v ? (p.Moeda == ApoioFichas.MoedaPadrao ? CartaoApoio.Centavos(v) : Formatador.Valor(v, p.Moeda)) : null;
+            var acao = vencido && p.Despesa is { } conta ? new AcaoFicha("Pagar…", () => _despesas.Pagar(conta)) : null;
+            return new PrazoFicha(p.Titulo, quando, cor, valor, acao);
+        }).ToList();
+
+        var titular = linha.Titular.Length > 0 ? linha.Titular : null;
+        var subtitulo = string.Join(" · ", new[] { titular, Formatador.Km(veiculo.Quilometragem), bem.CompradoEm is { } compra ? $"comprado em {Formatador.Data(compra)}" : null }
+            .Where(t => !string.IsNullOrWhiteSpace(t)));
+        var estimado = Depreciacao.ValorEstimado(bem, hoje);
+        var ficha = new Ficha(bem.Nome.Valor, null, null, estimado is null ? null : CartaoApoio.Centavos(estimado.Valor), subtitulo,
         [
-            new SecaoFicha("O que pede atenção", [], linha.SituacaoClasse == "etiqueta-em-dia" ? null : linha.Motivo),
-            new SecaoFicha("Documentação e seguro",
+            new SecaoFicha(string.Empty,
             [
-                new CampoFicha("Licenciamento", linha.Licenciamento),
-                new CampoFicha("Seguro vence", linha.Seguro),
+                new CampoFicha("RENAVAM", veiculo.Renavam, Mono: true),
+                new CampoFicha("Chassi", veiculo.Chassi, Mono: true),
+                new CampoFicha($"Combustível em {hoje.Year}", doAno.Count == 0 ? null : Formatador.Total(doAno)),
+                new CampoFicha("Consumo médio", consumo is null ? "registre 2 tanques cheios" : $"{Formatador.Numero(consumo, 1)} km/l"),
                 new CampoFicha("Seguradora", veiculo.Seguradora),
-                new CampoFicha("Apólice", veiculo.Apolice)
-            ]),
-            new SecaoFicha("Uso e revisão",
-            [
-                new CampoFicha("Quilometragem", Formatador.Km(veiculo.Quilometragem)),
-                new CampoFicha("Próxima revisão", Revisao(veiculo)),
-                new CampoFicha("Consumo médio", consumo is null ? "registre 2 tanques cheios" : $"{Formatador.Numero(consumo, 1)} km/l")
-            ]),
-            new SecaoFicha("Custos",
-            [
-                new CampoFicha("Combustível em 12 meses", $"{Formatador.Total(ultimos12.Select(a => (Dinheiro?)a.Valor))} ({ultimos12.Count} abastecimentos)"),
-                new CampoFicha("Combustível por km", custoKm is null ? null : Formatador.Dinheiro(Dinheiro.De(custoKm.Value, ApoioFichas.MoedaPadrao))),
-                new CampoFicha("Despesas pagas", Formatador.Total(despesas.Where(d => d.PagaEm is not null).Select(d => (Dinheiro?)d.Valor))),
-                new CampoFicha("Despesas em aberto", Formatador.Total(despesas.Where(d => d.PagaEm is null).Select(d => (Dinheiro?)d.Valor))),
-                new CampoFicha("Manutenções", manutencoes.Count == 0 ? null : $"{manutencoes.Count} · {Formatador.Total(manutencoes.Select(m => m.Custo))}")
-            ]),
-            new SecaoFicha("Identificação e compra",
-            [
-                new CampoFicha("RENAVAM", veiculo.Renavam),
-                new CampoFicha("Chassi", veiculo.Chassi),
-                new CampoFicha("Comprado em", Formatador.Data(bem.CompradoEm)),
-                new CampoFicha("Preço pago", Formatador.Dinheiro(bem.PrecoCompra))
+                new CampoFicha("Apólice", veiculo.Apolice),
+                new CampoFicha("Revisão por km", veiculo.ProximaRevisaoKm is { } km ? (km <= veiculo.Quilometragem ? $"{Formatador.Km(km)} (atrasada)" : $"{Formatador.Km(km)} (faltam {Formatador.Km(km - veiculo.Quilometragem)})") : null),
+                new CampoFicha("Combustível por km", custoKm is null ? null : Formatador.Dinheiro(Dinheiro.De(custoKm.Value, ApoioFichas.MoedaPadrao)))
             ])
-        ]);
+        ])
+        {
+            Icone = "car",
+            Codigo = veiculo.PlacaFormatada,
+            Contexto = "Veículos · Ficha do veículo",
+            LegendaDestaque = estimado is null ? null : bem.ValorInformado is null ? "vale hoje (estimativa)" : "vale hoje · FIPE informada",
+            LinkDestaque = ("Atualizar pela FIPE", "globe", () => TabelaFipeDialogo.Mostrar(_contexto, linha.Id, linha.Nome, veiculo.AnoModelo)),
+            Prazos = prazos,
+            Largura = 700,
+            ColunasCampos = 4
+        };
         FichaDialogo.Mostrar(ficha, new AcaoFicha("Editar", () => AbrirDialogo(veiculo)),
-            [new AcaoFicha("Atualizar km", () => AtualizarKm(veiculo)), new AcaoFicha("Abastecer", () => _abastecimentos.AbrirDialogo(null, linha.Id))],
+            [new AcaoFicha("Abastecimento", () => _abastecimentos.AbrirDialogo(null, linha.Id), Icone: "fuel")],
             [
-                new AcaoFicha("Nova despesa (IPVA, multa, seguro…)", () => _despesas.AbrirDialogo(null, linha.Id)),
-                new AcaoFicha("Consultar Tabela FIPE…", () => TabelaFipeDialogo.Mostrar(_contexto, linha.Id, linha.Nome, veiculo.AnoModelo))
+                new AcaoFicha("Atualizar quilometragem", () => AtualizarKm(veiculo)),
+                new AcaoFicha("Nova despesa (IPVA, multa, seguro…)", () => _despesas.AbrirDialogo(null, linha.Id))
             ], new AcaoFicha("Excluir…", () => Excluir(linha)));
     }
 
