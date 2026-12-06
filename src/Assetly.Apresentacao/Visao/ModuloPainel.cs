@@ -34,7 +34,8 @@ internal sealed class ModuloPainel : IModulo
     private readonly Action<string> _irPara;
     private readonly TextBlock _subtitulo;
     private readonly ContentControl _avisoBackup = new() { Focusable = false };
-    private readonly ContentControl _primeirosPassos = new() { Focusable = false };
+    private readonly BoasVindas _boasVindas;
+    private readonly ScrollViewer _rolagem;
     private readonly Grid _grade = new();
     private readonly Border _patrimonio = Card(new Thickness(24));
     private readonly Border _mes = Card(new Thickness(24));
@@ -71,12 +72,12 @@ internal sealed class ModuloPainel : IModulo
 
         _pagina.Children.Add(cabecalho);
         _pagina.Children.Add(_avisoBackup);
-        _pagina.Children.Add(_primeirosPassos);
         _pagina.Children.Add(_grade);
-        var rolagem = new ScrollViewer { Content = _pagina, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
-        rolagem.SizeChanged += (_, e) => Distribuir(e.NewSize.Width < LarguraDuasColunas);
+        _rolagem = new ScrollViewer { Content = _pagina, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+        _rolagem.SizeChanged += (_, e) => Distribuir(e.NewSize.Width < LarguraDuasColunas);
         Distribuir(false);
-        Conteudo = rolagem;
+        _boasVindas = new BoasVindas(contexto, irPara);
+        Conteudo = new Grid { Children = { _rolagem, _boasVindas.Raiz } };
     }
 
     /// <summary>Grade 1,75fr / 1fr com 20 px entre os blocos; na janela mínima, uma coluna com rolagem e margens menores.</summary>
@@ -120,9 +121,18 @@ internal sealed class ModuloPainel : IModulo
         _subtitulo.Text = $"{char.ToUpper(data[0], PtBr)}{data[1..]} · atualizado às {agora:HH:mm}";
 
         var bens = _contexto.ListarBens().Executar();
+        // Primeiro uso: nenhum bem (pessoas não contam) nem conta. No lugar do Painel, as boas-vindas com os quatro passos.
+        var primeiroUso = !bens.Any(b => b.Tipo != TipoBem.Pessoa) && _contexto.RepositorioContaFinanceira.Listar().Count == 0;
+        _boasVindas.Raiz.Visibility = primeiroUso ? Visibility.Visible : Visibility.Collapsed;
+        _rolagem.Visibility = primeiroUso ? Visibility.Collapsed : Visibility.Visible;
+        if (primeiroUso)
+        {
+            _boasVindas.Atualizar(bens.Any(b => b.Tipo == TipoBem.Pessoa), _contexto.ObterConfiguracaoBackup().Executar().CaminhoDestino is not null);
+            return;
+        }
+
         var documentos = _contexto.ListarDocumentos().Executar();
         AtualizarAvisoBackup(bens.Count > 0 || documentos.Count > 0);
-        AtualizarPrimeirosPassos(bens);
 
         var resumoBens = _contexto.CalcularPatrimonio().Executar(hoje);
         _patrimonio.Child = BlocoPatrimonio(_contexto.PatrimonioConsolidado(hoje), resumoBens);
@@ -697,70 +707,6 @@ internal sealed class ModuloPainel : IModulo
 
     /// <summary>Primeiro uso: enquanto nenhum bem foi cadastrado, o painel mostra os três passos que deixam o Assetly útil e
     /// seguro, com o que já foi feito marcado. Some sozinho depois do primeiro bem.</summary>
-    private void AtualizarPrimeirosPassos(IReadOnlyList<Bem> bens)
-    {
-        if (bens.Any(b => b.Tipo != TipoBem.Pessoa))
-        {
-            _primeirosPassos.Content = null;
-            _primeirosPassos.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        var temDestino = _contexto.ObterConfiguracaoBackup().Executar().CaminhoDestino is not null;
-        var temPessoas = bens.Any(b => b.Tipo == TipoBem.Pessoa);
-
-        UIElement Passo(int numero, bool feito, string texto, string detalhe, string botao, string modulo)
-        {
-            var marca = new Border
-            {
-                Width = 26,
-                Height = 26,
-                CornerRadius = new CornerRadius(13),
-                Background = Pincel(feito ? "StatusEmDiaBg" : "TealSoft"),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 14, 0),
-                Child = feito ? Icone.Criar("check", 14, Pincel("StatusEmDia")) : new TextBlock
-                {
-                    Text = numero.ToString(PtBr),
-                    FontSize = 12.5,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = Pincel("Teal"),
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center
-                }
-            };
-            var titulo = Texto(texto, 14, feito ? "Text2" : "Text1", FontWeights.SemiBold);
-            var ajuda = Texto(detalhe, 12, "Text2");
-            ajuda.TextWrapping = TextWrapping.Wrap;
-            var textos = UiApoio.Coluna(2, titulo, ajuda);
-            textos.VerticalAlignment = VerticalAlignment.Center;
-            var acao = AcoesApoio.BotaoSecundario(botao, () => _irPara(modulo));
-            acao.IsEnabled = !feito;
-            acao.Margin = new Thickness(12, 0, 0, 0);
-            var linha = new Grid();
-            linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            linha.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            linha.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(textos, 1);
-            Grid.SetColumn(acao, 2);
-            linha.Children.Add(marca);
-            linha.Children.Add(textos);
-            linha.Children.Add(acao);
-            return linha;
-        }
-
-        var card = Card(new Thickness(24, 20, 24, 20));
-        card.Child = UiApoio.Coluna(14, Texto("Primeiros passos", 17, "Text1", FontWeights.SemiBold),
-            Passo(1, temDestino, "Escolha onde guardar os backups",
-                "Um pendrive, HD externo ou pasta do OneDrive/Google Drive. Sem isso, um defeito no computador leva todos os dados.", "Ir para Backup", "Backup"),
-            Passo(2, temPessoas, "Cadastre quem mora com você (opcional)",
-                "Em Configurações › Pessoas da família: cada bem pode ter um responsável, e convênios e gastos de saúde são de uma pessoa.", "Ir para Configurações", "Configurações"),
-            Passo(3, false, "Cadastre o primeiro bem",
-                "Comece pelos de maior valor ou com garantia. Uma planilha com vários bens também pode ser importada.", "Ir para Bens", "Bens"));
-        _primeirosPassos.Content = card;
-        _primeirosPassos.Visibility = Visibility.Visible;
-    }
-
     // ------------------------------------------------------------------ apoio
 
     /// <summary>0 = vencido, 1 = próximos 7 dias, 2 = próximos 30 dias, 3 = depois, 4 = sem prazo.</summary>

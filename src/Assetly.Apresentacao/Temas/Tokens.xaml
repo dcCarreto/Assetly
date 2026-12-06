@@ -48,6 +48,8 @@
     <Color x:Key="TealSoftColor">#1A5CE0C6</Color>  <!-- 10%: item ativo, chip ativo -->
     <Color x:Key="TealHaloColor">#2E5CE0C6</Color>  <!-- 18%: halo de foco do campo -->
     <Color x:Key="TealEdgeColor">#735CE0C6</Color>  <!-- 45%: borda do chip ativo -->
+    <Color x:Key="TealBrilhoColor">#145CE0C6</Color> <!-- 8%: brilho do primeiro uso e anel do passo em destaque -->
+    <SolidColorBrush x:Key="TealBrilho" Color="{StaticResource TealBrilhoColor}"/>
     <SolidColorBrush x:Key="Teal" Color="{StaticResource TealColor}"/>
     <SolidColorBrush x:Key="TealHover" Color="{StaticResource TealHoverColor}"/>
     <SolidColorBrush x:Key="TealDeep" Color="{StaticResource TealDeepColor}"/>

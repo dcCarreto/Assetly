@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows;
 using Assetly.Aplicacao.Dados;
 using Assetly.Aplicacao.Financeiro;
@@ -10,21 +9,13 @@ namespace Assetly.Apresentacao.Visao;
 
 /// <summary>
 /// Primeiro uso, em quatro passos que podem ser pulados: quem mora na casa, a conta principal, os bens mais importantes e o
-/// backup automático (o que mais importa num programa cujo valor está nos dados). Aparece sozinho só com o banco vazio.
+/// backup automático (o que mais importa num programa cujo valor está nos dados). Com o banco vazio, os passos ficam na tela
+/// de boas-vindas do Painel (<see cref="BoasVindas"/>); o assistente inteiro abre por Configurações › Dados locais.
 /// </summary>
 internal static class AssistentePrimeiroUso
 {
-    private static string Marcador(ContextoAplicacao contexto) =>
-        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(contexto.Bloqueio.Arquivo))!, "assistente-visto.txt");
-
-    /// <summary>Banco vazio e o assistente nunca foi visto neste computador.</summary>
-    internal static bool Devido(ContextoAplicacao contexto) =>
-        !contexto.AmbienteTeste && !File.Exists(Marcador(contexto)) && contexto.ExportarDados().SemDados();
-
     internal static void Mostrar(ContextoAplicacao contexto)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Marcador(contexto))!);
-        File.WriteAllText(Marcador(contexto), DateTimeOffset.Now.ToString("O"));
         if (!MostrarConfirmacao("Bem-vindo ao Assetly",
                 "Em quatro passos rápidos (cada um pode ser pulado):\n\n1. quem mora com você;\n2. a conta principal;\n3. os bens mais importantes;\n4. o backup automático.\n\n" +
                 "Dá para refazer depois em Configurações › Dados locais.", "Começar", destrutiva: false))
@@ -43,7 +34,7 @@ internal static class AssistentePrimeiroUso
     private static IEnumerable<string> Linhas(string texto) =>
         texto.Split(['\n', ';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.CurrentCultureIgnoreCase);
 
-    private static void Pessoas(ContextoAplicacao contexto)
+    internal static void Pessoas(ContextoAplicacao contexto)
     {
         var nomes = AreaTexto(string.Empty);
         nomes.ToolTip = "Um nome por linha (você e quem mora com você).";
@@ -58,7 +49,7 @@ internal static class AssistentePrimeiroUso
         }, 520);
     }
 
-    private static void Conta(ContextoAplicacao contexto)
+    internal static void Conta(ContextoAplicacao contexto)
     {
         var nome = CampoTexto("Ex.: Nubank, Itaú, carteira", string.Empty);
         var saldo = CampoTexto("Saldo de hoje (ex.: 1.234,56)", string.Empty, Entrada.DinheiroComSinal);
@@ -93,7 +84,7 @@ internal static class AssistentePrimeiroUso
         }, 520);
     }
 
-    private static void Backup(ContextoAplicacao contexto)
+    internal static void Backup(ContextoAplicacao contexto)
     {
         if (!MostrarConfirmacao("Passo 4 de 4 — backup automático",
                 "Escolha uma pasta fora deste disco (pendrive, HD externo ou pasta do OneDrive/Google Drive): o Assetly copia tudo para lá toda semana. " +
