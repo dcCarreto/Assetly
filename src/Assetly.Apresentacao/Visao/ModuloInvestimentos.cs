@@ -515,6 +515,7 @@ internal sealed record OperacaoLinha(
     OperacaoInvestimentoId Id, string Data, string Ativo, string Tipo, string TipoClasse, string Quantidade, string Preco, string Valor, string Custos,
     string Imposto, string Resultado, string LinhaClasse, OperacaoInvestimento Origem)
 {
+    public string Detalhe => DetalheLinha.Juntar(Quantidade == "—" ? null : $"{Quantidade} × {Preco}", Resultado is "—" or "" ? null : $"resultado {Resultado}");
     public DateOnly DataOrdenacao => Origem.Data;
     public decimal ValorOrdenacao => Origem.Valor;
 }
@@ -668,10 +669,10 @@ internal sealed class PaginaOperacoes : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(OperacaoLinha.Data), new DataGridLength(96), nameof(OperacaoLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Investimento", nameof(OperacaoLinha.Ativo), Estrela(1.3), 120, estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Tipo", nameof(OperacaoLinha.Tipo), nameof(OperacaoLinha.TipoClasse), new DataGridLength(130)));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Investimento", Estrela(1), comIcone: false, nome: nameof(OperacaoLinha.Ativo)));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Tipo", nameof(OperacaoLinha.Tipo), nameof(OperacaoLinha.TipoClasse), new DataGridLength(150)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(OperacaoLinha.Valor), new DataGridLength(130), nameof(OperacaoLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(OperacaoLinha.Data), new DataGridLength(110), nameof(OperacaoLinha.DataOrdenacao)));
         TabelaApoio.ConfigurarLinhas<OperacaoLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 

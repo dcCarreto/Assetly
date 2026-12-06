@@ -12,7 +12,10 @@ namespace Assetly.Apresentacao.Visao;
 
 internal sealed record ContaLinha(
     ContaFinanceiraId Id, string Nome, string Tipo, string Instituicao, string Titular, string Saldo, string Previsto, string Status,
-    string StatusClasse, string LinhaClasse, ContaFinanceira Origem, decimal SaldoOrdenacao, decimal PrevistoOrdenacao);
+    string StatusClasse, string LinhaClasse, ContaFinanceira Origem, decimal SaldoOrdenacao, decimal PrevistoOrdenacao)
+{
+    public string Detalhe => DetalheLinha.Juntar(Tipo, Instituicao, Titular);
+}
 
 /// <summary>Contas bancárias, carteira, benefícios e cartões de crédito, com o saldo de hoje e o previsto para o fim do mês.</summary>
 internal sealed class PaginaContas : IPagina
@@ -87,9 +90,8 @@ internal sealed class PaginaContas : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(ContaLinha.Nome), Estrela(1.4), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ContaLinha.Status), nameof(ContaLinha.StatusClasse), new DataGridLength(100)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(ContaLinha.Tipo), Estrela(1.4), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Conta", Estrela(1), comIcone: false));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ContaLinha.Status), nameof(ContaLinha.StatusClasse), new DataGridLength(110)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Saldo hoje", nameof(ContaLinha.Saldo), new DataGridLength(130), nameof(ContaLinha.SaldoOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Fim do mês", nameof(ContaLinha.Previsto), new DataGridLength(130), nameof(ContaLinha.PrevistoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<ContaLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));

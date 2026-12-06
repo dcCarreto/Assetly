@@ -2,6 +2,7 @@ using Assetly.Apresentacao.Visao;
 using Assetly.Dominio.Bem;
 using Assetly.Dominio.Compartilhado;
 using Assetly.Dominio.Despesa;
+using Assetly.Dominio.Imovel;
 using Assetly.Dominio.Veiculo;
 using Shouldly;
 
@@ -63,5 +64,21 @@ public class PainelTests
 
         var licenciamento = Despesa.Registrar(carro, TipoDespesa.Licenciamento, "Licenciamento 2026", new DateOnly(2026, 12, 20), Dinheiro.De(160.22m, "BRL"));
         PaginaVeiculos.Prazos(veiculo, [licenciamento]).Select(p => p.Titulo).ShouldBe(["Licenciamento 2026", "Revisão", "Seguro"]);
+    }
+
+    [Fact]
+    public void PrazosDoImovelJuntamContasSeguroEContratoSoQuandoAlugado()
+    {
+        var casa = BemId.Novo();
+        DadosImovel Dados(SituacaoImovel situacao) => new(TipoImovel.Apartamento, situacao, null, null, null, null, null, null, null, null, null, null, null,
+            null, null, null, null, null, new DateOnly(2027, 3, 1), "Inquilino", Dinheiro.De(2500m, "BRL"), new DateOnly(2027, 1, 31));
+        var condominio = Despesa.Registrar(casa, TipoDespesa.Condominio, "Condomínio de dezembro", new DateOnly(2026, 12, 10), Dinheiro.De(780m, "BRL"));
+
+        PaginaImoveis.Prazos(Imovel.Criar(casa, Dados(SituacaoImovel.AlugadoParaTerceiros)), [condominio]).Select(p => p.Titulo)
+            .ShouldBe(["Condomínio de dezembro", "Fim do contrato de aluguel", "Seguro do imóvel"]);
+        PaginaImoveis.Prazos(Imovel.Criar(casa, Dados(SituacaoImovel.MoradiaPropria)), []).Select(p => p.Titulo).ShouldBe(["Seguro do imóvel"]);
+
+        var seguro = Despesa.Registrar(casa, TipoDespesa.SeguroImovel, "Seguro residencial", new DateOnly(2027, 2, 20), Dinheiro.De(600m, "BRL"));
+        PaginaImoveis.Prazos(Imovel.Criar(casa, Dados(SituacaoImovel.MoradiaPropria)), [seguro]).Single().Valor.ShouldBe(600m);
     }
 }

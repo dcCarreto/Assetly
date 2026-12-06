@@ -15,6 +15,12 @@ internal sealed record OrcamentoLinha(
     OrcamentoId Id, string Categoria, string Pessoa, string Limite, string Gasto, string Disponivel, string Percentual, string Status,
     string StatusClasse, string LinhaClasse, AcompanhamentoOrcamento Origem)
 {
+    public string Detalhe => DetalheLinha.Juntar(Pessoa);
+    public string ProgressoValor => $"{Gasto} de {Limite}";
+    public System.Windows.GridLength ProgressoCheio => new((double)Math.Clamp(Origem.Percentual, 0, 1), System.Windows.GridUnitType.Star);
+    public System.Windows.GridLength ProgressoResto => new(1 - (double)Math.Clamp(Origem.Percentual, 0, 1), System.Windows.GridUnitType.Star);
+    // Acima do limite, vencido; acima de 80%, vence em breve.
+    public System.Windows.Media.Brush ProgressoCor => CartaoApoio.Pincel(Origem.Percentual > 1 ? "StatusVencido" : Origem.Percentual > 0.8m ? "StatusEmBreve" : "Teal");
     public decimal LimiteOrdenacao => Origem.Orcamento.LimiteMensal;
     public decimal GastoOrdenacao => Origem.Gasto;
     public decimal DisponivelOrdenacao => Origem.Disponivel;
@@ -110,12 +116,9 @@ internal sealed class PaginaOrcamento : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Categoria", nameof(OrcamentoLinha.Categoria), Estrela(1.6), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Pessoa", nameof(OrcamentoLinha.Pessoa), Estrela(0.9), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(OrcamentoLinha.Status), nameof(OrcamentoLinha.StatusClasse), new DataGridLength(104)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Limite", nameof(OrcamentoLinha.Limite), new DataGridLength(120), nameof(OrcamentoLinha.LimiteOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Gasto", nameof(OrcamentoLinha.Gasto), new DataGridLength(120), nameof(OrcamentoLinha.GastoOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Usado", nameof(OrcamentoLinha.Percentual), new DataGridLength(80), nameof(OrcamentoLinha.PercentualOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Categoria", Estrela(1), comIcone: false, nome: nameof(OrcamentoLinha.Categoria)));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(OrcamentoLinha.Status), nameof(OrcamentoLinha.StatusClasse), new DataGridLength(120)));
+        _tabela.Columns.Add(TabelaApoio.ColunaProgresso("Gasto no mês", nameof(OrcamentoLinha.PercentualOrdenacao), new DataGridLength(300)));
         TabelaApoio.ConfigurarLinhas<OrcamentoLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 

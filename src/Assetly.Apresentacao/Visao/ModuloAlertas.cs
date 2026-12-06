@@ -65,12 +65,10 @@ internal sealed class ModuloAlertas : IModulo, IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Bem", nameof(AlertaLinha.Bem), Estrela(1.3), estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Alerta", Estrela(1), comIcone: false, nome: nameof(AlertaLinha.Mensagem)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Severidade", nameof(AlertaLinha.Severidade), nameof(AlertaLinha.SeveridadeClasse), new DataGridLength(118), nameof(AlertaLinha.SeveridadeOrdenacao)));
         _colunaStatus = TabelaApoio.ColunaEtiqueta("Status", nameof(AlertaLinha.Status), nameof(AlertaLinha.StatusClasse), new DataGridLength(108));
         _tabela.Columns.Add(_colunaStatus);
-        // Sem coluna "Tipo": a mensagem já começa por ele ("Garantia vencida em…"); o tipo continua na busca e nos detalhes.
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Mensagem", nameof(AlertaLinha.Mensagem), Estrela(2.4), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Prazo", nameof(AlertaLinha.Prazo), new DataGridLength(104), nameof(AlertaLinha.PrazoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<AlertaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }

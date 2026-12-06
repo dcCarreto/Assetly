@@ -16,6 +16,7 @@ internal sealed record EmprestimoLinha(
     EmprestimoId Id, string Descricao, string Credor, string Sistema, string Parcelas, string Proxima, string Saldo, string Juros, string Status,
     string StatusClasse, string LinhaClasse, SituacaoEmprestimo Origem)
 {
+    public string Detalhe => DetalheLinha.Juntar(Credor, $"{Parcelas} pagas", Sistema);
     public decimal SaldoOrdenacao => Origem.SaldoDevedor;
 }
 
@@ -84,11 +85,10 @@ internal sealed class PaginaEmprestimos : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Empréstimo", nameof(EmprestimoLinha.Descricao), Estrela(1.4), 130, estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Empréstimo", Estrela(1), comIcone: false, nome: nameof(EmprestimoLinha.Descricao)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(EmprestimoLinha.Status), nameof(EmprestimoLinha.StatusClasse), new DataGridLength(130)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Pagas", nameof(EmprestimoLinha.Parcelas), new DataGridLength(70)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Próxima parcela", nameof(EmprestimoLinha.Proxima), new DataGridLength(190)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Saldo devedor", nameof(EmprestimoLinha.Saldo), new DataGridLength(130), nameof(EmprestimoLinha.SaldoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Saldo devedor", nameof(EmprestimoLinha.Saldo), new DataGridLength(140), nameof(EmprestimoLinha.SaldoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Próxima parcela", nameof(EmprestimoLinha.Proxima), new DataGridLength(200)));
         TabelaApoio.ConfigurarLinhas<EmprestimoLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 

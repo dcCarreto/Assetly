@@ -12,6 +12,7 @@ namespace Assetly.Apresentacao.Visao;
 internal sealed record CompromissoLinha(Guid Id, string Pessoa, string Tipo, string Descricao, string Data, string Validade, string Local, string Situacao,
     string SituacaoClasse, string LinhaClasse, CompromissoSaude Origem)
 {
+    public string Detalhe => DetalheLinha.Juntar(Tipo, Pessoa, Local);
     public DateOnly DataOrdenacao => Origem.Data;
 }
 
@@ -36,10 +37,8 @@ internal sealed class ModuloSaudeFamilia : IModulo, IPagina
     {
         _contexto = contexto;
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Pessoa", nameof(CompromissoLinha.Pessoa), Estrela(1.1), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(CompromissoLinha.Situacao), nameof(CompromissoLinha.SituacaoClasse), new DataGridLength(120)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(CompromissoLinha.Tipo), new DataGridLength(100), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(CompromissoLinha.Descricao), Estrela(2)));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Compromisso", Estrela(1), comIcone: false, nome: nameof(CompromissoLinha.Descricao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(CompromissoLinha.Situacao), nameof(CompromissoLinha.SituacaoClasse), new DataGridLength(130)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(CompromissoLinha.Data), new DataGridLength(110), nameof(CompromissoLinha.DataOrdenacao)));
         TabelaApoio.ConfigurarLinhas<CompromissoLinha>(_tabela, l => l.LinhaClasse, l => Menu(l.Origem), aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
 

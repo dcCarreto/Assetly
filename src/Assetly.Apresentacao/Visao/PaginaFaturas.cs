@@ -14,6 +14,7 @@ internal sealed record FaturaLinha(
     string Chave, string Cartao, string Vencimento, string Fechamento, string Total, string Pago, string Restante, string Status, string StatusClasse,
     string LinhaClasse, Fatura Origem, ContaFinanceira Conta)
 {
+    public string Detalhe => DetalheLinha.Juntar($"fecha {Fechamento}", Restante is "—" or "" ? null : $"falta pagar {Restante}");
     public DateOnly VencimentoOrdenacao => Origem.Vencimento;
     public decimal TotalOrdenacao => Origem.Total;
     public decimal RestanteOrdenacao => Origem.Restante;
@@ -89,11 +90,10 @@ internal sealed class PaginaFaturas : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Cartão", nameof(FaturaLinha.Cartao), Estrela(1.4), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(FaturaLinha.Status), nameof(FaturaLinha.StatusClasse), new DataGridLength(100)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(FaturaLinha.Vencimento), new DataGridLength(110), nameof(FaturaLinha.VencimentoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Cartão", Estrela(1), comIcone: false, nome: nameof(FaturaLinha.Cartao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(FaturaLinha.Status), nameof(FaturaLinha.StatusClasse), new DataGridLength(110)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Total", nameof(FaturaLinha.Total), new DataGridLength(130), nameof(FaturaLinha.TotalOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Falta pagar", nameof(FaturaLinha.Restante), new DataGridLength(130), nameof(FaturaLinha.RestanteOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(FaturaLinha.Vencimento), new DataGridLength(110), nameof(FaturaLinha.VencimentoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<FaturaLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 

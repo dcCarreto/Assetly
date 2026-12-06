@@ -67,9 +67,7 @@ internal sealed class ModuloDocumentos : IModulo, IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Documento", nameof(DocumentoLinha.Nome), Estrela(1.6), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Bem", nameof(DocumentoLinha.Bem), Estrela(1.3)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Tipo", nameof(DocumentoLinha.Tipo), new DataGridLength(150), estiloBase: "CelulaSecundariaStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Documento", Estrela(1), comIcone: false));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(DocumentoLinha.Status), nameof(DocumentoLinha.StatusClasse), new DataGridLength(120)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Válido até", nameof(DocumentoLinha.Validade), new DataGridLength(110), nameof(DocumentoLinha.ValidadeOrdenacao)));
         TabelaApoio.ConfigurarLinhas<DocumentoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));

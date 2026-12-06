@@ -151,32 +151,12 @@ internal sealed class PaginaVeiculos : IPagina
         : proximos > 0 ? (proximos == 1 ? "1 vence logo" : $"{proximos} vencem logo", "etiqueta-a-vencer", "linha-aviso")
         : ("Em dia", "etiqueta-em-dia", "linha-ok");
 
-    /// <summary>Um prazo do veículo: uma conta em aberto (com valor) ou uma data da ficha (licenciamento, seguro, revisão).</summary>
-    internal sealed record PrazoVeiculo(string Titulo, DateOnly Data, decimal? Valor, string Moeda, Dominio.Despesa.Despesa? Despesa);
-
-    /// <summary>Contas em aberto e datas da ficha, por data. Uma conta de licenciamento ou de seguro em aberto já é o prazo:
-    /// a data da ficha não se repete.</summary>
-    internal static IReadOnlyList<PrazoVeiculo> Prazos(Veiculo veiculo, IEnumerable<Dominio.Despesa.Despesa> despesas)
-    {
-        var abertas = despesas.Where(d => d.PagaEm is null).ToList();
-        var lista = abertas.Select(d => new PrazoVeiculo(d.Descricao, d.Vencimento, d.Valor.Valor, d.Valor.CodigoMoeda, d)).ToList();
-        void Somar(string titulo, DateOnly? data, TipoDespesa conta)
-        {
-            if (data is { } d && abertas.All(a => a.Tipo != conta))
-            {
-                lista.Add(new PrazoVeiculo(titulo, d, null, ApoioFichas.MoedaPadrao, null));
-            }
-        }
-
-        Somar("Licenciamento anual", veiculo.VencimentoLicenciamento, TipoDespesa.Licenciamento);
-        Somar("Seguro", veiculo.VencimentoSeguro, TipoDespesa.SeguroVeiculo);
-        if (veiculo.ProximaRevisaoEm is { } revisao)
-        {
-            lista.Add(new PrazoVeiculo("Revisão", revisao, null, ApoioFichas.MoedaPadrao, null));
-        }
-
-        return lista.OrderBy(p => p.Data).ToList();
-    }
+    /// <summary>Contas em aberto e as datas da ficha (licenciamento, seguro, revisão), por data.</summary>
+    internal static IReadOnlyList<ApoioFichas.PrazoBem> Prazos(Veiculo veiculo, IEnumerable<Dominio.Despesa.Despesa> despesas) =>
+        ApoioFichas.Prazos(despesas,
+            ("Licenciamento anual", veiculo.VencimentoLicenciamento, TipoDespesa.Licenciamento),
+            ("Seguro", veiculo.VencimentoSeguro, TipoDespesa.SeguroVeiculo),
+            ("Revisão", veiculo.ProximaRevisaoEm, null));
 
     /// <summary>Conta prazos vencidos e próximos (licenciamento, seguro, revisão por km e por data).</summary>
     internal static ApoioFichas.Pendencias Pendencias(Veiculo veiculo, IEnumerable<Dominio.Despesa.Despesa> despesas, DateOnly hoje)
@@ -368,15 +348,7 @@ internal sealed class PaginaVeiculos : IPagina
         var distancia = ordenados.Count >= 2 ? ordenados[^1].Quilometragem - ordenados[0].Quilometragem : 0;
         var custoKm = distancia > 0 ? ordenados.Skip(1).Sum(a => a.Valor.Valor) / distancia : (decimal?)null;
 
-        var prazos = Prazos(veiculo, despesas).Where(p => p.Data <= hoje.AddYears(1)).Take(8).Select(p =>
-        {
-            var vencido = p.Data < hoje;
-            var cor = vencido ? "StatusVencido" : p.Data.DayNumber - hoje.DayNumber <= Veiculo.DiasAvisoVencimento ? "StatusEmBreve" : "StatusInfo";
-            var quando = vencido ? $"venceu em {p.Data:dd/MM} · {Formatador.Prazo(p.Data, hoje)}" : $"{Formatador.Data(p.Data)} · {Formatador.Prazo(p.Data, hoje)}";
-            var valor = p.Valor is { } v ? (p.Moeda == ApoioFichas.MoedaPadrao ? CartaoApoio.Centavos(v) : Formatador.Valor(v, p.Moeda)) : null;
-            var acao = vencido && p.Despesa is { } conta ? new AcaoFicha("Pagar…", () => _despesas.Pagar(conta)) : null;
-            return new PrazoFicha(p.Titulo, quando, cor, valor, acao);
-        }).ToList();
+        var prazos = ApoioFichas.PrazosDaFicha(Prazos(veiculo, despesas), hoje, Veiculo.DiasAvisoVencimento, _despesas.Pagar);
 
         var titular = linha.Titular.Length > 0 ? linha.Titular : null;
         var subtitulo = string.Join(" · ", new[] { titular, Formatador.Km(veiculo.Quilometragem), bem.CompradoEm is { } compra ? $"comprado em {Formatador.Data(compra)}" : null }

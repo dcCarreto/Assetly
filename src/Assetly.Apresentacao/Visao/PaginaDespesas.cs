@@ -73,11 +73,10 @@ internal sealed class PaginaDespesas : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto(_rotuloBem, nameof(DespesaLinha.Bem), Estrela(1.3), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(DespesaLinha.Status), nameof(DespesaLinha.StatusClasse), new DataGridLength(112)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Conta", nameof(DespesaLinha.Descricao), Estrela(2), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vencimento", nameof(DespesaLinha.Vencimento), new DataGridLength(110), nameof(DespesaLinha.VencimentoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Conta", Estrela(1), comIcone: false, nome: nameof(DespesaLinha.Descricao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(DespesaLinha.Status), nameof(DespesaLinha.StatusClasse), new DataGridLength(120)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(DespesaLinha.Valor), new DataGridLength(124), nameof(DespesaLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vencimento", nameof(DespesaLinha.Vencimento), new DataGridLength(110), nameof(DespesaLinha.VencimentoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<DespesaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 

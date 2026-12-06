@@ -62,11 +62,10 @@ internal sealed class ModuloManutencoes : IModulo, IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Bem", nameof(ManutencaoLinha.Bem), Estrela(1.5), estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Bem", Estrela(1), comIcone: false, nome: nameof(ManutencaoLinha.Bem)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ManutencaoLinha.Status), nameof(ManutencaoLinha.StatusClasse), new DataGridLength(130)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(ManutencaoLinha.Descricao), Estrela(2), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Agendada", nameof(ManutencaoLinha.Agendada), new DataGridLength(110), nameof(ManutencaoLinha.AgendadaOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Custo", nameof(ManutencaoLinha.Custo), new DataGridLength(120), nameof(ManutencaoLinha.CustoOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Agendada", nameof(ManutencaoLinha.Agendada), new DataGridLength(110), nameof(ManutencaoLinha.AgendadaOrdenacao)));
         TabelaApoio.ConfigurarLinhas<ManutencaoLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 

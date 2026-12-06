@@ -61,11 +61,10 @@ internal sealed class ModuloSaude : IModulo, IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Titular", nameof(SaudeLinha.Bem), Estrela(1.5), estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Convênio", Estrela(1), comIcone: false, nome: nameof(SaudeLinha.Fornecedor)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(SaudeLinha.Status), nameof(SaudeLinha.StatusClasse), new DataGridLength(170)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Fornecedor", nameof(SaudeLinha.Fornecedor), Estrela(1.4), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(SaudeLinha.Fim), new DataGridLength(110), nameof(SaudeLinha.FimOrdenacao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Mensalidade", nameof(SaudeLinha.Mensalidade), new DataGridLength(120)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(SaudeLinha.Fim), new DataGridLength(110), nameof(SaudeLinha.FimOrdenacao)));
         TabelaApoio.ConfigurarLinhas<SaudeLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
@@ -117,8 +116,17 @@ internal sealed class ModuloSaude : IModulo, IPagina
     {
         var saude = linha.Origem;
         var cancelado = Cancelado(saude);
-        FichaDialogo.Mostrar(new Ficha(linha.Bem, linha.Status, linha.StatusClasse, linha.Mensalidade == "—" ? null : $"{linha.Mensalidade}/mês",
-                $"{linha.Tipo}" + (saude.Fornecedor.Length > 0 ? $" · {saude.Fornecedor}" : string.Empty),
+        var hoje = ContextoApoio.Hoje();
+        // Como Veículos: a ficha abre com a seção Prazos (o fim da cobertura, com Renovar quando já venceu).
+        var fim = saude.Periodo.TerminaEm;
+        var prazos = cancelado ? [] : new[]
+        {
+            new PrazoFicha("Fim da cobertura", fim < hoje ? $"venceu em {fim:dd/MM} · {Formatador.Prazo(fim, hoje)}" : $"{Formatador.Data(fim)} · {Formatador.Prazo(fim, hoje)}",
+                fim < hoje ? "StatusVencido" : fim.DayNumber - hoje.DayNumber <= Dominio.Compartilhado.Antecedencias.Atual.Convenios ? "StatusEmBreve" : "StatusInfo",
+                null, fim < hoje ? new AcaoFicha("Renovar…", () => AbrirDialogoSaude(saude)) : null)
+        };
+        FichaDialogo.Mostrar(new Ficha(saude.Fornecedor.Length > 0 ? saude.Fornecedor : linha.Tipo, linha.Status, linha.StatusClasse,
+                linha.Mensalidade == "—" ? null : $"{linha.Mensalidade}/mês", $"{linha.Tipo} · {linha.Bem}",
             [
                 new SecaoFicha("Cobertura",
                 [
@@ -128,7 +136,11 @@ internal sealed class ModuloSaude : IModulo, IPagina
                     new CampoFicha("Cancelado em", cancelado ? Formatador.Data(saude.DataCancelamento) : null)
                 ]),
                 new SecaoFicha("Contato", [new CampoFicha("Telefone, site ou e-mail", saude.Contato)])
-            ]),
+            ])
+            {
+                Icone = "heart-pulse",
+                Prazos = prazos
+            },
             cancelado ? null : new AcaoFicha("Editar", () => AbrirDialogoSaude(saude)), [],
             [new AcaoFicha("Cancelar convênio", () => CancelarSaude(saude), !cancelado)], new AcaoFicha("Excluir…", () => ExcluirSaude(linha)));
     }

@@ -302,8 +302,8 @@ internal static class TabelaApoio
 
     /// <summary>Coluna principal de lista (Bem, Veículo…): tile de 32 px com o ícone do tipo (ou a foto, quando há), o nome em 14/500
     /// e embaixo o detalhe em Texto 2 com o que falta em âmbar. A linha precisa de Icone (geometria de 16 px, ver
-    /// <see cref="IconeDeLista"/>), Foto, Nome, Detalhe e Falta.</summary>
-    internal static DataGridTemplateColumn ColunaRegistro(string titulo, DataGridLength largura, bool comIcone = true)
+    /// <see cref="IconeDeLista"/>), Foto, Nome, Detalhe e Falta; sem ícone, só o nome e o detalhe, que podem vir de outras propriedades.</summary>
+    internal static DataGridTemplateColumn ColunaRegistro(string titulo, DataGridLength largura, bool comIcone = true, string nome = "Nome", string detalhe = "Detalhe")
     {
         var xaml = """
             <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
@@ -329,19 +329,38 @@ internal static class TabelaApoio
         {
             // Sem o quadro do ícone (lançamentos): só as duas linhas de texto.
             var inicio = xaml.IndexOf("<Grid Width=\"32\"", StringComparison.Ordinal);
-            xaml = xaml.Remove(inicio, xaml.IndexOf("</Grid>", inicio, StringComparison.Ordinal) + "</Grid>".Length - inicio);
+            xaml = xaml.Remove(inicio, xaml.IndexOf("</Grid>", inicio, StringComparison.Ordinal) + "</Grid>".Length - inicio)
+                .Replace("{Binding Nome}", $"{{Binding {nome}}}", StringComparison.Ordinal)
+                .Replace("{Binding Detalhe, Mode=OneWay}", $"{{Binding {detalhe}, Mode=OneWay}}", StringComparison.Ordinal)
+                .Replace("<Run Text=\"{Binding Falta, Mode=OneWay}\" Foreground=\"{DynamicResource StatusEmBreve}\"/>", string.Empty, StringComparison.Ordinal);
         }
 
         return new DataGridTemplateColumn
         {
             Header = titulo,
             CellTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse(xaml),
-            ClipboardContentBinding = new Binding("Nome"),
-            SortMemberPath = "Nome",
+            ClipboardContentBinding = new Binding(nome),
+            SortMemberPath = nome,
             Width = largura,
             MinWidth = 220
         };
     }
+
+    /// <summary>Barra de progresso na linha (Orçamento, Metas): o valor em cima com o percentual à direita e a barra de 4 px na cor
+    /// que a linha dá. A linha precisa de ProgressoValor, Percentual, ProgressoCheio, ProgressoResto e ProgressoCor.</summary>
+    internal static DataGridTemplateColumn ColunaProgresso(string titulo, string ordenarPor, DataGridLength largura) => ColunaModelo(titulo, ordenarPor, largura, """
+        <StackPanel VerticalAlignment="Center">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Percentual}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="8,0,0,0"/>
+            <TextBlock Text="{Binding ProgressoValor}" FontSize="13" Foreground="{DynamicResource Text1}" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <Grid Height="4" Margin="0,6,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="{Binding ProgressoCheio}"/><ColumnDefinition Width="{Binding ProgressoResto}"/></Grid.ColumnDefinitions>
+            <Border Grid.ColumnSpan="2" CornerRadius="2" Background="{DynamicResource Ink5}"/>
+            <Border CornerRadius="2" Background="{Binding ProgressoCor}"/>
+          </Grid>
+        </StackPanel>
+        """, 180);
 
     /// <summary>Coluna desenhada por um trecho de XAML (o corpo do DataTemplate, ligado às propriedades da linha).</summary>
     internal static DataGridTemplateColumn ColunaModelo(string titulo, string ordenarPor, DataGridLength largura, string corpo, double minima) => new()

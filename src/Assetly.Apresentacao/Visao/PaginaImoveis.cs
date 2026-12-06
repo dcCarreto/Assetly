@@ -209,10 +209,26 @@ internal sealed class PaginaImoveis : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Imóvel", nameof(ImovelLinha.Nome), Estrela(1.2), larguraMinima: 140, estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ImovelLinha.Situacao), nameof(ImovelLinha.SituacaoClasse), new DataGridLength(104), dica: nameof(ImovelLinha.Motivo)));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Uso", nameof(ImovelLinha.Uso), nameof(ImovelLinha.UsoClasse), new DataGridLength(140)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Endereço", nameof(ImovelLinha.Endereco), Estrela(2), larguraMinima: 140, estiloBase: "CelulaSecundariaStyle"));
+        // Como Veículos: tile da casa, nome e embaixo uso e endereço; situação; próximo prazo; aluguel.
+        _tabela.Columns.Add(TabelaApoio.ColunaModelo("Imóvel", nameof(ImovelLinha.Nome), Estrela(1), """
+            <DockPanel VerticalAlignment="Center" Margin="0,4">
+              <Border DockPanel.Dock="Left" Width="36" Height="36" CornerRadius="8" Background="{DynamicResource Ink5}" Margin="0,0,12,0">
+                <Path Data="{Binding Icone}" Width="18" Height="18" Stroke="{DynamicResource Text2}" StrokeThickness="1.5"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Nome}" FontSize="14" FontWeight="Medium" Foreground="{DynamicResource Text1}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Detalhe}" FontSize="12" Foreground="{DynamicResource Text2}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+              </StackPanel>
+            </DockPanel>
+            """, 200));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(ImovelLinha.Situacao), nameof(ImovelLinha.SituacaoClasse), new DataGridLength(150), dica: nameof(ImovelLinha.Motivo)));
+        _tabela.Columns.Add(TabelaApoio.ColunaModelo("Próximo prazo", nameof(ImovelLinha.PrazoOrdenacao), new DataGridLength(200), """
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Prazo}" FontSize="14" Foreground="{DynamicResource Text1}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding PrazoQuando}" FontSize="12" Foreground="{DynamicResource Text2}" Margin="0,1,0,0"/>
+            </StackPanel>
+            """, 140));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Aluguel", nameof(ImovelLinha.Aluguel), new DataGridLength(120), nameof(ImovelLinha.AluguelOrdenacao)));
         TabelaApoio.ConfigurarLinhas<ImovelLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => MostrarFicha(l)));
     }
@@ -234,8 +250,10 @@ internal sealed class PaginaImoveis : IPagina
             new Indicador("Condomínios por mês", Formatador.Total(imoveis.Select(i => i.ValorCondominio)), "de todos os imóveis"));
 
         var despesas = _contexto.ListarDespesas().Executar().ToLookup(d => d.BemId);
+        var icone = Icone.Criar("house", 18).Data;
         return imoveis.Select(i =>
         {
+            var proximo = Prazos(i, despesas[i.BemId]).FirstOrDefault(p => p.Data >= hoje);
             var pendencias = new ApoioFichas.Pendencias(hoje);
             pendencias.Prazo("seguro", i.VencimentoSeguro, Imovel.DiasAvisoSeguro);
             if (i.Alugado)
@@ -260,9 +278,21 @@ internal sealed class PaginaImoveis : IPagina
                 i.Alugado ? Formatador.Dinheiro(i.ValorAluguel) : Formatador.TextoOuTraco(null),
                 ApoioFichas.Prazo(i.VencimentoSeguro, hoje, Imovel.DiasAvisoSeguro),
                 pendencias.Motivo,
-                i);
+                i)
+            {
+                Icone = icone,
+                Prazo = proximo is null ? Formatador.TextoOuTraco(null) : $"{proximo.Titulo} · {proximo.Data:dd/MM}",
+                PrazoQuando = proximo is null ? string.Empty : Formatador.Prazo(proximo.Data, hoje),
+                PrazoOrdenacao = proximo?.Data
+            };
         }).ToList();
     }
+
+    /// <summary>Contas em aberto e as datas da ficha (seguro e, alugado, o fim do contrato), por data.</summary>
+    internal static IReadOnlyList<ApoioFichas.PrazoBem> Prazos(Imovel imovel, IEnumerable<Dominio.Despesa.Despesa> despesas) =>
+        ApoioFichas.Prazos(despesas,
+            ("Seguro do imóvel", imovel.VencimentoSeguro, Dominio.Despesa.TipoDespesa.SeguroImovel),
+            ("Fim do contrato de aluguel", imovel.Alugado ? imovel.FimContratoAluguel : null, null));
 
     private ContextMenu MenuContexto(ImovelLinha linha)
     {
@@ -415,7 +445,6 @@ internal sealed class PaginaImoveis : IPagina
         var ficha = new Ficha(bem.Nome.Valor, linha.Situacao, linha.SituacaoClasse, alugado ? $"{Formatador.Dinheiro(imovel.ValorAluguel)}/mês" : null,
             $"{linha.Tipo} · {linha.Uso.ToLowerInvariant()}" + (imovel.EnderecoCompleto.Length > 0 ? $" · {imovel.EnderecoCompleto}" : string.Empty),
         [
-            new SecaoFicha("O que pede atenção", [], linha.SituacaoClasse == "etiqueta-em-dia" ? null : linha.Motivo),
             new SecaoFicha("Locação",
             [
                 new CampoFicha("Inquilino", alugado ? imovel.Inquilino : null),
@@ -441,7 +470,12 @@ internal sealed class PaginaImoveis : IPagina
                 new CampoFicha("Comprado em", Formatador.Data(bem.CompradoEm)),
                 new CampoFicha("Preço pago", Formatador.Dinheiro(bem.PrecoCompra))
             ])
-        ]);
+        ])
+        {
+            Icone = "house",
+            Prazos = ApoioFichas.PrazosDaFicha(Prazos(imovel, contas), hoje, Imovel.DiasAvisoSeguro, _contas.Pagar),
+            Largura = 700
+        };
         FichaDialogo.Mostrar(ficha, new AcaoFicha("Editar", () => AbrirDialogo(imovel)), [new AcaoFicha("Nova conta", () => _contas.AbrirDialogo(null, linha.Id))],
             [
                 new AcaoFicha("Aluguel no financeiro…", () => ProgramarAluguel(imovel), alugado),

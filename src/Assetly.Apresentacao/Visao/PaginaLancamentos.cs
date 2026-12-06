@@ -21,7 +21,6 @@ internal sealed record LancamentoLinha(
     // Coluna Descrição (ver TabelaApoio.ColunaRegistro): a descrição em cima, categoria e pessoa embaixo.
     public string Nome => Descricao;
     public string Detalhe => Titular == "—" ? Categoria : $"{Categoria} · {Titular}";
-    public string? Falta => null;
 
     /// <summary>Faixa do grupo: "Hoje, 05/12", "Quarta, 23/12" (com o ano, se não for o atual).</summary>
     public string Dia

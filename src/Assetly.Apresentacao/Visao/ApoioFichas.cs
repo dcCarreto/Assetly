@@ -15,6 +15,40 @@ internal static class ApoioFichas
 {
     internal const string MoedaPadrao = "BRL";
 
+    /// <summary>Um prazo de veículo ou imóvel: uma conta em aberto (com valor) ou uma data da ficha (seguro, licenciamento, contrato…).</summary>
+    internal sealed record PrazoBem(string Titulo, DateOnly Data, decimal? Valor, string Moeda, Dominio.Despesa.Despesa? Despesa);
+
+    /// <summary>Contas em aberto e as datas da ficha, por data. Uma conta do mesmo tipo em aberto já é o prazo: a data da
+    /// ficha não se repete.</summary>
+    internal static IReadOnlyList<PrazoBem> Prazos(IEnumerable<Dominio.Despesa.Despesa> despesas,
+        params (string Titulo, DateOnly? Data, Dominio.Despesa.TipoDespesa? Conta)[] datas)
+    {
+        var abertas = despesas.Where(d => d.PagaEm is null).ToList();
+        var lista = abertas.Select(d => new PrazoBem(d.Descricao, d.Vencimento, d.Valor.Valor, d.Valor.CodigoMoeda, d)).ToList();
+        foreach (var (titulo, data, conta) in datas)
+        {
+            if (data is { } dia && (conta is null || abertas.All(a => a.Tipo != conta)))
+            {
+                lista.Add(new PrazoBem(titulo, dia, null, MoedaPadrao, null));
+            }
+        }
+
+        return lista.OrderBy(p => p.Data).ToList();
+    }
+
+    /// <summary>A seção Prazos da ficha (até um ano à frente): vencido em vermelho com "Pagar…" nas contas, dentro do aviso em âmbar,
+    /// o resto em azul.</summary>
+    internal static IReadOnlyList<PrazoFicha> PrazosDaFicha(IEnumerable<PrazoBem> prazos, DateOnly hoje, int diasAviso, Action<Dominio.Despesa.Despesa> pagar) =>
+        prazos.Where(p => p.Data <= hoje.AddYears(1)).Take(8).Select(p =>
+        {
+            var vencido = p.Data < hoje;
+            var cor = vencido ? "StatusVencido" : p.Data.DayNumber - hoje.DayNumber <= diasAviso ? "StatusEmBreve" : "StatusInfo";
+            var quando = vencido ? $"venceu em {p.Data:dd/MM} · {Formatador.Prazo(p.Data, hoje)}" : $"{Formatador.Data(p.Data)} · {Formatador.Prazo(p.Data, hoje)}";
+            var valor = p.Valor is { } v ? (p.Moeda == MoedaPadrao ? CartaoApoio.Centavos(v) : Formatador.Valor(v, p.Moeda)) : null;
+            var acao = vencido && p.Despesa is { } conta ? new AcaoFicha("Pagar…", () => pagar(conta)) : null;
+            return new PrazoFicha(p.Titulo, quando, cor, valor, acao);
+        }).ToList();
+
     internal static ComboBox ComboItens<T>(IReadOnlyList<ItemValor<T>> itens, Func<T, bool>? selecionar = null)
     {
         var combo = new ComboBox

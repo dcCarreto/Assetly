@@ -15,6 +15,12 @@ internal sealed record MetaLinha(
     MetaId Id, string Nome, string Alvo, string Atual, string Percentual, string Prazo, string PorMes, string Conta, string Status, string StatusClasse,
     string LinhaClasse, ProgressoMeta Origem)
 {
+    public string Detalhe => DetalheLinha.Juntar(PorMes == "—" ? null : $"guardar {PorMes} por mês", Conta);
+    public string ProgressoValor => $"{Atual} de {Alvo}";
+    public System.Windows.GridLength ProgressoCheio => new((double)Origem.Percentual, System.Windows.GridUnitType.Star);
+    public System.Windows.GridLength ProgressoResto => new(1 - (double)Origem.Percentual, System.Windows.GridUnitType.Star);
+    // Meta é progresso bom: teal enquanto junta, verde ao atingir (vencido e âmbar ficam para o que estoura, no Orçamento).
+    public System.Windows.Media.Brush ProgressoCor => CartaoApoio.Pincel(Origem.Percentual >= 1 ? "StatusEmDia" : "Teal");
     public decimal AlvoOrdenacao => Origem.Meta.ValorAlvo;
     public decimal AtualOrdenacao => Origem.Atual;
     public decimal PercentualOrdenacao => Origem.Percentual;
@@ -83,10 +89,9 @@ internal sealed class PaginaMetas : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Meta", nameof(MetaLinha.Nome), Estrela(1.5), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(MetaLinha.Status), nameof(MetaLinha.StatusClasse), new DataGridLength(116)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Guardado", nameof(MetaLinha.Atual), new DataGridLength(124), nameof(MetaLinha.AtualOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("%", nameof(MetaLinha.Percentual), new DataGridLength(64), nameof(MetaLinha.PercentualOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Meta", Estrela(1), comIcone: false));
+        _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(MetaLinha.Status), nameof(MetaLinha.StatusClasse), new DataGridLength(150)));
+        _tabela.Columns.Add(TabelaApoio.ColunaProgresso("Guardado", nameof(MetaLinha.PercentualOrdenacao), new DataGridLength(300)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Prazo", nameof(MetaLinha.Prazo), new DataGridLength(110), nameof(MetaLinha.PrazoOrdenacao)));
         TabelaApoio.ConfigurarLinhas<MetaLinha>(_tabela, l => l.LinhaClasse, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }

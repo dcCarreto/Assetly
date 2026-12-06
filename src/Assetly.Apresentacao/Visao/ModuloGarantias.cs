@@ -60,9 +60,8 @@ internal sealed class ModuloGarantias : IModulo, IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Bem", nameof(GarantiaLinha.Bem), Estrela(1.7), estiloBase: "CelulaDestaqueStyle"));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Bem", Estrela(1), comIcone: false, nome: nameof(GarantiaLinha.Bem)));
         _tabela.Columns.Add(TabelaApoio.ColunaEtiqueta("Situação", nameof(GarantiaLinha.Status), nameof(GarantiaLinha.StatusClasse), new DataGridLength(170)));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Fornecedor", nameof(GarantiaLinha.Fornecedor), Estrela(1.3), estiloBase: "CelulaSecundariaStyle"));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Vence em", nameof(GarantiaLinha.Fim), new DataGridLength(120), nameof(GarantiaLinha.FimOrdenacao)));
         TabelaApoio.ConfigurarLinhas<GarantiaLinha>(_tabela, l => l.LinhaClasse, MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }

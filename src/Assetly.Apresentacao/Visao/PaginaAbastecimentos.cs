@@ -54,11 +54,9 @@ internal sealed class PaginaAbastecimentos : IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Veículo", nameof(AbastecimentoLinha.Veiculo), Estrela(1.4), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(AbastecimentoLinha.Data), new DataGridLength(100), nameof(AbastecimentoLinha.DataOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Litros", nameof(AbastecimentoLinha.Litros), new DataGridLength(90), nameof(AbastecimentoLinha.LitrosOrdenacao)));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Consumo", nameof(AbastecimentoLinha.Consumo), new DataGridLength(110)));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Veículo", Estrela(1), comIcone: false, nome: nameof(AbastecimentoLinha.Veiculo)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(AbastecimentoLinha.Valor), new DataGridLength(120), nameof(AbastecimentoLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(AbastecimentoLinha.Data), new DataGridLength(110), nameof(AbastecimentoLinha.DataOrdenacao)));
         TabelaApoio.ConfigurarLinhas<AbastecimentoLinha>(_tabela, _ => "linha-neutra", MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 

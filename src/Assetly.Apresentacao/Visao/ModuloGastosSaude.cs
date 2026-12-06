@@ -65,10 +65,9 @@ internal sealed class ModuloGastosSaude : IModulo, IPagina
     private void ConfigurarTabela()
     {
         TabelaApoio.AplicarEstiloBase(_tabela);
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Titular", nameof(GastoSaudeLinha.Bem), Estrela(1.3), estiloBase: "CelulaDestaqueStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaTexto("Descrição", nameof(GastoSaudeLinha.Descricao), Estrela(2.2), estiloBase: "CelulaSecundariaStyle"));
-        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(GastoSaudeLinha.Data), new DataGridLength(110), nameof(GastoSaudeLinha.DataOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaRegistro("Gasto", Estrela(1), comIcone: false, nome: nameof(GastoSaudeLinha.Descricao)));
         _tabela.Columns.Add(TabelaApoio.ColunaNumero("Valor", nameof(GastoSaudeLinha.Valor), new DataGridLength(132), nameof(GastoSaudeLinha.ValorOrdenacao)));
+        _tabela.Columns.Add(TabelaApoio.ColunaNumero("Data", nameof(GastoSaudeLinha.Data), new DataGridLength(110), nameof(GastoSaudeLinha.DataOrdenacao)));
         TabelaApoio.ConfigurarLinhas<GastoSaudeLinha>(_tabela, _ => "linha-neutra", MenuContexto, aoAbrir: l => ExecutarComTratamento(() => AbrirFicha(l)));
     }
 
