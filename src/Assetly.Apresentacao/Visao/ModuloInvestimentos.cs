@@ -769,6 +769,7 @@ internal sealed class PaginaImpostoRenda : IPagina
     private readonly FiltroTabela<ApuracaoLinha> _filtro;
     private readonly ComboBox _ano;
     private readonly FaixaResumo _indicadores = new();
+    private readonly Border _grafico = Card(new Thickness(20, 16, 20, 14));
 
     public string Titulo => "Imposto de renda";
     public UIElement Conteudo { get; }
@@ -794,7 +795,7 @@ internal sealed class PaginaImpostoRenda : IPagina
         ]) { TextoSemRegistros = "Nenhuma venda de ações, ETFs, BDRs, FIIs ou cripto neste ano — nada a apurar mês a mês. Proventos e renda fixa vão para o relatório do IRPF." };
 
         Conteudo = TelaComTabela(Titulo, "Apuração mensal da renda variável. Clique num mês para ver o resultado por tipo e o DARF.", direita,
-            _filtro.Barra, _tabela, null, null, _indicadores);
+            _filtro.Barra, _tabela, null, null, _indicadores, grafico: _grafico);
     }
 
     public void Atualizar()
@@ -814,7 +815,9 @@ internal sealed class PaginaImpostoRenda : IPagina
                 Dica: "Ganho em ações (fora day trade) é isento de IR quando o total vendido no mês não passa de R$ 20 mil. Vai na declaração como rendimento isento."),
             new Indicador("Prejuízo a compensar", R(resumo.PrejuizoComum + resumo.PrejuizoDayTrade + resumo.PrejuizoFii),
                 $"comum {R(resumo.PrejuizoComum)} · DT {R(resumo.PrejuizoDayTrade)} · FII {R(resumo.PrejuizoFii)}",
-                Dica: "Prejuízos abatem lucros futuros do mesmo tipo (comum, day trade ou FII), sem prazo para acabar."));
+                Dica: "Prejuízos abatem lucros futuros do mesmo tipo (comum, day trade ou FII), sem prazo para acabar."),
+            new Indicador("Proventos no ano", R(resumo.Dividendos + resumo.RendimentosFii + resumo.Jcp), "dividendos, FII e JCP · vão no relatório do IRPF"));
+        _grafico.Child = GraficoResultado(resumo.Meses.Select(m => (m.Mes, m.Grupos.Sum(g => g.Resultado) + m.GanhoIsentoAcoes + m.GanhoIsentoCripto)).ToList());
         var cultura = CultureInfo.GetCultureInfo("pt-BR");
         _filtro.AtualizarDados(resumo.Meses.Select(m =>
         {
@@ -830,6 +833,73 @@ internal sealed class PaginaImpostoRenda : IPagina
                 R(m.ImpostoRendaVariavel + m.Darf4600), m.IrRetido > 0 ? R(m.IrRetido) : Formatador.TextoOuTraco(null), darf > 0 ? R(darf) : Formatador.TextoOuTraco(null),
                 darf > 0 ? Formatador.Data(m.Vencimento) : Formatador.TextoOuTraco(null), status, classe, linha, m);
         }).ToList());
+    }
+
+    /// <summary>Resultado das vendas mês a mês: barra teal para cima no ganho e vermelha abaixo do zero no prejuízo, com o valor
+    /// escrito na ponta (só nos meses com venda) e a inicial do mês embaixo. Sem grade além da linha do zero.</summary>
+    private static UIElement GraficoResultado(IReadOnlyList<(DateOnly Mes, decimal Resultado)> meses)
+    {
+        const double Altura = 150, Rotulo = 16, Eixo = 18;
+        var titulo = Texto("Resultado das vendas por mês", 14, "Text1", FontWeights.SemiBold);
+        var tela = new Canvas { Height = Altura };
+        var ganho = (double)meses.Select(m => m.Resultado).DefaultIfEmpty().Max();
+        var perda = -(double)meses.Select(m => m.Resultado).DefaultIfEmpty().Min();
+        ganho = Math.Max(0, ganho);
+        perda = Math.Max(0, perda);
+        void Desenhar()
+        {
+            tela.Children.Clear();
+            var largura = tela.ActualWidth;
+            if (largura <= 0 || meses.Count == 0)
+            {
+                return;
+            }
+
+            // Faixa útil entre o rótulo de cima, o de baixo (só com prejuízo) e as iniciais dos meses; o zero divide pelo tamanho.
+            var util = Altura - Rotulo - Eixo - (perda > 0 ? Rotulo : 0);
+            var escala = util / Math.Max(1, ganho + perda);
+            var zero = ganho + perda == 0 ? Altura - Eixo : Rotulo + ganho * escala;
+            var passo = largura / meses.Count;
+            tela.Children.Add(new Line { X1 = 0, X2 = largura, Y1 = zero, Y2 = zero, Stroke = Pincel("Line"), StrokeThickness = 1 });
+            for (var i = 0; i < meses.Count; i++)
+            {
+                var (mes, resultado) = meses[i];
+                var centro = passo * i + passo / 2;
+                if (resultado != 0)
+                {
+                    var negativo = resultado < 0;
+                    var barra = new Rectangle
+                    {
+                        Width = Math.Min(28, passo * 0.5),
+                        Height = Math.Max(2, Math.Abs((double)resultado) * escala),
+                        RadiusX = 3,
+                        RadiusY = 3,
+                        Fill = Pincel(negativo ? "StatusVencido" : "Teal")
+                    };
+                    Colocar(barra, centro, negativo ? zero : zero - barra.Height, barra.Width);
+                    var rotulo = Texto((negativo ? "− " : string.Empty) + Formatador.Compacto(Math.Abs(resultado)), 11, negativo ? "StatusVencidoText" : "Text1");
+                    Colocar(rotulo, centro, negativo ? zero + barra.Height + 1 : zero - barra.Height - Rotulo);
+                }
+
+                Colocar(Texto(mes.ToString("MMM", PtBr).TrimEnd('.'), 11, "Text3"), centro, Altura - Eixo + 3);
+            }
+
+            if (ganho + perda == 0)
+            {
+                Colocar(Texto("Nenhuma venda neste ano. O resultado aparece aqui quando você registrar uma venda em Operações.", 13, "Text2"), largura / 2, (Altura - Eixo) / 2 - 10);
+            }
+
+            void Colocar(FrameworkElement elemento, double centro, double topo, double? larguraFixa = null)
+            {
+                elemento.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Canvas.SetLeft(elemento, centro - (larguraFixa ?? elemento.DesiredSize.Width) / 2);
+                Canvas.SetTop(elemento, topo);
+                tela.Children.Add(elemento);
+            }
+        }
+
+        tela.SizeChanged += (_, _) => Desenhar();
+        return UiApoio.Coluna(12, titulo, tela);
     }
 
     private void ConfigurarTabela()

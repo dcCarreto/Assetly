@@ -64,7 +64,7 @@ internal static class LayoutApoio
     internal static UIElement TelaComTabela(
         string titulo, string descricao, FrameworkElement direitaCabecalho,
         FrameworkElement barraFiltro, DataGrid tabela, Border? barraContextual, Border? barraResumo, FaixaResumo? indicadores = null,
-        (string Texto, Action? Acao, bool Habilitado)[]? mais = null, string? rodape = null)
+        (string Texto, Action? Acao, bool Habilitado)[]? mais = null, string? rodape = null, FrameworkElement? grafico = null)
     {
         System.Windows.Automation.AutomationProperties.SetName(tabela, titulo);
         void Exportar() => ExportacaoCsv.Salvar(tabela, titulo);
@@ -132,10 +132,23 @@ internal static class LayoutApoio
         raiz.Children.Add(abas);
         raiz.Children.Add(linhaFiltro);
         raiz.Children.Add(moldura);
-        if (indicadores is not null)
+        if (indicadores is not null || grafico is not null)
         {
-            Grid.SetRow(indicadores.Raiz, 2);
-            raiz.Children.Add(indicadores.Raiz);
+            // Telas de leitura (Imposto de renda): o gráfico fica entre os totais e a tabela, como em Relatórios.
+            var topo = new StackPanel();
+            if (indicadores is not null)
+            {
+                topo.Children.Add(indicadores.Raiz);
+            }
+
+            if (grafico is not null)
+            {
+                grafico.Margin = new Thickness(0, indicadores is null ? 0 : 4, 0, 16);
+                topo.Children.Add(grafico);
+            }
+
+            Grid.SetRow(topo, 2);
+            raiz.Children.Add(topo);
         }
 
         if (rodape is not null)
