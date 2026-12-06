@@ -362,7 +362,8 @@ internal static class Autoteste
             }
 
             if (filho is Button botao && System.Windows.Automation.AutomationProperties.GetName(botao) is { } nome
-                && (nome.StartsWith("Novo ", StringComparison.Ordinal) || nome.StartsWith("Nova ", StringComparison.Ordinal)))
+                && (nome.StartsWith("Novo ", StringComparison.Ordinal) || nome.StartsWith("Nova ", StringComparison.Ordinal))
+                && nome != "Novo lembrete") // abre um menu com o lugar de cada tipo de prazo, não um formulário
             {
                 return botao;
             }

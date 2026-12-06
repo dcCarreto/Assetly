@@ -31,8 +31,10 @@ public class AgendaTests
 
         eventos.ShouldContain(e => e.Titulo == "Fim da garantia: TV sala" && e.Modulo == "Garantias");
         eventos.ShouldContain(e => e.Titulo == "Manutenção: Limpeza" && e.Data < Hoje && e.Pendente); // atrasada entra
-        eventos.Single(e => e.Titulo.StartsWith("Pagar: Internet", StringComparison.Ordinal)).Modulo.ShouldBe("Finanças");
-        eventos.Single(e => e.Titulo.StartsWith("Pagar: Já paga", StringComparison.Ordinal)).Pendente.ShouldBeFalse();
+        var internet = eventos.Single(e => e.Titulo == "Internet; fibra");
+        internet.Modulo.ShouldBe("Finanças");
+        internet.Valor.ShouldBe(120m); // o valor vai à parte, não no título (nem no .ics)
+        eventos.Single(e => e.Titulo == "Já paga").Pendente.ShouldBeFalse();
         eventos.Select(e => e.Data).ShouldBeInOrder();
 
         var ics = AgendaVencimentos.ParaIcs(eventos, new DateTimeOffset(2026, 3, 1, 12, 0, 0, TimeSpan.Zero));
@@ -41,8 +43,35 @@ public class AgendaTests
         ics.ShouldContain("Internet\\; fibra");
         ics.ShouldNotContain("Já paga");
         ics.ShouldContain("TRIGGER:-P1D");
+        ics.ShouldNotContain("R$");
         ics.Split("\r\n").ShouldAllBe(linha => Encoding.UTF8.GetByteCount(linha) <= 75);
         ics.Split("BEGIN:VEVENT").Length.ShouldBe(eventos.Count(e => e.Pendente) + 1);
+    }
+
+    [Fact]
+    public void AgrupaOQueEstaEmAbertoPorUrgencia()
+    {
+        var hoje = new DateOnly(2026, 12, 5);
+        EventoAgenda Evento(int dia, bool pendente = true, int mes = 12) =>
+            new($"e{mes}-{dia}-{pendente}", new DateOnly(2026, mes, dia), $"Item {dia}", "", "Finanças", pendente);
+        var eventos = new[]
+        {
+            Evento(25, mes: 11), Evento(3), Evento(4, pendente: false), // vencidos (o pago não conta)
+            Evento(5), Evento(12),                                      // hoje e o sétimo dia
+            Evento(13), Evento(31),                                     // até o fim do mês
+            new EventoAgenda("jan", new DateOnly(2027, 1, 10), "Janeiro", "", "Finanças", true),
+            new EventoAgenda("longe", hoje.AddDays(AgendaVencimentos.DiasMaisAdiante + 1), "Longe", "", "Finanças", true)
+        };
+
+        var grupos = AgendaVencimentos.Agrupar(eventos, hoje);
+
+        grupos.Select(g => g.Urgencia).ShouldBe([UrgenciaAgenda.Vencido, UrgenciaAgenda.ProximosSeteDias, UrgenciaAgenda.AteOFimDoMes, UrgenciaAgenda.MaisAdiante]);
+        grupos[0].Eventos.Select(e => e.Data.Day).ShouldBe([25, 3]);
+        grupos[1].Eventos.Select(e => e.Data.Day).ShouldBe([5, 12]);
+        grupos[2].Eventos.Select(e => e.Data.Day).ShouldBe([13, 31]);
+        grupos[3].Eventos.Single().Titulo.ShouldBe("Janeiro");
+        AgendaVencimentos.Agrupar([Evento(20)], new DateOnly(2026, 12, 28)).Single().Urgencia.ShouldBe(UrgenciaAgenda.Vencido);
+        AgendaVencimentos.Agrupar([], hoje).ShouldBeEmpty();
     }
 
     [Fact]

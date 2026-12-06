@@ -10,8 +10,21 @@ using Assetly.Dominio.Saude;
 
 namespace Assetly.Aplicacao.CasoDeUso;
 
-/// <summary>Uma data da agenda. <see cref="Chave"/> é estável (o mesmo evento exportado de novo atualiza o do calendário).</summary>
-public sealed record EventoAgenda(string Chave, DateOnly Data, string Titulo, string Detalhe, string Modulo, bool Pendente);
+/// <summary>Uma data da agenda. <see cref="Chave"/> é estável (o mesmo evento exportado de novo atualiza o do calendário).
+/// <see cref="Valor"/> fica fora do título: o .ics leva só títulos e datas.</summary>
+public sealed record EventoAgenda(string Chave, DateOnly Data, string Titulo, string Detalhe, string Modulo, bool Pendente, decimal? Valor = null, string Moeda = "BRL");
+
+/// <summary>Quanto um item em aberto da agenda aperta: já venceu, vence em até 7 dias, ainda neste mês ou mais adiante.</summary>
+public enum UrgenciaAgenda
+{
+    Vencido,
+    ProximosSeteDias,
+    AteOFimDoMes,
+    MaisAdiante
+}
+
+/// <summary>Os itens em aberto de uma faixa de urgência, por data.</summary>
+public sealed record GrupoAgenda(UrgenciaAgenda Urgencia, IReadOnlyList<EventoAgenda> Eventos);
 
 /// <summary>
 /// Todas as datas que importam num lugar só: garantias, manutenções, documentos com validade, convênios, licenciamento,
@@ -23,6 +36,30 @@ public sealed class AgendaVencimentos(FonteDados dados)
     private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("pt-BR");
     private readonly FonteDados _dados = dados ?? throw new ArgumentNullException(nameof(dados));
 
+    /// <summary>Até quantos dias à frente a faixa "mais adiante" vai.</summary>
+    public const int DiasMaisAdiante = 90;
+
+    private delegate void Adicao(string chave, DateOnly? data, string titulo, string detalhe, string modulo, bool pendente = true, bool atrasavel = false,
+        decimal? valor = null, string moeda = "BRL");
+
+    /// <summary>A faixa de urgência de uma data em aberto; nula depois de <see cref="DiasMaisAdiante"/> dias.</summary>
+    public static UrgenciaAgenda? Urgencia(DateOnly data, DateOnly hoje) =>
+        data < hoje ? UrgenciaAgenda.Vencido
+        : data <= hoje.AddDays(7) ? UrgenciaAgenda.ProximosSeteDias
+        : data.Year == hoje.Year && data.Month == hoje.Month ? UrgenciaAgenda.AteOFimDoMes
+        : data <= hoje.AddDays(DiasMaisAdiante) ? UrgenciaAgenda.MaisAdiante
+        : null;
+
+    /// <summary>Só o que ainda pede ação, nas faixas Vencidos, Próximos 7 dias, Até o fim do mês e Mais adiante (vazias ficam de fora).</summary>
+    public static IReadOnlyList<GrupoAgenda> Agrupar(IEnumerable<EventoAgenda> eventos, DateOnly hoje) =>
+        eventos.Where(e => e.Pendente)
+            .Select(e => (Evento: e, Urgencia: Urgencia(e.Data, hoje)))
+            .Where(x => x.Urgencia is not null)
+            .GroupBy(x => x.Urgencia!.Value)
+            .OrderBy(g => g.Key)
+            .Select(g => new GrupoAgenda(g.Key, g.Select(x => x.Evento).OrderBy(e => e.Data).ThenBy(e => e.Titulo, StringComparer.CurrentCulture).ToList()))
+            .ToList();
+
     /// <summary>Eventos de <paramref name="de"/> a <paramref name="ate"/>; os em aberto de antes de <paramref name="de"/> (atrasados) também entram.</summary>
     public IReadOnlyList<EventoAgenda> Eventos(DateOnly de, DateOnly ate)
     {
@@ -31,11 +68,12 @@ public sealed class AgendaVencimentos(FonteDados dados)
         var nomes = bens.ToDictionary(b => b.Id, b => b.Nome.Valor);
         string Nome(BemId id) => nomes.GetValueOrDefault(id, "—");
         var eventos = new List<EventoAgenda>();
-        void Adicionar(string chave, DateOnly? data, string titulo, string detalhe, string modulo, bool pendente = true, bool atrasavel = false)
+        void Adicionar(string chave, DateOnly? data, string titulo, string detalhe, string modulo, bool pendente = true, bool atrasavel = false,
+            decimal? valor = null, string moeda = "BRL")
         {
             if (data is { } d && ((d >= de && d <= ate) || (atrasavel && pendente && d < de)))
             {
-                eventos.Add(new EventoAgenda(chave, d, titulo, detalhe, modulo, pendente));
+                eventos.Add(new EventoAgenda(chave, d, titulo, detalhe, modulo, pendente, valor, moeda));
             }
         }
 
@@ -105,8 +143,8 @@ public sealed class AgendaVencimentos(FonteDados dados)
         var veiculos = _dados.Veiculos.Listar().Select(v => v.BemId).ToHashSet();
         foreach (var d in _dados.Despesas.Listar())
         {
-            Adicionar($"despesa-{d.Id.Valor}", d.Vencimento, $"{d.Descricao} ({Valor(d.Valor.Valor, d.Valor.CodigoMoeda)})", Nome(d.BemId),
-                veiculos.Contains(d.BemId) ? "Veículos" : "Imóveis", d.PagaEm is null, atrasavel: true);
+            Adicionar($"despesa-{d.Id.Valor}", d.Vencimento, d.Descricao, Nome(d.BemId),
+                veiculos.Contains(d.BemId) ? "Veículos" : "Imóveis", d.PagaEm is null, atrasavel: true, d.Valor.Valor, d.Valor.CodigoMoeda);
         }
 
         if (_dados.Financeiro is { } financeiro)
@@ -117,7 +155,7 @@ public sealed class AgendaVencimentos(FonteDados dados)
         return eventos.OrderBy(e => e.Data).ThenBy(e => e.Titulo, StringComparer.CurrentCulture).ToList();
     }
 
-    private static void AdicionarFinanceiro(DadosFinanceiros financeiro, DateOnly de, Action<string, DateOnly?, string, string, string, bool, bool> adicionar)
+    private static void AdicionarFinanceiro(DadosFinanceiros financeiro, DateOnly de, Adicao adicionar)
     {
         var fonte = financeiro.Fonte;
         var movimentos = new LivroCaixa(fonte).Movimentos();
@@ -125,16 +163,16 @@ public sealed class AgendaVencimentos(FonteDados dados)
         foreach (var m in movimentos.Where(m => m.Origem == OrigemMovimento.Lancamento && m.Tipo != TipoLancamento.Transferencia))
         {
             var conta = m.Conta is { } c ? contas.GetValueOrDefault(c, string.Empty) : string.Empty;
-            adicionar($"lancamento-{m.Id}", m.Data, $"{(m.Tipo == TipoLancamento.Receita ? "Receber" : "Pagar")}: {m.Descricao} ({Valor(m.Valor, m.Moeda)})", conta,
-                "Finanças", m.PagoEm is null, true);
+            adicionar($"lancamento-{m.Id}", m.Data, m.Tipo == TipoLancamento.Receita ? $"Receber: {m.Descricao}" : m.Descricao, conta,
+                "Finanças", m.PagoEm is null, true, m.Valor, m.Moeda);
         }
 
         foreach (var cartao in fonte.Contas.Listar().Where(c => c.EhCartao && !c.Arquivada))
         {
             foreach (var fatura in LivroCaixa.Faturas(cartao, movimentos, de).Where(f => f.Total > 0))
             {
-                adicionar($"fatura-{cartao.Id.Valor}-{fatura.Vencimento:yyyyMMdd}", fatura.Vencimento, $"Fatura {cartao.Nome} ({Valor(fatura.Total, cartao.Moeda)})",
-                    "cartão de crédito", "Finanças", fatura.Restante > 0, true);
+                adicionar($"fatura-{cartao.Id.Valor}-{fatura.Vencimento:yyyyMMdd}", fatura.Vencimento, $"Fatura {cartao.Nome}",
+                    "cartão de crédito", "Finanças", fatura.Restante > 0, true, fatura.Total, cartao.Moeda);
             }
         }
 
@@ -143,8 +181,8 @@ public sealed class AgendaVencimentos(FonteDados dados)
         {
             foreach (var mes in new[] { de.Year - 1, de.Year }.SelectMany(ano => ImpostoRenda.Apurar(vendas, ano)).Where(m => m.Darf6015 + m.Darf4600 > 0))
             {
-                adicionar($"darf-{mes.Mes:yyyyMM}", mes.Vencimento, $"DARF de {mes.Mes.ToString("MM/yyyy", Cultura)} ({Valor(mes.Darf6015 + mes.Darf4600, "BRL")})",
-                    "imposto sobre investimentos", "Investimentos", true, false);
+                adicionar($"darf-{mes.Mes:yyyyMM}", mes.Vencimento, $"DARF de {mes.Mes.ToString("MM/yyyy", Cultura)}",
+                    "imposto sobre investimentos", "Investimentos", true, false, mes.Darf6015 + mes.Darf4600);
             }
         }
     }
@@ -212,7 +250,4 @@ public sealed class AgendaVencimentos(FonteDados dados)
 
         return saida.Append(atual).ToString();
     }
-
-    private static string Valor(decimal valor, string moeda) =>
-        moeda == "BRL" ? valor.ToString("C2", Cultura) : $"{moeda} {valor.ToString("N2", Cultura)}";
 }
