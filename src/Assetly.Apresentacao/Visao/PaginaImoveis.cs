@@ -488,14 +488,14 @@ internal sealed class PaginaImoveis : IPagina
     {
         var contas = _contexto.RepositorioDespesa.ListarPorBem(linha.Id).Count;
         if (!MostrarConfirmacao("Excluir imóvel",
-                $"\"{linha.Nome}\" será excluído permanentemente, junto com {contas} conta(s) e tudo o que estiver ligado ao bem " +
-                "(garantias, manutenções, documentos, alertas).\n\nSe o imóvel foi vendido, prefira arquivá-lo no módulo Bens para manter o histórico.",
-                "Excluir definitivamente"))
+                $"\"{linha.Nome}\" vai para a lixeira, junto com {contas} conta(s) e tudo o que estiver ligado ao bem " +
+                "(garantias, manutenções, documentos, alertas). Dá para desfazer logo em seguida ou restaurar pela Lixeira de Bens por 30 dias.\n\nSe o imóvel foi vendido, prefira arquivá-lo no módulo Bens para manter o histórico.",
+                "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirBem().Executar(linha.Id);
+        ExclusaoApoio.ExcluirBem(_contexto, linha.Id, linha.Nome);
         _contexto.NotificarAlteracao();
     }
 }

@@ -565,6 +565,7 @@ internal sealed partial class ModuloBackup : IModulo
         {
             FalhaAutomatica = null;
             _atualizarTela();
+            _contexto.NotificarAlteracao(); // o rodapé da barra lateral ("Último backup hoje") muda na hora, não no próximo ciclo
             MostrarInformacao("Backup concluído", $"Banco de dados e documentos copiados para:\n\n{caminho}");
         });
     }

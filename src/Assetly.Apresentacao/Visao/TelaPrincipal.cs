@@ -22,7 +22,7 @@ internal sealed class TelaPrincipal
     private Border _avisoDesfazer = new();
     private readonly TextBlock _textoDesfazer = new();
     private readonly System.Windows.Threading.DispatcherTimer _tempoDesfazer = new() { Interval = TimeSpan.FromSeconds(12) };
-    private Guid? _ultimoLote;
+    private Action? _desfazer;
     private readonly ContentControl _areaConteudo = new();
     private readonly List<IModulo> _modulos = [];
     private readonly List<ToggleButton> _botoesNavegacao = [];
@@ -192,7 +192,7 @@ internal sealed class TelaPrincipal
             AcoesApoio.ExecutarComTratamento(AbrirBuscaGeral);
         }
         else if (e.Key == System.Windows.Input.Key.Z && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control
-                 && _dialogosAbertos == 0 && !_emEspera && _ultimoLote is not null && e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase)
+                 && _dialogosAbertos == 0 && !_emEspera && _desfazer is not null && e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase)
         {
             e.Handled = true; // nas caixas de texto, Ctrl+Z continua desfazendo a digitação
             AcoesApoio.ExecutarComTratamento(DesfazerUltimaExclusao);
@@ -378,9 +378,9 @@ internal sealed class TelaPrincipal
             _tempoDesfazer.Stop();
             _avisoDesfazer.Visibility = Visibility.Collapsed;
         };
-        ExclusaoApoio.AoExcluir = (descricao, lote) =>
+        ExclusaoApoio.AoExcluir = (descricao, desfazer) =>
         {
-            _ultimoLote = lote;
+            _desfazer = desfazer;
             _textoDesfazer.Text = $"{descricao} foi para a lixeira";
             _avisoDesfazer.Visibility = Visibility.Visible;
             _tempoDesfazer.Stop();
@@ -418,10 +418,10 @@ internal sealed class TelaPrincipal
     {
         _tempoDesfazer.Stop();
         _avisoDesfazer.Visibility = Visibility.Collapsed;
-        if (_ultimoLote is { } lote)
+        if (_desfazer is { } desfazer)
         {
-            _ultimoLote = null;
-            ExclusaoApoio.Desfazer(_contexto, lote);
+            _desfazer = null;
+            desfazer();
         }
     }
 

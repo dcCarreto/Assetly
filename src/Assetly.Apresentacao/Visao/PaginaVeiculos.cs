@@ -391,14 +391,14 @@ internal sealed class PaginaVeiculos : IPagina
         var abastecimentos = _contexto.RepositorioAbastecimento.ListarPorBem(linha.Id).Count;
         var despesas = _contexto.RepositorioDespesa.ListarPorBem(linha.Id).Count;
         if (!MostrarConfirmacao("Excluir veículo",
-                $"\"{linha.Nome}\" será excluído permanentemente, junto com {abastecimentos} abastecimento(s), {despesas} despesa(s) e tudo o que estiver " +
-                "ligado ao bem (garantias, manutenções, documentos, alertas).\n\nSe o veículo foi vendido, prefira arquivá-lo ou descartá-lo no módulo Bens para manter o histórico.",
-                "Excluir definitivamente"))
+                $"\"{linha.Nome}\" vai para a lixeira, junto com {abastecimentos} abastecimento(s), {despesas} despesa(s) e tudo o que estiver " +
+                "ligado ao bem (garantias, manutenções, documentos, alertas). Dá para desfazer logo em seguida ou restaurar pela Lixeira de Bens por 30 dias.\n\nSe o veículo foi vendido, prefira arquivá-lo ou descartá-lo no módulo Bens para manter o histórico.",
+                "Excluir"))
         {
             return;
         }
 
-        _contexto.ExcluirBem().Executar(linha.Id);
+        ExclusaoApoio.ExcluirBem(_contexto, linha.Id, linha.Nome);
         _contexto.NotificarAlteracao();
     }
 }

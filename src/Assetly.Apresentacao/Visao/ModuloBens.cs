@@ -501,7 +501,7 @@ internal sealed class ModuloBens : IModulo, IPagina
             return;
         }
 
-        _contexto.ExcluirBem().Executar(bem.Id);
+        ExclusaoApoio.ExcluirBem(_contexto, bem.Id, bem.Nome.Valor);
         _contexto.NotificarAlteracao();
     }
 
