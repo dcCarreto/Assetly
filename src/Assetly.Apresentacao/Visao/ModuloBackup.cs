@@ -323,10 +323,43 @@ internal sealed partial class ModuloBackup : IModulo
     }
 
     /// <summary>As cópias que estão no destino, da mais nova, com data, tamanho e "Testar"; sem nenhuma, o estado vazio.</summary>
-    private void MostrarHistorico(StackPanel historico, string? destino)
+    /// <summary>Lê as cópias do destino fora da thread da interface (pendrive lento, pasta de rede, OneDrive): esqueleto
+    /// enquanto lê, bloco de erro com "Tentar de novo" se o destino não estiver acessível, e a lista ou o estado vazio.</summary>
+    private async void MostrarHistorico(StackPanel historico, string? destino)
     {
+        var leitura = ++_leituraHistorico;
         historico.Children.Clear();
-        var copias = destino is null ? [] : _contexto.CopiasBackup(destino);
+        var copias = (IReadOnlyList<Aplicacao.Servico.CopiaBackup>)[];
+        if (destino is not null)
+        {
+            historico.Children.Add(EstadosApoio.Esqueleto());
+            try
+            {
+                copias = await Task.Run(() => Directory.Exists(destino)
+                    ? _contexto.CopiasBackup(destino)
+                    : throw new DirectoryNotFoundException(destino));
+            }
+            catch (Exception excecao) when (excecao is IOException or UnauthorizedAccessException)
+            {
+                if (leitura == _leituraHistorico)
+                {
+                    historico.Children.Clear();
+                    historico.Children.Add(EstadosApoio.BlocoErro("Não deu para ler o destino",
+                        $"{destino} não está acessível. Confira se o pendrive ou o disco está conectado.", "Tentar de novo",
+                        () => MostrarHistorico(historico, destino)));
+                }
+
+                return;
+            }
+
+            if (leitura != _leituraHistorico)
+            {
+                return; // outra leitura começou depois desta (destino trocado)
+            }
+
+            historico.Children.Clear();
+        }
+
         if (copias.Count == 0)
         {
             var moldura = new System.Windows.Shapes.Rectangle
@@ -374,6 +407,8 @@ internal sealed partial class ModuloBackup : IModulo
             historico.Children.Add(Texto($"E mais {copias.Count - Mostradas} no destino.", 12, "Text2"));
         }
     }
+
+    private int _leituraHistorico;
 
     private static string Tamanho(long bytes) => bytes < 1048576
         ? $"{Math.Max(1, bytes / 1024)} KB"

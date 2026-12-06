@@ -384,7 +384,7 @@ internal static class FichaDialogo
             };
             cartao.MouseEnter += (_, _) => cartao.BorderBrush = (Brush)recursos[ligacao.Alerta ? "StatusVencido" : "Teal"];
             cartao.MouseLeave += (_, _) => cartao.BorderBrush = linhaPadrao;
-            cartao.MouseLeftButtonUp += (_, _) => escolher(ligacao.Abrir);
+            AcoesApoio.Clicavel(cartao, () => escolher(ligacao.Abrir));
             System.Windows.Automation.AutomationProperties.SetName(cartao, $"{ligacao.Rotulo}: {ligacao.Valor}");
             Grid.SetRow(cartao, i / ColunasPorLinha);
             Grid.SetColumn(cartao, i % ColunasPorLinha);

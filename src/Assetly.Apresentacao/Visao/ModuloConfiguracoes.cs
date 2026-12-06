@@ -71,11 +71,10 @@ internal sealed partial class ModuloConfiguracoes : IModulo
                 Padding = new Thickness(12, 8, 12, 8),
                 CornerRadius = new CornerRadius(8),
                 Background = Brushes.Transparent,
-                Cursor = System.Windows.Input.Cursors.Hand,
                 Child = UiApoio.Coluna(1, nome, situacao)
             };
             AutomationProperties.SetName(item, titulo);
-            item.MouseLeftButtonUp += (_, _) =>
+            AcoesApoio.Clicavel(item, () =>
             {
                 foreach (var outra in entradas)
                 {
@@ -85,7 +84,7 @@ internal sealed partial class ModuloConfiguracoes : IModulo
                 }
 
                 rolagem.ScrollToVerticalOffset(grupo.TranslatePoint(new Point(), grupos).Y);
-            };
+            });
             _refrescar.Add(() =>
             {
                 var (texto, cor) = estado();

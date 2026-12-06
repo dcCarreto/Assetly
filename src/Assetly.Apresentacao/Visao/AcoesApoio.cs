@@ -58,6 +58,24 @@ internal static class AcoesApoio
         return botao;
     }
 
+    /// <summary>Cartão ou texto clicável que não é botão: entra na ordem do Tab, mostra o anel de foco do teclado e abre
+    /// com Enter ou espaço, além do clique.</summary>
+    internal static void Clicavel(FrameworkElement elemento, Action acao)
+    {
+        elemento.Focusable = true;
+        elemento.FocusVisualStyle = (Style)Application.Current.Resources["FocoTecladoStyle"];
+        elemento.Cursor = Cursors.Hand;
+        elemento.MouseLeftButtonUp += (_, _) => ExecutarComTratamento(acao);
+        elemento.KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Enter or Key.Space)
+            {
+                e.Handled = true;
+                ExecutarComTratamento(acao);
+            }
+        };
+    }
+
     /// <summary>Estado "carregando" de um botão: troca o conteúdo pelo ícone girando + "Salvando" e desabilita; devolve
     /// o que desfaz isso. Use em ações demoradas que rodam fora da thread da tela.</summary>
     internal static Action MostrarCarregando(Button botao, string texto = "Salvando")

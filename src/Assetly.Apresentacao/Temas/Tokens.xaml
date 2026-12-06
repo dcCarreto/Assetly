@@ -34,7 +34,7 @@
     <Color x:Key="Text1Color">#E6EFF1</Color>       <!-- títulos e valores -->
     <Color x:Key="TextMidColor">#C4D3D7</Color>     <!-- texto intermediário -->
     <Color x:Key="Text2Color">#9DB2B9</Color>       <!-- rótulos, subtítulos, ícones -->
-    <Color x:Key="Text3Color">#6F8791</Color>       <!-- cabeçalho de tabela, dica -->
+    <Color x:Key="Text3Color">#778F99</Color>       <!-- cabeçalho de tabela, dica; #6F8791 do protótipo clareado para AA (4,5:1) até em Tinta 5 -->
     <SolidColorBrush x:Key="Text1" Color="{StaticResource Text1Color}"/>
     <SolidColorBrush x:Key="TextMid" Color="{StaticResource TextMidColor}"/>
     <SolidColorBrush x:Key="Text2" Color="{StaticResource Text2Color}"/>

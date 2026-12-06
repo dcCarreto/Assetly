@@ -493,10 +493,9 @@ internal sealed class PaginaVisaoFinanceira : IPagina
         linha.TextTrimming = TextTrimming.CharacterEllipsis;
         var card = Card(new Thickness(20, 16, 20, 16));
         card.Child = new StackPanel { Children = { cabecalho, Margem(linha, new Thickness(0, 6, 0, 0)) } };
-        card.Cursor = System.Windows.Input.Cursors.Hand;
         card.MouseEnter += (_, _) => card.BorderBrush = Pincel("LineHover");
         card.MouseLeave += (_, _) => card.BorderBrush = Pincel("Line");
-        card.MouseLeftButtonUp += (_, _) => AcoesApoio.ExecutarComTratamento(() => _irPara(destino));
+        AcoesApoio.Clicavel(card, () => _irPara(destino));
         System.Windows.Automation.AutomationProperties.SetName(card, $"{titulo}: {texto}");
         return card;
     }
