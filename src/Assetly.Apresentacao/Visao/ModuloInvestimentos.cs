@@ -718,7 +718,22 @@ internal sealed class PaginaOperacoes : IPagina
         AdicionarCampo(grade, 4, 0, "Tipo de operação", dayTrade, ocupaLinhaToda: true);
         AdicionarCampo(grade, 5, 0, "Observação", observacao, ocupaLinhaToda: true);
 
-        var salvou = MostrarFormulario(operacao is null ? "Nova operação" : "Editar operação", grade, () =>
+        // Operação nova começa pela planilha da B3: fecha o formulário e abre a importação, que traz tudo de uma vez.
+        FrameworkElement formulario = grade;
+        var importarB3 = false;
+        if (operacao is null)
+        {
+            Button? importar = null;
+            importar = BotaoSecundario("Importar planilha…", () =>
+            {
+                importarB3 = true;
+                Window.GetWindow(importar!)?.Close();
+            });
+            formulario = ComFaixaImportacao(FaixaImportacao("upload", "Tem a planilha da B3? Importe tudo de uma vez.",
+                ExplicacaoImportacao("Movimentação da Área do Investidor (.xlsx): compras, vendas e proventos entram juntos."), importar), grade);
+        }
+
+        var salvou = MostrarFormulario(operacao is null ? "Nova operação" : "Editar operação", formulario, () =>
         {
             var escolhido = ValorEnum<TipoOperacao>(tipo);
             var comando = new OperacaoComando(ApoioFichas.ValorItem<AtivoId>(ativo, "escolha o investimento"), escolhido, DataObrigatoria(data, "data"),
@@ -738,6 +753,10 @@ internal sealed class PaginaOperacoes : IPagina
         if (salvou)
         {
             _contexto.NotificarAlteracao();
+        }
+        else if (importarB3)
+        {
+            ImportarB3();
         }
     }
 

@@ -329,7 +329,7 @@ internal sealed class ModuloBens : IModulo, IPagina
             }
         });
         escolherNota.VerticalAlignment = VerticalAlignment.Center;
-        var faixaNota = FaixaNota(explicacaoNota, escolherNota);
+        var faixaNota = FaixaImportacao("scan-line", "Tem a nota fiscal? Comece por ela.", explicacaoNota, escolherNota);
         faixaNota.AllowDrop = true;
         faixaNota.Drop += (_, e) =>
         {
@@ -443,35 +443,6 @@ internal sealed class ModuloBens : IModulo, IPagina
             _contexto.NotificarAlteracao();
         }
     }
-    /// <summary>Faixa tracejada no topo do formulário: "Tem a nota fiscal? Comece por ela." e o botão de escolher o arquivo.</summary>
-    private static FrameworkElement FaixaNota(TextBlock explicacao, Button escolher)
-    {
-        var recursos = Application.Current.Resources;
-        var icone = Icone.Criar("scan-line", 22, (System.Windows.Media.Brush)recursos["Teal"]);
-        icone.VerticalAlignment = VerticalAlignment.Center;
-        icone.Margin = new Thickness(0, 0, 14, 0);
-        DockPanel.SetDock(icone, Dock.Left);
-        escolher.Margin = new Thickness(14, 0, 0, 0);
-        DockPanel.SetDock(escolher, Dock.Right);
-        var titulo = UiApoio.Texto("Tem a nota fiscal? Comece por ela.", 14, FontWeights.Medium, (System.Windows.Media.Brush)recursos["Text1"]);
-        var conteudo = new DockPanel { Margin = new Thickness(16, 14, 16, 14), LastChildFill = true };
-        conteudo.Children.Add(icone);
-        conteudo.Children.Add(escolher);
-        conteudo.Children.Add(UiApoio.Coluna(2, titulo, explicacao));
-        // Border do WPF não tem traço tracejado: o retângulo atrás faz a moldura (como no estado vazio).
-        var moldura = new System.Windows.Shapes.Rectangle
-        {
-            Fill = (System.Windows.Media.Brush)recursos["FieldBg"],
-            Stroke = (System.Windows.Media.Brush)recursos["LineHover"],
-            StrokeThickness = 1,
-            StrokeDashArray = [4, 3],
-            RadiusX = 10,
-            RadiusY = 10,
-            SnapsToDevicePixels = true
-        };
-        return new Grid { Children = { moldura, conteudo } };
-    }
-
     private static string? SelecionarNota()
     {
         var dialogo = new Microsoft.Win32.OpenFileDialog

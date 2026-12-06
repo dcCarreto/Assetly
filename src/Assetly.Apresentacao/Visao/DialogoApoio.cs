@@ -154,6 +154,50 @@ internal static class DialogoApoio
         };
     }
 
+    /// <summary>Faixa tracejada no topo do formulário com o atalho de importação ("Tem a nota fiscal? Comece por ela.",
+    /// boleto, extrato, planilha da B3): ícone teal, título, explicação e o botão à direita.</summary>
+    internal static FrameworkElement FaixaImportacao(string icone, string titulo, FrameworkElement explicacao, Button acao)
+    {
+        var recursos = Application.Current.Resources;
+        var simbolo = Icone.Criar(icone, 22, (Brush)recursos["Teal"]);
+        simbolo.Margin = new Thickness(0, 0, 14, 0);
+        DockPanel.SetDock(simbolo, Dock.Left);
+        acao.Margin = new Thickness(14, 0, 0, 0);
+        acao.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(acao, Dock.Right);
+        var conteudo = new DockPanel { Margin = new Thickness(16, 14, 16, 14), LastChildFill = true };
+        conteudo.Children.Add(simbolo);
+        conteudo.Children.Add(acao);
+        conteudo.Children.Add(UiApoio.Coluna(2, UiApoio.Texto(titulo, 14, FontWeights.Medium, (Brush)recursos["Text1"]), explicacao));
+        // Border do WPF não tem traço tracejado: o retângulo atrás faz a moldura (como no estado vazio).
+        var moldura = new System.Windows.Shapes.Rectangle
+        {
+            Fill = (Brush)recursos["FieldBg"],
+            Stroke = (Brush)recursos["LineHover"],
+            StrokeThickness = 1,
+            StrokeDashArray = [4, 3],
+            RadiusX = 10,
+            RadiusY = 10,
+            SnapsToDevicePixels = true
+        };
+        return new Grid { Children = { moldura, conteudo } };
+    }
+
+    /// <summary>Formulário que começa pelo atalho de importação: a faixa em cima, os campos embaixo.</summary>
+    internal static FrameworkElement ComFaixaImportacao(FrameworkElement faixa, FrameworkElement campos)
+    {
+        faixa.Margin = new Thickness(0, 0, 0, 24);
+        return new StackPanel { Children = { faixa, campos } };
+    }
+
+    /// <summary>Explicação da faixa de importação: 12 px, Text2, quebrando linha.</summary>
+    internal static TextBlock ExplicacaoImportacao(string texto)
+    {
+        var bloco = UiApoio.Texto(texto, 12, FontWeights.Normal, (Brush)Application.Current.Resources["Text2"]);
+        bloco.TextWrapping = TextWrapping.Wrap;
+        return bloco;
+    }
+
     private static IEnumerable<DependencyObject> Descendentes(DependencyObject raiz)
     {
         foreach (var filho in LogicalTreeHelper.GetChildren(raiz).OfType<DependencyObject>())

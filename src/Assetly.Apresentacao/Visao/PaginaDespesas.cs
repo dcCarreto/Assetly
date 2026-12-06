@@ -213,7 +213,27 @@ internal sealed class PaginaDespesas : IPagina
             descricao.Text = Formatador.TextoEnum(_tipos[0]);
         }
 
-        var salvou = MostrarFormulario(despesa is null ? $"Nova {_termo}" : $"Editar {_termo}", grade, () =>
+        // Conta nova começa pelo boleto: a linha digitável (ou o Pix, ou a foto do código) traz o valor e o vencimento.
+        FrameworkElement formulario = grade;
+        if (despesa is null)
+        {
+            var explicacao = ExplicacaoImportacao("Cole a linha digitável, o Pix copia e cola ou a foto do código: o valor e o vencimento vêm dele.");
+            var ler = BotaoSecundario("Ler código…", () =>
+            {
+                if (CodigoPagamentoDialogo.Pedir() is not { } lido)
+                {
+                    return;
+                }
+
+                valor.Text = TextoValor(lido.Valor);
+                vencimento.SelectedDate = lido.Data?.ToDateTime(TimeOnly.MinValue) ?? vencimento.SelectedDate;
+                pagaEm.SelectedDate = null;
+                explicacao.Text = $"Lido: {lido.Descricao}. Confira o tipo e salve.";
+            });
+            formulario = ComFaixaImportacao(FaixaImportacao("scan-line", "Tem o boleto? Comece por ele.", explicacao, ler), grade);
+        }
+
+        var salvou = MostrarFormulario(despesa is null ? $"Nova {_termo}" : $"Editar {_termo}", formulario, () =>
         {
             var dataVencimento = DataObrigatoria(vencimento, "vencimento");
             var valorDecimal = DecimalOpcional(valor.Text) ?? throw new ArgumentException("informe o valor da despesa.");

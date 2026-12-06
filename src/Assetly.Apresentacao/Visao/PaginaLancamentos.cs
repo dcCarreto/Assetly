@@ -287,7 +287,38 @@ internal sealed class PaginaLancamentos : IPagina
 
         AdicionarCampo(grade, linha, 0, "Observações", observacoes, ocupaLinhaToda: true);
 
-        var salvou = MostrarFormulario(lancamento is null ? "Novo lançamento" : "Editar lançamento", grade, () =>
+        // Lançamento novo começa pelo boleto ou Pix (preenche aqui mesmo) ou pelo extrato (fecha e abre a importação).
+        FrameworkElement formulario = grade;
+        var importarExtrato = false;
+        if (lancamento is null && sugestao is null)
+        {
+            var explicacao = ExplicacaoImportacao("Cole a linha digitável, o Pix copia e cola ou a foto do código.");
+            Button? ler = null;
+            var extrato = CartaoApoio.Link("Muitos de uma vez? Importe o extrato (OFX ou CSV)", () =>
+            {
+                importarExtrato = true;
+                Window.GetWindow(ler!)?.Close();
+            });
+            extrato.HorizontalAlignment = HorizontalAlignment.Left;
+            ler = BotaoSecundario("Ler código…", () =>
+            {
+                if (CodigoPagamentoDialogo.Pedir() is not { } lido)
+                {
+                    return;
+                }
+
+                tipo.SelectedItem = tipo.Items.Cast<ItemEnum<TipoLancamento>>().First(i => i.Valor == TipoLancamento.Despesa);
+                valor.Text = TextoValor(lido.Valor);
+                data.SelectedDate = lido.Data?.ToDateTime(TimeOnly.MinValue) ?? data.SelectedDate;
+                pagoEm.SelectedDate = null;
+                descricao.Text = lido.Descricao;
+                observacoes.Text = lido.Observacoes;
+                explicacao.Text = "Lido. Confira a conta e a categoria e salve.";
+            });
+            formulario = ComFaixaImportacao(FaixaImportacao("scan-line", "Tem o boleto ou o Pix? Comece por ele.", UiApoio.Coluna(4, explicacao, extrato), ler), grade);
+        }
+
+        var salvou = MostrarFormulario(lancamento is null ? "Novo lançamento" : "Editar lançamento", formulario, () =>
         {
             var tipoEscolhido = ValorEnum<TipoLancamento>(tipo);
             var comando = new LancamentoComando(tipoEscolhido, ContaObrigatoria(conta, "escolha a conta ou cartão."),
@@ -308,6 +339,10 @@ internal sealed class PaginaLancamentos : IPagina
         if (salvou)
         {
             _contexto.NotificarAlteracao();
+        }
+        else if (importarExtrato)
+        {
+            ImportacaoExtratoDialogo.Mostrar(_contexto);
         }
     }
 
