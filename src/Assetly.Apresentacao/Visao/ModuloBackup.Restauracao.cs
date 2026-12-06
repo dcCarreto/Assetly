@@ -38,11 +38,15 @@ internal sealed partial class ModuloBackup
             "Escolher pasta…" => SelecionarPasta("Selecione a pasta do backup (Assetly-Backup-…)", destino),
             _ => SelecionarArquivoBackup(destino)
         };
-        if (caminho is null)
+        if (caminho is not null)
         {
-            return;
+            TestarCopia(caminho);
         }
+    }
 
+    /// <summary>Abre e confere uma cópia (pede a senha se ela for protegida), sem mudar nada.</summary>
+    private void TestarCopia(string caminho)
+    {
         string? senha = null;
         if (File.Exists(caminho) && Infraestrutura.Armazenamento.ArquivoProtegido.EhProtegidoPorSenha(caminho))
         {

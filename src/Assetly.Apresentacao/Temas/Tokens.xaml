@@ -98,6 +98,16 @@
     <Color x:Key="StatusInfoFaixaLineColor">#4079A8F7</Color>  <!-- 25%: borda dessa faixa -->
     <Color x:Key="StatusInfoBotaoLineColor">#6679A8F7</Color>  <!-- 40%: borda do botão da faixa -->
     <Color x:Key="StatusInfoBotaoColor">#A9C6FA</Color>  <!-- texto do botão da faixa -->
+    <!-- Herói do Backup: degradê da cor do estado a 10% → 3% e borda a 30% (sem cópia = vermelho, antiga = âmbar, em dia = verde). -->
+    <Color x:Key="HeroiVencidoTopoColor">#1AF27C7C</Color>
+    <Color x:Key="HeroiVencidoBaseColor">#08F27C7C</Color>
+    <Color x:Key="HeroiVencidoLineColor">#4DF27C7C</Color>
+    <Color x:Key="HeroiEmBreveTopoColor">#1AF0B062</Color>
+    <Color x:Key="HeroiEmBreveBaseColor">#08F0B062</Color>
+    <Color x:Key="HeroiEmBreveLineColor">#4DF0B062</Color>
+    <Color x:Key="HeroiEmDiaTopoColor">#1A74D39A</Color>
+    <Color x:Key="HeroiEmDiaBaseColor">#0874D39A</Color>
+    <Color x:Key="HeroiEmDiaLineColor">#4D74D39A</Color>
     <SolidColorBrush x:Key="StatusInfoFaixa" Color="{StaticResource StatusInfoFaixaColor}"/>
     <SolidColorBrush x:Key="StatusInfoFaixaLine" Color="{StaticResource StatusInfoFaixaLineColor}"/>
     <SolidColorBrush x:Key="StatusInfoBotaoLine" Color="{StaticResource StatusInfoBotaoLineColor}"/>

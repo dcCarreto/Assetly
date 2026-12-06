@@ -151,6 +151,23 @@ public sealed class ServicoBackupLocalTests : IDisposable
     }
 
     [Fact]
+    public void ListaAsCopiasDoDestinoDaMaisNova()
+    {
+        var servico = new ServicoBackupLocal();
+        servico.Listar(DiretorioDestino).ShouldBeEmpty();
+        var pasta = Directory.CreateDirectory(Path.Combine(DiretorioDestino, "Assetly-Backup-2026-11-01_120000", "banco"));
+        File.WriteAllText(Path.Combine(pasta.FullName, "assetly.sqlite3"), "12345");
+        File.WriteAllText(Path.Combine(DiretorioDestino, "Assetly-Backup-2026-11-02_120000.assetly"), "abc");
+        File.WriteAllText(Path.Combine(DiretorioDestino, "Assetly-Backup-2026-11-03_120000.assetly.parcial"), "pela metade");
+        File.WriteAllText(Path.Combine(DiretorioDestino, "outro-arquivo.txt"), "não é backup");
+
+        var copias = servico.Listar(DiretorioDestino);
+
+        copias.Select(c => Path.GetFileName(c.Caminho)).ShouldBe(["Assetly-Backup-2026-11-02_120000.assetly", "Assetly-Backup-2026-11-01_120000"]);
+        copias.Select(c => c.Bytes).ShouldBe([3L, 5L]);
+    }
+
+    [Fact]
     public void DeveRecusarRestaurarPastaQueNaoEhBackup()
     {
         CriarBanco();

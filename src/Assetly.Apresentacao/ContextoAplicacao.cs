@@ -537,6 +537,8 @@ public sealed class ContextoAplicacao
 
     public TestarBackup TestarBackup() => new(_servicoBackup, DiretorioDocumentos);
 
+    public IReadOnlyList<CopiaBackup> CopiasBackup(string diretorio) => _servicoBackup.Listar(diretorio);
+
     public RestaurarBackup RestaurarBackup() =>
         new(RepositorioConfiguracaoBackup, RepositorioDocumento, _servicoBackup, _armazenamentoDocumento, InicializarBanco,
             ArquivoBanco, DiretorioDocumentos, _diretorioSeguranca, RepositorioConfiguracaoSincronizacao, _protecaoSenha, RepositorioLixeira, RegistroExclusoes);

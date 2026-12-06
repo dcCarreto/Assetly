@@ -22,7 +22,7 @@ internal sealed partial class ModuloConfiguracoes
             var (bytes, documentos) = _ocupacao = Ocupacao();
             ocupacao.Text = $"{Megabytes(bytes)} · {Quantos(documentos, "documento anexado", "documentos anexados")}";
         });
-        var caminho = Texto(pastaBanco, 13, "Text3");
+        var caminho = Texto(pastaBanco, 13, "TextMid");
         caminho.FontFamily = (FontFamily)Recursos["FontMono"];
         caminho.TextTrimming = TextTrimming.CharacterEllipsis;
         caminho.MaxWidth = 300;

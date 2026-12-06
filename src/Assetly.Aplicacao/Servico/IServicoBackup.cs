@@ -6,8 +6,14 @@ public sealed record ResultadoTesteBackup(int VersaoBanco, int Bens, int Documen
     public bool Completo => DocumentosSemArquivo == 0;
 }
 
+/// <summary>Uma cópia (pasta ou arquivo <c>Assetly-Backup-…</c>) encontrada no destino.</summary>
+public sealed record CopiaBackup(string Caminho, DateTime Em, long Bytes);
+
 public interface IServicoBackup
 {
+    /// <summary>As cópias <c>Assetly-Backup-…</c> do diretório, da mais nova para a mais antiga (vazio se ele não existe).</summary>
+    IReadOnlyList<CopiaBackup> Listar(string diretorio) => [];
+
     /// <summary>Abre o backup (pasta ou arquivo <c>.assetly</c>, com a senha se protegido) numa pasta de trabalho ao
     /// lado de <paramref name="diretorioDocumentos"/>, confere a integridade do banco e se cada documento tem o seu
     /// arquivo — sem tocar nos dados atuais. Lança se o backup não puder ser lido.</summary>

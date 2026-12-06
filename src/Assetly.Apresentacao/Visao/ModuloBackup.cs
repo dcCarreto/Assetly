@@ -7,6 +7,7 @@ using Assetly.Aplicacao.CasoDeUso;
 using Assetly.Aplicacao.Dados;
 using Assetly.Dominio.Backup;
 using static Assetly.Apresentacao.Visao.AcoesApoio;
+using static Assetly.Apresentacao.Visao.CartaoApoio;
 using static Assetly.Apresentacao.Visao.DialogoApoio;
 using static Assetly.Apresentacao.Visao.LayoutApoio;
 
@@ -31,7 +32,7 @@ internal sealed partial class ModuloBackup : IModulo
     ];
 
     public string Titulo => "Backup";
-    public string Descricao => "Cópia local dos seus dados";
+    public string Descricao => "Cópias dos seus dados e documentos";
     public bool ComContador => false;
     public UIElement Conteudo { get; }
     public int Contador => 0;
@@ -39,110 +40,102 @@ internal sealed partial class ModuloBackup : IModulo
     internal ModuloBackup(ContextoAplicacao contexto)
     {
         _contexto = contexto;
-        var recursos = Application.Current.Resources;
 
-        var destinoTexto = new TextBlock
-        {
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
+        // Seções que abrem numa janela pelo botão de cada linha: destino e retenção, automático, senha, sincronização e restauração.
+        var destinoTexto = Texto(string.Empty, 13, "Text1");
+        destinoTexto.TextTrimming = TextTrimming.CharacterEllipsis;
         var abrirPasta = BotaoSecundario("Abrir pasta", AbrirPastaDestino);
-        abrirPasta.Margin = new Thickness(14, 0, 0, 0);
-        var escolherPasta = BotaoSecundario("Escolher pasta…", EscolherPastaBackup);
-        escolherPasta.Margin = new Thickness(8, 0, 0, 0);
-        var linhaDestino = new Grid();
-        linhaDestino.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        linhaDestino.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        linhaDestino.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(destinoTexto, 0);
-        Grid.SetColumn(abrirPasta, 1);
-        Grid.SetColumn(escolherPasta, 2);
-        linhaDestino.Children.Add(destinoTexto);
-        linhaDestino.Children.Add(abrirPasta);
-        linhaDestino.Children.Add(escolherPasta);
-        var dicaDestino = Nota("Prefira um pendrive, HD externo ou uma pasta sincronizada com a nuvem: um backup no mesmo disco não protege contra falha do disco.");
+        var trocarPasta = BotaoSecundario("Escolher outra pasta…", EscolherPastaBackup);
         var retencaoCombo = ApoioFichas.ComboItens(OpcoesRetencao);
         retencaoCombo.Width = 200;
         System.Windows.Automation.AutomationProperties.SetName(retencaoCombo, "Backups mantidos no destino");
-        retencaoCombo.HorizontalAlignment = HorizontalAlignment.Left;
-        var rotuloRetencao = UiApoio.Texto("Manter no destino:", 12.5, FontWeights.Normal, (Brush)recursos["TextBody"]);
+        var rotuloRetencao = Texto("Manter no destino:", 13, "Text1");
         rotuloRetencao.VerticalAlignment = VerticalAlignment.Center;
-        var notaRetencao = Nota("Depois de cada backup, os mais antigos são apagados do destino — assim o pendrive ou o disco não enche e o backup automático não para de funcionar.");
-        notaRetencao.TextWrapping = TextWrapping.Wrap;
-        var cardDestino = CardConfiguracao("Destino do backup", "A pasta onde as cópias ficam e quantas guardar.",
-            UiApoio.Coluna(10, linhaDestino, dicaDestino, UiApoio.Linha(10, rotuloRetencao, retencaoCombo), notaRetencao));
+        var secaoDestino = UiApoio.Coluna(10, destinoTexto, UiApoio.Linha(8, abrirPasta, trocarPasta),
+            Nota("Prefira um pendrive, HD externo ou uma pasta sincronizada com a nuvem: um backup no mesmo disco não protege contra falha do disco."),
+            UiApoio.Linha(10, rotuloRetencao, retencaoCombo),
+            Nota("Depois de cada backup, os mais antigos são apagados do destino — assim o pendrive ou o disco não enche e o backup automático não para de funcionar."));
 
         var frequenciaCombo = Combo(FrequenciaBackup.Diaria);
         frequenciaCombo.Width = 160;
         System.Windows.Automation.AutomationProperties.SetName(frequenciaCombo, "Frequência do backup automático");
         var toggleAuto = BotaoSecundario("Ativar backup automático", () => AlternarAutoBackup(frequenciaCombo));
-        var linhaAuto = UiApoio.Linha(12, toggleAuto, frequenciaCombo);
-        var statusAuto = new TextBlock
-        {
-            FontSize = 11.5,
-            Foreground = (Brush)recursos["TextMuted"],
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 10, 0, 0)
-        };
-        var cardAuto = CardConfiguracao("Backup automático", "Copiar sozinho todo dia ou toda semana.", UiApoio.Coluna(10, linhaAuto, statusAuto));
-
-        var restaurarArquivo = BotaoSecundario("Restaurar de um arquivo .assetly…", RestaurarDeArquivo);
-        var restaurar = BotaoSecundario("Restaurar de uma pasta…", RestaurarBackup);
-        var testar = BotaoSecundario("Testar um backup…", TestarBackup);
-        var notaRestaurar = Nota("Substitui os dados atuais pelos de um backup (arquivo \"Assetly-Backup-….assetly\" ou pasta \"Assetly-Backup-…\"). Antes, o estado atual é copiado automaticamente para a pasta de segurança — a restauração pode ser desfeita. " +
-            "\"Testar um backup\" só abre e confere o backup (banco íntegro, todos os documentos presentes), sem mudar nada.");
-        notaRestaurar.TextWrapping = TextWrapping.Wrap;
-        var cardRestaurar = CardConfiguracao("Restaurar", "Voltar os dados de um backup, ou só testar se uma cópia está boa.", UiApoio.Coluna(10, UiApoio.Linha(8, restaurarArquivo, restaurar, testar), notaRestaurar));
+        var statusAuto = Nota(string.Empty);
+        var secaoAuto = UiApoio.Coluna(10, UiApoio.Linha(12, toggleAuto, frequenciaCombo), statusAuto);
 
         // Proteção por senha (AES-256): vale para backups manuais, automáticos, cópias em arquivo e sincronização.
         var statusSenha = Nota(string.Empty);
-        statusSenha.TextWrapping = TextWrapping.Wrap;
         var botaoSenha = BotaoSecundario("Proteger com senha…", AlternarSenha);
         var trocarSenha = BotaoSecundario("Trocar senha…", () => DefinirSenha(troca: true));
-        var cardSenha = CardConfiguracao("Proteção por senha", "Criptografar as cópias com uma senha (recomendado em pendrive e nuvem).", UiApoio.Coluna(10, UiApoio.Linha(8, botaoSenha, trocarSenha), statusSenha));
+        var secaoSenha = UiApoio.Coluna(10, UiApoio.Linha(8, botaoSenha, trocarSenha), statusSenha);
 
         // Sincronização opcional por uma pasta já sincronizada com a nuvem (OneDrive, Google Drive, Dropbox...).
         var statusSync = Nota(string.Empty);
-        statusSync.TextWrapping = TextWrapping.Wrap;
-        var escolherSync = BotaoSecundario("Escolher pasta sincronizada…", EscolherPastaSincronizacao);
         var sincronizarAgora = BotaoSecundario("Sincronizar agora", () => Sincronizar(manual: true));
         var desligarSync = BotaoSecundario("Desligar", DesligarSincronizacao);
-        var notaSync = Nota("Use uma pasta do OneDrive, Google Drive ou Dropbox nos dois computadores. O Assetly guarda lá uma cópia única (protegida pela senha dos backups, se houver), " +
-            "envia suas alterações ao fechar e traz as do outro computador ao abrir. Se os dois lados mudarem, você escolhe qual manter. Seus dados não passam por nenhum servidor do Assetly.");
-        notaSync.TextWrapping = TextWrapping.Wrap;
-        var cardSync = CardConfiguracao("Sincronização entre computadores (opcional)", "Usar os mesmos dados em dois computadores por uma pasta da nuvem.",
-            UiApoio.Coluna(10, UiApoio.Linha(8, escolherSync, sincronizarAgora, desligarSync), statusSync, notaSync));
+        var secaoSync = UiApoio.Coluna(10, UiApoio.Linha(8, BotaoSecundario("Escolher pasta sincronizada…", EscolherPastaSincronizacao), sincronizarAgora, desligarSync), statusSync,
+            Nota("Use uma pasta do OneDrive, Google Drive ou Dropbox nos dois computadores. O Assetly guarda lá uma cópia única (protegida pela senha dos backups, se houver), " +
+                "envia suas alterações ao fechar e traz as do outro computador ao abrir. Se os dois lados mudarem, você escolhe qual manter. Seus dados não passam por nenhum servidor do Assetly."));
 
-        var ultimoTexto = new TextBlock
+        var secaoRestaurar = UiApoio.Coluna(10,
+            UiApoio.Linha(8, BotaoSecundario("Restaurar de um arquivo .assetly…", RestaurarDeArquivo), BotaoSecundario("Restaurar de uma pasta…", RestaurarBackup),
+                BotaoSecundario("Testar um backup…", TestarBackup)),
+            Nota("Substitui os dados atuais pelos de um backup (arquivo \"Assetly-Backup-….assetly\" ou pasta \"Assetly-Backup-…\"). Antes, o estado atual é copiado automaticamente para a pasta de segurança — a restauração pode ser desfeita. " +
+                "\"Testar um backup\" só abre e confere o backup (banco íntegro, todos os documentos presentes), sem mudar nada."));
+
+        var heroi = new Heroi(this);
+
+        var destino = LinhaBackup("folder", "Destino", secaoDestino);
+        var senha = LinhaBackup("lock", "Proteção por senha", secaoSenha);
+        var automatico = LinhaBackup("calendar-clock", "Backup automático", secaoAuto);
+        var sincronizacaoLinha = LinhaBackup("refresh-cw", "Sincronizar entre computadores", secaoSync);
+        var restaurar = LinhaBackup("rotate-ccw", "Restaurar ou testar uma cópia", secaoRestaurar);
+        restaurar.Linha.BorderThickness = new Thickness(0);
+        restaurar.Mostrar("Testar não altera seus dados atuais.", "—", "neutro", "Abrir cópia…", null);
+        var lista = Card(new Thickness(0));
+        lista.Child = UiApoio.RecortarCantos(UiApoio.Coluna(0, destino.Linha, senha.Linha, automatico.Linha, sincronizacaoLinha.Linha, restaurar.Linha), 11);
+
+        var historico = UiApoio.Coluna(8);
+        var cardHistorico = Card(new Thickness(20));
+        cardHistorico.Child = UiApoio.Coluna(14, Texto("Histórico", 16, "Text1", FontWeights.SemiBold), historico);
+
+        var grade = new Grid();
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star) });
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        cardHistorico.VerticalAlignment = VerticalAlignment.Top;
+        lista.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetColumn(cardHistorico, 2);
+        grade.Children.Add(lista);
+        grade.Children.Add(cardHistorico);
+        grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grade.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        // Na janela estreita o Histórico desce para baixo da lista.
+        grade.SizeChanged += (_, _) =>
         {
-            FontFamily = (FontFamily)recursos["FontUi"],
-            FontSize = 11,
-            Foreground = (Brush)recursos["TextMuted"],
-            VerticalAlignment = VerticalAlignment.Center
+            var estreita = grade.ActualWidth < 900;
+            grade.ColumnDefinitions[1].Width = new GridLength(estreita ? 0 : 20);
+            grade.ColumnDefinitions[2].Width = estreita ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            Grid.SetColumn(cardHistorico, estreita ? 0 : 2);
+            Grid.SetRow(cardHistorico, estreita ? 1 : 0);
+            cardHistorico.Margin = new Thickness(0, estreita ? 20 : 0, 0, 0);
         };
-        var executarAgora = new Button { Content = "Fazer backup agora", Style = (Style)recursos["BotaoPrimarioStyle"] };
-        executarAgora.Click += (_, _) => ExecutarComTratamento(FazerBackupAgora);
 
-        // "Salvar cópia em arquivo" é um backup manual: fica junto de "Fazer backup agora" (antes estava no card da senha).
-        var exportarArquivo = BotaoSecundario("Salvar cópia em arquivo…", SalvarCopiaEmArquivo);
-        var direitaCabecalho = UiApoio.Linha(12, ultimoTexto, exportarArquivo, executarAgora);
-        var cabecalho = CabecalhoTela("Backup", "Escolha onde e com que frequência seus dados são copiados.", direitaCabecalho);
-        cabecalho.Margin = new Thickness(0, 0, 0, 14);
+        var salvar = new Button
+        {
+            Style = (Style)Recursos["BotaoSecundarioStyle"],
+            Content = UiApoio.Linha(6, Icone.Criar("file-down", 15, Pincel("Text2")), Texto("Salvar cópia em arquivo…", 13, "Text1", FontWeights.Medium))
+        };
+        System.Windows.Automation.AutomationProperties.SetName(salvar, "Salvar cópia em arquivo…");
+        salvar.Click += (_, _) => ExecutarComTratamento(SalvarCopiaEmArquivo);
+        var cabecalho = CabecalhoTela("Backup", "Cópias dos seus dados e documentos, onde e quando você escolher.", salvar);
 
-        // O risco mais importante da tela (nunca houve backup, backup antigo ou falhando) não pode ficar num texto cinza no canto.
-        var aviso = new FaixaAviso();
-        aviso.Raiz.Margin = new Thickness(0);
-        // Os quatro pontos que decidem se os dados estão protegidos, lidos de uma vez antes dos cards.
-        var indicadores = new FaixaResumo();
-        var cartoes = UiApoio.Coluna(14, aviso.Raiz, indicadores.Raiz, cardDestino, cardAuto, cardSenha, cardSync, cardRestaurar);
-        indicadores.Raiz.Margin = new Thickness(-10, 10, 0, 0);
-
+        var corpo = UiApoio.Coluna(20, heroi.Raiz, grade);
+        corpo.Margin = new Thickness(0, 20, 0, 0);
         var raiz = new Grid { Margin = UiApoio.MargemPagina };
         raiz.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         raiz.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        var rolagem = new ScrollViewer { Content = cartoes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-        Grid.SetRow(cabecalho, 0);
+        var rolagem = new ScrollViewer { Content = corpo, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Grid.SetRow(rolagem, 1);
         raiz.Children.Add(cabecalho);
         raiz.Children.Add(rolagem);
@@ -173,21 +166,25 @@ internal sealed partial class ModuloBackup : IModulo
             });
         };
 
+        (string? Destino, DateTimeOffset? Ultimo)? historicoDe = null;
         _atualizarTela = () =>
         {
             var configuracao = _contexto.ObterConfiguracaoBackup().Executar();
+            var sincronizacao = _contexto.ConfigurarSincronizacao().Obter();
+            heroi.Mostrar(configuracao);
 
-            destinoTexto.Text = configuracao.CaminhoDestino ?? "Nenhuma pasta selecionada";
+            destinoTexto.Text = configuracao.CaminhoDestino ?? "Nenhuma pasta escolhida";
             destinoTexto.ToolTip = configuracao.CaminhoDestino;
-            destinoTexto.Foreground = (Brush)recursos[configuracao.CaminhoDestino is null ? "TextMuted" : "TextBody"];
             abrirPasta.IsEnabled = configuracao.CaminhoDestino is not null;
-
-            var lembrete = Aplicacao.CasoDeUso.LembreteBackup.Avaliar(configuracao, DateTimeOffset.Now,
-                _contexto.RepositorioBem.Listar().Count > 0, FalhaAutomatica);
-            aviso.Mostrar(lembrete?.Mensagem, lembrete?.Critico ?? false);
-            ultimoTexto.Text = configuracao.UltimoBackupEm is null
-                ? "nenhum backup realizado ainda"
-                : $"último backup {Formatador.DataHora(configuracao.UltimoBackupEm.Value.LocalDateTime)}";
+            if (configuracao.CaminhoDestino is null)
+            {
+                destino.Mostrar("A pasta onde as cópias ficam e quantas guardar.", "Não escolhido", "etiqueta-vencida", "Escolher pasta…", EscolherPastaBackup);
+            }
+            else
+            {
+                destino.Mostrar(configuracao.CaminhoDestino, configuracao.ManterUltimos == 0 ? "Guarda todas" : $"Guarda {configuracao.ManterUltimos}",
+                    "etiqueta-em-dia", "Ajustar…", null);
+            }
 
             toggleAuto.Content = configuracao.AutoBackupHabilitado ? "Desativar backup automático" : "Ativar backup automático";
             frequenciaCombo.IsEnabled = configuracao.CaminhoDestino is not null;
@@ -198,7 +195,7 @@ internal sealed partial class ModuloBackup : IModulo
                 ?? OpcoesRetencao.First(item => item.Valor == 0);
             sincronizandoCombo = false;
 
-            statusAuto.Foreground = (Brush)recursos[FalhaAutomatica is null ? "TextMuted" : "StatusPerigoText"];
+            statusAuto.Foreground = Pincel(FalhaAutomatica is null ? "Text2" : "StatusVencidoText");
             statusAuto.Text = FalhaAutomatica is not null
                 ? $"Último backup automático falhou: {FalhaAutomatica} Uma nova tentativa é feita no próximo ciclo."
                 : !configuracao.AutoBackupHabilitado
@@ -206,20 +203,38 @@ internal sealed partial class ModuloBackup : IModulo
                         ? "Sem pasta de destino: ao ativar, o Assetly pede para você escolher uma."
                         : "Backup automático desativado."
                     : $"Backup automático ativo — frequência {Formatador.TextoEnum(configuracao.Frequencia).ToLowerInvariant()}. Executado enquanto o Assetly estiver aberto.";
+            if (FalhaAutomatica is not null && configuracao.AutoBackupHabilitado)
+            {
+                automatico.Mostrar(FalhaAutomatica, "Falhou", "etiqueta-vencida", "Ajustar…", null);
+            }
+            else if (configuracao.AutoBackupHabilitado)
+            {
+                automatico.Mostrar("Copia sozinho enquanto o Assetly estiver aberto.", Formatador.TextoEnum(configuracao.Frequencia), "etiqueta-em-dia", "Ajustar…", null);
+            }
+            else
+            {
+                automatico.Mostrar("Copia sozinho todo dia, semana ou mês.", "Desligado", "etiqueta-a-vencer", "Ligar…", null);
+            }
 
             botaoSenha.Content = configuracao.Criptografado ? "Remover senha…" : "Proteger com senha…";
             trocarSenha.Visibility = configuracao.Criptografado ? Visibility.Visible : Visibility.Collapsed;
-            statusSenha.Foreground = (Brush)recursos[configuracao.Criptografado ? "StatusOkText" : "TextMuted"];
             statusSenha.Text = configuracao.Criptografado
                 ? "Ativa: os backups são gravados num único arquivo .assetly criptografado (AES-256). Sem a senha não é possível restaurá-los — guarde-a num lugar seguro."
                 : "Desativada: os backups ficam numa pasta comum, legível por quem tiver acesso ao destino. Ative para criptografar (recomendado em pendrive ou nuvem).";
+            if (configuracao.Criptografado)
+            {
+                senha.Mostrar("As cópias só abrem com a sua senha (AES-256).", "Com senha", "etiqueta-em-dia", "Ajustar…", null);
+            }
+            else
+            {
+                senha.Mostrar("Recomendada para pendrive e nuvem. Sem a senha, a cópia não abre.", "Sem senha", "etiqueta-a-vencer", "Definir senha…", () => DefinirSenha(troca: false));
+            }
 
-            var sincronizacao = _contexto.ConfigurarSincronizacao().Obter();
             sincronizarAgora.IsEnabled = sincronizacao.Ativa;
             desligarSync.IsEnabled = sincronizacao.Ativa;
-            statusSync.Foreground = (Brush)recursos[_falhaSincronizacao is not null ? "StatusPerigoText"
+            statusSync.Foreground = Pincel(_falhaSincronizacao is not null ? "StatusVencidoText"
                 : _avisoSincronizacao is not null && sincronizacao.Ativa ? "StatusAvisoText"
-                : sincronizacao.Ativa ? "StatusOkText" : "TextMuted"];
+                : sincronizacao.Ativa ? "StatusEmDia" : "Text2");
             statusSync.Text = _falhaSincronizacao is not null
                 ? $"Última sincronização falhou: {_falhaSincronizacao}"
                 : _avisoSincronizacao is not null && sincronizacao.Ativa
@@ -229,26 +244,140 @@ internal sealed partial class ModuloBackup : IModulo
                     : $"Ligada — pasta {sincronizacao.Pasta}. " + (sincronizacao.UltimaSincronizacaoEm is { } quando
                         ? $"Última sincronização {Formatador.DataHora(quando.LocalDateTime)}."
                         : "Ainda não sincronizado.");
+            if (!sincronizacao.Ativa)
+            {
+                sincronizacaoLinha.Mostrar("Usa uma pasta do OneDrive, Google Drive ou Dropbox.", "Desligado", "neutro", "Configurar…", null);
+            }
+            else
+            {
+                var (selo, classe) = _falhaSincronizacao is not null ? ("Falhou", "etiqueta-vencida")
+                    : _avisoSincronizacao is not null ? ("Atenção", "etiqueta-a-vencer") : ("Ligada", "etiqueta-em-dia");
+                sincronizacaoLinha.Mostrar(sincronizacao.UltimaSincronizacaoEm is { } s ? $"Última sincronização {Formatador.DataHora(s.LocalDateTime)}." : "Ainda não sincronizado.",
+                    selo, classe, "Ajustar…", null);
+            }
 
-            var dias = configuracao.UltimoBackupEm is { } ultimo ? (int)(DateTimeOffset.Now - ultimo).TotalDays : (int?)null;
-            indicadores.Mostrar(
-                new Indicador("Último backup", dias is null ? "nunca" : dias == 0 ? "hoje" : dias == 1 ? "ontem" : $"há {dias} dias",
-                    configuracao.UltimoBackupEm is { } em ? Formatador.DataHora(em.LocalDateTime) : "faça o primeiro agora",
-                    dias is null || dias > Aplicacao.CasoDeUso.LembreteBackup.DiasSemBackup ? "StatusPerigo" : null),
-                new Indicador("Destino", configuracao.CaminhoDestino is null ? "não escolhido" : System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(configuracao.CaminhoDestino)) is { Length: > 0 } nome ? nome : configuracao.CaminhoDestino,
-                    configuracao.CaminhoDestino is null ? "pendrive, HD externo ou nuvem" : "fora deste disco protege contra falha do disco",
-                    configuracao.CaminhoDestino is null ? "StatusAviso" : null, configuracao.CaminhoDestino),
-                new Indicador("Automático", configuracao.AutoBackupHabilitado ? Formatador.TextoEnum(configuracao.Frequencia) : "desligado",
-                    FalhaAutomatica is not null ? "última tentativa falhou" : configuracao.AutoBackupHabilitado ? "enquanto o Assetly estiver aberto" : "depende de você lembrar",
-                    FalhaAutomatica is not null ? "StatusPerigo" : configuracao.AutoBackupHabilitado ? null : "StatusAviso"),
-                new Indicador("Criptografia", configuracao.Criptografado ? "AES-256" : "sem senha",
-                    configuracao.Criptografado ? "só abre com a sua senha" : "legível por quem acessar o destino", configuracao.Criptografado ? null : "StatusAviso"),
-                new Indicador("Sincronização", sincronizacao.Ativa ? "ligada" : "desligada",
-                    sincronizacao.Ativa ? (sincronizacao.UltimaSincronizacaoEm is { } s ? $"última {Formatador.DataHora(s.LocalDateTime)}" : "ainda não sincronizado") : "opcional, entre computadores",
-                    _falhaSincronizacao is not null ? "StatusPerigo" : null));
+            // Listar o destino pode ser lento (pendrive, nuvem): só de novo quando o destino ou o último backup mudam.
+            if (historicoDe != (configuracao.CaminhoDestino, configuracao.UltimoBackupEm))
+            {
+                historicoDe = (configuracao.CaminhoDestino, configuracao.UltimoBackupEm);
+                MostrarHistorico(historico, configuracao.CaminhoDestino);
+            }
         };
         _atualizarTela();
     }
+
+    /// <summary>Linha da lista: tile do ícone, título e ajuda, selo do estado e o botão. Sem ação direta, o botão abre a
+    /// seção numa janela (nome "Abrir: …", que o autoteste procura).</summary>
+    private static (Border Linha, Action<string, string, string, string, Action?> Mostrar) LinhaBackup(string icone, string titulo, FrameworkElement secao)
+    {
+        var tile = new Border
+        {
+            Width = 36,
+            Height = 36,
+            CornerRadius = new CornerRadius(8),
+            Background = Pincel("Ink5"),
+            Child = Icone.Criar(icone, 17, Pincel("Text2")),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var ajuda = Texto(string.Empty, 12, "Text2");
+        ajuda.TextWrapping = TextWrapping.Wrap;
+        var textos = UiApoio.Coluna(2, Texto(titulo, 14, "Text1", FontWeights.Medium), ajuda);
+        textos.VerticalAlignment = VerticalAlignment.Center;
+        textos.Margin = new Thickness(14, 0, 14, 0);
+        var selo = new ContentControl { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+        Action? direta = null;
+        var botao = BotaoSecundario(string.Empty, () =>
+        {
+            if (direta is not null)
+            {
+                direta();
+            }
+            else
+            {
+                AbrirSecao(titulo, secao);
+            }
+        });
+        botao.VerticalAlignment = VerticalAlignment.Center;
+
+        var grade = new Grid();
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grade.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(textos, 1);
+        Grid.SetColumn(selo, 2);
+        Grid.SetColumn(botao, 3);
+        grade.Children.Add(tile);
+        grade.Children.Add(textos);
+        grade.Children.Add(selo);
+        grade.Children.Add(botao);
+        var linha = new Border { BorderBrush = Pincel("LineSoft"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(20, 16, 20, 16), Child = grade };
+        return (linha, (textoAjuda, textoSelo, classe, textoBotao, acao) =>
+        {
+            ajuda.Text = textoAjuda;
+            selo.Content = EtiquetaApoio.CriarEtiqueta(textoSelo, classe);
+            botao.Content = textoBotao;
+            direta = acao;
+            System.Windows.Automation.AutomationProperties.SetName(botao, acao is null ? "Abrir: " + titulo : textoBotao);
+        });
+    }
+
+    /// <summary>As cópias que estão no destino, da mais nova, com data, tamanho e "Testar"; sem nenhuma, o estado vazio.</summary>
+    private void MostrarHistorico(StackPanel historico, string? destino)
+    {
+        historico.Children.Clear();
+        var copias = destino is null ? [] : _contexto.CopiasBackup(destino);
+        if (copias.Count == 0)
+        {
+            var moldura = new System.Windows.Shapes.Rectangle
+            {
+                Stroke = Pincel("LineStrong"),
+                StrokeThickness = 1,
+                StrokeDashArray = [4, 3],
+                RadiusX = 10,
+                RadiusY = 10
+            };
+            var explicacao = Texto("Cada backup aparece aqui com data, tamanho e um botão para testar se a cópia abre.", 12, "Text2");
+            explicacao.TextWrapping = TextWrapping.Wrap;
+            explicacao.TextAlignment = TextAlignment.Center;
+            explicacao.MaxWidth = 240;
+            var vazio = UiApoio.Coluna(10, Icone.Criar("archive", 24, Pincel("Text3")),
+                Texto(destino is null ? "Nenhuma cópia feita" : "Nenhuma cópia no destino", 14, "Text1"), explicacao);
+            foreach (UIElement filho in vazio.Children)
+            {
+                ((FrameworkElement)filho).HorizontalAlignment = HorizontalAlignment.Center;
+            }
+
+            vazio.Margin = new Thickness(12, 28, 12, 28);
+            historico.Children.Add(new Grid { Children = { moldura, vazio } });
+            return;
+        }
+
+        const int Mostradas = 8;
+        foreach (var copia in copias.Take(Mostradas))
+        {
+            var caminho = copia.Caminho;
+            var textos = UiApoio.Coluna(2, Texto(Formatador.DataHora(copia.Em), 14, "Text1"),
+                Texto($"{Tamanho(copia.Bytes)} · {(File.Exists(caminho) ? "arquivo .assetly" : "pasta")}", 12, "Text2"));
+            textos.VerticalAlignment = VerticalAlignment.Center;
+            var testar = BotaoSecundario("Testar", () => TestarCopia(caminho));
+            testar.VerticalAlignment = VerticalAlignment.Center;
+            var linha = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(testar, Dock.Right);
+            linha.Children.Add(testar);
+            linha.Children.Add(textos);
+            historico.Children.Add(linha);
+        }
+
+        if (copias.Count > Mostradas)
+        {
+            historico.Children.Add(Texto($"E mais {copias.Count - Mostradas} no destino.", 12, "Text2"));
+        }
+    }
+
+    private static string Tamanho(long bytes) => bytes < 1048576
+        ? $"{Math.Max(1, bytes / 1024)} KB"
+        : $"{(bytes / 1048576m).ToString(bytes < 10 * 1048576 ? "0.#" : "0", PtBr)} MB";
 
     /// <summary>Só redesenha o card: o backup automático e o envio da sincronização ficam em
     /// <see cref="ExecutarTarefasPeriodicas"/>, chamado pelo ciclo da tela principal.</summary>
@@ -375,8 +504,7 @@ internal sealed partial class ModuloBackup : IModulo
             salvo => MostrarInformacao("Cópia salva", $"Banco de dados e documentos salvos em um único arquivo{(protegido ? ", criptografado com a senha dos backups" : " (sem senha)")}:\n\n{salvo}"));
     }
 
-    private static TextBlock Nota(string texto) =>
-        UiApoio.Texto(texto, 11.5, FontWeights.Normal, (Brush)Application.Current.Resources["TextMuted"]);
+    private static TextBlock Nota(string texto) => new() { Text = texto, FontSize = 12, Foreground = Pincel("Text2"), TextWrapping = TextWrapping.Wrap };
 
     /// <summary>Sem pasta de destino, o primeiro clique em "Fazer backup agora" ou "Ativar backup automático" abre a escolha
     /// da pasta (antes, só mostrava um erro). Falso se o usuário desistiu.</summary>

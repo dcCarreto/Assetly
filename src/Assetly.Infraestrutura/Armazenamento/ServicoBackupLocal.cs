@@ -204,6 +204,16 @@ public sealed class ServicoBackupLocal : IServicoBackup
         }
     }
 
+    public IReadOnlyList<CopiaBackup> Listar(string diretorio) =>
+        !Directory.Exists(diretorio) ? [] : Directory.EnumerateFileSystemEntries(diretorio, PrefixoInstantaneo + "*")
+            .Where(caminho => !caminho.EndsWith(".parcial", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(Path.GetFileName, StringComparer.Ordinal)
+            .Select(caminho => Directory.Exists(caminho)
+                ? new CopiaBackup(caminho, Directory.GetLastWriteTime(caminho),
+                    new DirectoryInfo(caminho).EnumerateFiles("*", SearchOption.AllDirectories).Sum(arquivo => arquivo.Length))
+                : new CopiaBackup(caminho, File.GetLastWriteTime(caminho), new FileInfo(caminho).Length))
+            .ToList();
+
     public void ManterUltimos(string diretorio, int quantidade)
     {
         if (!Directory.Exists(diretorio))
