@@ -45,8 +45,9 @@ internal static partial class EntradaCampo
 
     private static readonly Dictionary<Entrada, Regra> Regras = new()
     {
-        [Entrada.Dinheiro] = new(c => char.IsAsciiDigit(c) || c is ',' or '.', 18, t => LerNumero(t, negativo: false) is { } v ? DialogoApoio.TextoValor(v) : null,
-            "valor inválido. Exemplos: 1234,56 · 1.234,56", ErroDoTexto: CentavosSemVirgula),
+        // O "-" passa na digitação para o campo acusar o erro: barrado em silêncio, "-50" virava 50.
+        [Entrada.Dinheiro] = new(c => char.IsAsciiDigit(c) || c is ',' or '.' or '-', 19, t => LerNumero(t, negativo: false) is { } v ? DialogoApoio.TextoValor(v) : null,
+            "valor inválido. Exemplos: 1234,56 · 1.234,56", ErroDoTexto: t => t.Contains('-') ? "o valor não pode ser negativo" : CentavosSemVirgula(t)),
         [Entrada.DinheiroComSinal] = new(c => char.IsAsciiDigit(c) || c is ',' or '.' or '-', 19, t => LerNumero(t, negativo: true) is { } v ? DialogoApoio.TextoValor(v) : null,
             "valor inválido. Exemplos: 1234,56 · -350,00", ErroDoTexto: CentavosSemVirgula),
         [Entrada.Numero] = new(c => char.IsAsciiDigit(c) || c is ',' or '.', 18, t => LerNumero(t, negativo: false) is { } v ? v.ToString("#,##0.########", PtBr) : null,
@@ -59,7 +60,9 @@ internal static partial class EntradaCampo
         [Entrada.Cep] = new(c => char.IsAsciiDigit(c) || c == '-', 9, t => Digitos(t) is { Length: 8 } d ? $"{d[..5]}-{d[5..]}" : null, "CEP tem 8 dígitos (00000-000)"),
         [Entrada.Uf] = new(char.IsAsciiLetter, 2, t => Ufs.Contains(t.ToUpperInvariant()) ? t.ToUpperInvariant() : null, "sigla de estado inválida (ex.: SP, RJ, MG)", Maiusculas: true),
         [Entrada.Placa] = new(c => char.IsAsciiLetterOrDigit(c) || c == '-', 8, Placa, "placa no padrão ABC-1234 ou Mercosul ABC1D23", Maiusculas: true),
-        [Entrada.Chassi] = new(char.IsAsciiLetterOrDigit, 17, t => t.Length == 17 ? t.ToUpperInvariant() : null, "o chassi tem 17 letras e números", Maiusculas: true),
+        // O chassi não usa I, O e Q (confundem com 1 e 0): o campo avisa já na digitação, não só ao salvar.
+        [Entrada.Chassi] = new(char.IsAsciiLetterOrDigit, 17, t => t.Length == 17 && !TemIoq(t) ? t.ToUpperInvariant() : null, "o chassi tem 17 letras e números",
+            Maiusculas: true, ErroDoTexto: t => TemIoq(t) ? "o chassi não tem as letras I, O e Q: confira se não são 1 ou 0" : null),
         [Entrada.Renavam] = new(char.IsAsciiDigit, 11, t => t.Length is >= 9 and <= 11 ? t : null, "o RENAVAM tem de 9 a 11 dígitos"),
         [Entrada.ChaveNfe] = new(c => char.IsAsciiDigit(c) || c == ' ', 54, t => Dominio.Documento.ChaveAcessoNfe.TentarCriar(t)?.Formatada, "a chave da nota tem 44 dígitos e não conferiu"),
         [Entrada.Codigo] = new(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-', 12, t => t.ToUpperInvariant(), string.Empty, Maiusculas: true),
@@ -93,7 +96,17 @@ internal static partial class EntradaCampo
                 return;
             }
 
-            // "R$ 1.234,56", "123.456.789-09 " e afins: fica só o que o campo aceita.
+            // "R$ 1.234,56", "123.456.789-09 " e afins: fica só o que o campo aceita. Num valor, letras ("12o,5O") não somem:
+            // o texto entra como veio e o campo acusa o erro.
+            if (entrada is Entrada.Dinheiro or Entrada.DinheiroComSinal or Entrada.Numero
+                && colado.Replace("R$", string.Empty, StringComparison.OrdinalIgnoreCase).Any(char.IsLetter))
+            {
+                e.CancelCommand();
+                campo.SelectedText = colado.Trim();
+                Conferir(campo, regra);
+                return;
+            }
+
             var limpo = new string(colado.Trim().Where(regra.Aceita).ToArray());
             if (limpo == colado)
             {
@@ -155,6 +168,8 @@ internal static partial class EntradaCampo
         System.Windows.Automation.AutomationProperties.SetHelpText(campo, erro);
     }
 
+    private static bool TemIoq(string chassi) => chassi.ToUpperInvariant().Any(c => c is 'I' or 'O' or 'Q');
+
     private static decimal? LerNumero(string texto, bool negativo)
     {
         try
@@ -211,10 +226,35 @@ internal static partial class EntradaCampo
     private static partial Regex RegexPlaca();
 
     /// <summary>Digitação de data no seletor: só números e "/", com as barras entrando sozinhas (dd/mm/aaaa).</summary>
+    /// <summary>Texto digitado que não é uma data (31/02/2026): o DatePicker voltaria em silêncio para a data anterior.</summary>
+    private static readonly ConditionalWeakTable<DatePicker, string> DatasInvalidas = new();
+
+    internal static string? DataInvalida(DatePicker seletor) => DatasInvalidas.TryGetValue(seletor, out var texto) ? texto : null;
+
     internal static void AplicarData(DatePicker seletor)
     {
+        seletor.DateValidationError += (_, e) =>
+        {
+            DatasInvalidas.AddOrUpdate(seletor, e.Text);
+            SetComErro(seletor, true);
+        };
+        void Corrigindo()
+        {
+            DatasInvalidas.Remove(seletor);
+            SetComErro(seletor, false);
+        }
+
+        seletor.SelectedDateChanged += (_, _) => Corrigindo();
+        seletor.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Back or Key.Delete)
+            {
+                Corrigindo();
+            }
+        };
         seletor.PreviewTextInput += (_, e) =>
         {
+            Corrigindo();
             if (e.OriginalSource is not TextBox caixa)
             {
                 return;

@@ -78,7 +78,28 @@ public sealed class AluguelImovel(FonteFinanceira fonte, IRepositorioContratosAl
     public void SalvarContrato(ContratoAluguel contrato)
     {
         _ = imoveis.BuscarPorBem(contrato.Imovel) ?? throw new Excecao.RecursoNaoEncontradoExcecao("o imóvel não tem ficha.");
+        var hoje = DateOnly.FromDateTime(DateTime.Now);
+        if (contrato.Inicio > hoje.AddYears(1))
+        {
+            throw new ArgumentException($"confira o ano do início do contrato ({contrato.Inicio:dd/MM/yyyy}): ele está a mais de um ano no futuro.");
+        }
+
+        if (contrato.UltimoReajuste is { } ultimo && (ultimo < contrato.Inicio || ultimo > hoje))
+        {
+            throw new ArgumentException(ultimo > hoje
+                ? "o último reajuste aplicado não pode estar no futuro."
+                : "o último reajuste aplicado não pode ser antes do início do contrato.");
+        }
+
         contratos.Salvar(contrato);
+    }
+
+    /// <summary>O aniversário mais recente até hoje (nulo se o contrato ainda não fez um ano): com "último reajuste" em branco num
+    /// contrato antigo, o reajuste pendente seria o do 1º ano, sobre um valor que provavelmente já foi reajustado.</summary>
+    public static DateOnly? UltimoAniversario(ContratoAluguel contrato, DateOnly hoje)
+    {
+        var anos = hoje.Year - contrato.Inicio.Year - (hoje < contrato.Inicio.AddYears(hoje.Year - contrato.Inicio.Year) ? 1 : 0);
+        return anos >= 1 ? contrato.Inicio.AddYears(anos) : null;
     }
 
     public void ExcluirContrato(BemId imovel) => contratos.Excluir(imovel);
@@ -130,11 +151,17 @@ public sealed class AluguelImovel(FonteFinanceira fonte, IRepositorioContratosAl
     }
 
     /// <summary>Carnê-leão do ano: aluguéis recebidos (pagos) de inquilinos pessoa física, menos o que o locador pagou do imóvel
-    /// alugado (IPTU, condomínio, administração) e os dependentes; DARF abaixo de R$ 10 passa para o mês seguinte.</summary>
+    /// alugado (IPTU, condomínio, administração) e os dependentes; DARF abaixo de R$ 10 passa para o mês seguinte.
+    /// Todo imóvel alugado (ou que recebeu aluguel) entra; só fica de fora o que tem contrato com inquilino pessoa jurídica —
+    /// o contrato é opcional, e sem ele o aluguel sumia do cálculo.</summary>
     public IReadOnlyList<MesCarneLeao> CarneLeao(int ano, IReadOnlyList<MovimentoFinanceiro> movimentos, int dependentes = 0)
     {
-        var contratosPf = contratos.Listar().Where(c => !c.InquilinoPessoaJuridica).Select(c => c.Imovel).ToHashSet();
         var aluguel = CategoriasPadrao.Id(CategoriasPadrao.AluguelRecebido);
+        var pessoaJuridica = contratos.Listar().Where(c => c.InquilinoPessoaJuridica).Select(c => c.Imovel).ToHashSet();
+        var contratosPf = imoveis.Listar().Where(i => i.Alugado).Select(i => i.BemId)
+            .Concat(contratos.Listar().Select(c => c.Imovel))
+            .Concat(movimentos.Where(m => m.Tipo == TipoLancamento.Receita && m.Categoria == aluguel && m.Bem is not null).Select(m => m.Bem!.Value))
+            .Where(b => !pessoaJuridica.Contains(b)).ToHashSet();
         var dedutiveis = new[] { CategoriasPadrao.Iptu, CategoriasPadrao.Condominio, CategoriasPadrao.AdministracaoImovel }.Select(CategoriasPadrao.Id).ToHashSet();
         var meses = new List<MesCarneLeao>();
         var acumulado = 0m;
@@ -178,6 +205,19 @@ public sealed class AluguelImovel(FonteFinanceira fonte, IRepositorioContratosAl
         }
 
         texto.AppendLine($"Total de DARF no ano: {R(meses.Sum(m => m.Darf))}.");
+        if (meses.LastOrDefault() is { Darf: 0 } ultimo && ultimo.Imposto + ultimo.AcumuladoDoMesAnterior > 0)
+        {
+            texto.AppendLine($"{R(ultimo.Imposto + ultimo.AcumuladoDoMesAnterior)} ficaram abaixo do DARF mínimo de {R(DarfMinimo)} no fim do ano: " +
+                             "esse imposto é acertado na declaração anual.");
+        }
+
+        if (meses.Count < 12)
+        {
+            texto.AppendLine(meses.Count == 0
+                ? "A tabela do IR deste ano não está no Assetly: nada foi calculado. Use o Carnê-Leão Web da Receita."
+                : $"Os meses antes de {meses[0].Mes:MM/yyyy} ficaram de fora: a tabela do IR deles não está no Assetly.");
+        }
+
         texto.AppendLine("Deduções: IPTU, condomínio e taxa de administração pagos pelo locador e lançados nas Finanças com o imóvel. " +
                          "Aluguel pago por pessoa jurídica tem o imposto retido na fonte e não entra aqui. Confira no Carnê-Leão Web da Receita.");
         return texto.ToString();

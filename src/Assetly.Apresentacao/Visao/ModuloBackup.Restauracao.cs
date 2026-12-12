@@ -98,29 +98,52 @@ internal sealed partial class ModuloBackup
         ConfirmarERestaurar(arquivo, senha);
     }
 
-    private void ConfirmarERestaurar(string origem, string? senha)
-    {
-        if (!MostrarConfirmacao("Restaurar backup",
-                $"Os dados atuais do ambiente \"{_contexto.RotuloAmbiente}\" serão substituídos pelos do backup:\n\n{origem}\n\n" +
-                "Uma cópia de segurança do estado atual será feita antes. Deseja continuar?",
-                "Restaurar"))
+    /// <summary>Confere o backup antes de perguntar (uma pasta que não é backup é recusada sem confirmação nem cópia de segurança)
+    /// e diz de quando ele é: o que foi feito depois dessa data se perde.</summary>
+    private void ConfirmarERestaurar(string origem, string? senha) =>
+        OperacaoEmSegundoPlano.ComEspera("Conferindo o backup…", () => _contexto.TestarBackup().Executar(origem, senha), teste =>
         {
-            return;
-        }
+            var feitoEm = DataDoBackup(origem);
+            if (!MostrarConfirmacao("Restaurar backup",
+                    $"Os dados atuais do ambiente \"{_contexto.RotuloAmbiente}\" serão substituídos pelos do backup de {feitoEm:dd/MM/yyyy 'às' HH:mm} " +
+                    $"({teste.Bens} bem(ns), {teste.Documentos} documento(s)):\n\n{origem}\n\n" +
+                    $"Tudo o que você cadastrou ou alterou depois de {feitoEm:dd/MM/yyyy HH:mm} será perdido. Uma cópia de segurança do estado atual " +
+                    "é feita antes, e você pode desfazer logo depois. Deseja continuar?",
+                    "Restaurar"))
+            {
+                return;
+            }
 
-        OperacaoEmSegundoPlano.ComEspera("Restaurando o backup…", () => _contexto.RestaurarBackup().Executar(origem, senha), resultado =>
-        {
-            _contexto.NotificarAlteracao();
+            var restaurar = _contexto.RestaurarBackup();
+            OperacaoEmSegundoPlano.ComEspera("Restaurando o backup…", () => restaurar.Executar(origem, senha), resultado =>
+            {
+                _contexto.NotificarAlteracao();
 
-            var avisoDocumentos = resultado.DocumentosSemArquivo == 0
-                ? string.Empty
-                : $"\n\nAtenção: {resultado.DocumentosSemArquivo} documento(s) do backup não têm o arquivo correspondente — aparecem na lista, mas não abrem.";
-            MostrarInformacao("Backup restaurado",
-                $"Dados restaurados com sucesso.\n\nO estado anterior foi guardado em:\n{resultado.CaminhoCopiaSeguranca}" +
-                (resultado.DocumentosRelocalizados > 0 ? $"\n\n{resultado.DocumentosRelocalizados} documento(s) tiveram o caminho ajustado para a pasta atual." : string.Empty) +
-                avisoDocumentos);
+                var avisoDocumentos = resultado.DocumentosSemArquivo == 0
+                    ? string.Empty
+                    : $"\n\nAtenção: {resultado.DocumentosSemArquivo} documento(s) do backup não têm o arquivo correspondente — aparecem na lista, mas não abrem.";
+                var escolha = MostrarEscolha("Backup restaurado",
+                    $"Dados restaurados com sucesso.\n\nO estado anterior foi guardado em:\n{resultado.CaminhoCopiaSeguranca}" +
+                    (resultado.DocumentosRelocalizados > 0 ? $"\n\n{resultado.DocumentosRelocalizados} documento(s) tiveram o caminho ajustado para a pasta atual." : string.Empty) +
+                    avisoDocumentos, "OK", "Desfazer a restauração");
+                if (escolha == 1)
+                {
+                    OperacaoEmSegundoPlano.ComEspera("Voltando ao estado anterior…",
+                        () => restaurar.Executar(resultado.CaminhoCopiaSeguranca, restaurar.SenhaDasCopias()), _ =>
+                        {
+                            _contexto.NotificarAlteracao();
+                            MostrarInformacao("Restauração desfeita", "Os dados voltaram a ser os de antes da restauração.");
+                        });
+                }
+            });
         });
-    }
+
+    /// <summary>Data do backup pelo nome (Assetly-Backup-2026-12-06_143000) ou, se renomeado, pela data do arquivo.</summary>
+    private static DateTime DataDoBackup(string caminho) =>
+        DateTime.TryParseExact(Path.GetFileNameWithoutExtension(caminho.TrimEnd('\\', '/')).Replace("Assetly-Backup-", string.Empty, StringComparison.Ordinal),
+            "yyyy-MM-dd_HHmmss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var data)
+            ? data
+            : Directory.Exists(caminho) ? Directory.GetLastWriteTime(caminho) : File.GetLastWriteTime(caminho);
 
     private void RestaurarBackup()
     {

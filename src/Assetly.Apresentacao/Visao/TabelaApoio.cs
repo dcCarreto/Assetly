@@ -566,7 +566,7 @@ internal static class TabelaApoio
             grade.Cursor = System.Windows.Input.Cursors.Hand;
             grade.PreviewMouseLeftButtonUp += (_, e) =>
             {
-                if (EncontrarAncestral<DataGridRow>(e.OriginalSource as DependencyObject) is { Item: T item })
+                if (!JanelaEscura.AcabouDeFecharDialogo && EncontrarAncestral<DataGridRow>(e.OriginalSource as DependencyObject) is { Item: T item })
                 {
                     aoAbrir(item);
                 }

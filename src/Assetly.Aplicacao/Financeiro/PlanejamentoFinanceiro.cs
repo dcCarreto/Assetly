@@ -14,7 +14,8 @@ public enum SituacaoOrcamento
     Estourado
 }
 
-public sealed record AcompanhamentoOrcamento(Orcamento Orcamento, decimal Gasto, SituacaoOrcamento Situacao)
+/// <param name="Agendado">Parte do gasto com data depois de hoje (contas do mês ainda por vencer).</param>
+public sealed record AcompanhamentoOrcamento(Orcamento Orcamento, decimal Gasto, SituacaoOrcamento Situacao, decimal Agendado = 0)
 {
     public decimal Disponivel => Orcamento.LimiteMensal - Gasto;
     public decimal Percentual => Gasto / Orcamento.LimiteMensal;
@@ -79,7 +80,7 @@ public sealed class PlanejamentoFinanceiro(FonteFinanceira fonte, IRepositorioOr
 
     /// <summary>Quanto foi gasto no mês em cada orçamento: despesas em reais com data no mês (pagas ou não), na categoria ou
     /// numa subcategoria dela, da pessoa do orçamento (ou de todos).</summary>
-    public IReadOnlyList<AcompanhamentoOrcamento> Acompanhar(DateOnly mes, IReadOnlyList<MovimentoFinanceiro>? movimentos = null)
+    public IReadOnlyList<AcompanhamentoOrcamento> Acompanhar(DateOnly mes, IReadOnlyList<MovimentoFinanceiro>? movimentos = null, DateOnly? hoje = null)
     {
         var inicio = new DateOnly(mes.Year, mes.Month, 1);
         var fim = inicio.AddMonths(1).AddDays(-1);
@@ -90,12 +91,13 @@ public sealed class PlanejamentoFinanceiro(FonteFinanceira fonte, IRepositorioOr
 
         return _orcamentos.Listar().Select(o =>
         {
-            var gasto = doMes.Where(m => (m.Categoria == o.CategoriaId || pai.GetValueOrDefault(m.Categoria!.Value) == o.CategoriaId)
-                                         && (o.TitularId is null || m.Titular == o.TitularId)).Sum(m => m.Valor);
+            var doOrcamento = doMes.Where(m => (m.Categoria == o.CategoriaId || pai.GetValueOrDefault(m.Categoria!.Value) == o.CategoriaId)
+                                               && (o.TitularId is null || m.Titular == o.TitularId)).ToList();
+            var gasto = doOrcamento.Sum(m => m.Valor);
             var situacao = gasto > o.LimiteMensal ? SituacaoOrcamento.Estourado
                 : gasto >= o.LimiteMensal * PercentualAtencao ? SituacaoOrcamento.Atencao
                 : SituacaoOrcamento.Folga;
-            return new AcompanhamentoOrcamento(o, gasto, situacao);
+            return new AcompanhamentoOrcamento(o, gasto, situacao, hoje is { } dia ? doOrcamento.Where(m => m.Data > dia).Sum(m => m.Valor) : 0);
         }).ToList();
     }
 
@@ -104,6 +106,13 @@ public sealed class PlanejamentoFinanceiro(FonteFinanceira fonte, IRepositorioOr
         if (conta is { } idConta && _fonte.Contas.BuscarPorId(idConta) is null)
         {
             throw new RecursoNaoEncontradoExcecao("conta não encontrada.");
+        }
+
+        // O saldo de uma conta é o guardado de uma meta só: duas metas na mesma conta contavam o mesmo dinheiro duas vezes.
+        if (conta is not null && _metas.Listar().FirstOrDefault(m => m.ContaId == conta && m.Id != id) is { } outra)
+        {
+            throw new InvalidOperationException($"a conta \"{_fonte.Contas.BuscarPorId(conta.Value)!.Nome}\" já guarda a meta \"{outra.Nome}\". " +
+                                                "Use outra conta ou informe o valor guardado.");
         }
 
         var meta = id is { } existente ? _metas.Listar().FirstOrDefault(m => m.Id == existente) ?? throw new RecursoNaoEncontradoExcecao("meta não encontrada.") : null;

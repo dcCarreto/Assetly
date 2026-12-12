@@ -413,6 +413,13 @@ internal sealed class ModuloBens : IModulo, IPagina
             var inventarioValor = new InventarioBem(marca.Text, modelo.Text, numeroSerie.Text, loja.Text, localizacao.Text);
             var valorAtualValor = DecimalOpcional(valorAtual.Text);
             var taxaValor = DecimalOpcional(taxa.Text) / 100;
+            if (ValorEnum<TipoBem>(tipo) == TipoBem.Pessoa)
+            {
+                // Antes de gravar: CPF ou nascimento errado não pode deixar a pessoa criada sem os dados (e outra a cada tentativa).
+                Aplicacao.CasoDeUso.Familia.Validar(new Aplicacao.Repositorio.DadosPessoa(bem?.Id ?? new BemId(Guid.Empty), cpf.Text, ValorData(nascimento),
+                    parentesco.Text, dependente.IsChecked == true), ContextoApoio.Hoje());
+            }
+
             var salvo = bem is null
                 ? _contexto.CadastrarBem().Executar(new CadastrarBemComando(nome.Text, ValorEnum<TipoBem>(tipo), compradoEmValor, precoValor, moedaValor,
                     observacoes.Text, responsavelValor, inventarioValor, valorAtualValor, ValorData(avaliadoEm), taxaValor))

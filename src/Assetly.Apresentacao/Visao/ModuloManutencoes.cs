@@ -184,6 +184,12 @@ internal sealed class ModuloManutencoes : IModulo, IPagina
         {
             var agendadaPara = DataObrigatoria(data, "agendamento");
             var meses = InteiroOpcional(repetir.Text, "repetir a cada");
+            if (meses is < 1 or > Manutencao.MaximoMesesRecorrencia)
+            {
+                // Antes de gravar: senão a manutenção nova fica salva e salvar de novo cria outra.
+                throw new ArgumentException($"a repetição deve ser de 1 a {Manutencao.MaximoMesesRecorrencia} meses.");
+            }
+
             if (manutencao is null)
             {
                 var nova = _contexto.AgendarManutencao().Executar(new AgendarManutencaoComando(ExigirBemSelecionado(bem).Id, ValorEnum<TipoManutencao>(tipo), descricao.Text, agendadaPara));

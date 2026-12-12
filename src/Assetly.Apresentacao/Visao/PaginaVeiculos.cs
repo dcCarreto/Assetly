@@ -300,6 +300,13 @@ internal sealed class PaginaVeiculos : IPagina
                 InteiroOpcional(km.Text, "quilometragem") ?? 0,
                 InteiroOpcional(revisaoKm.Text, "próxima revisão (km)"), ValorData(revisaoData), ValorData(licenciamento),
                 seguradora.Text, apolice.Text, ValorData(vencimentoSeguro));
+            // Um Enter no formulário vazio criava um "Veículo" sem placa: o novo precisa ser reconhecível.
+            if (veiculo is null && (vinculo.SelectedItem as ItemValor<BemId?>)?.Valor is null
+                && new[] { nome.Text, placa.Text, marca.Text, modelo.Text }.All(string.IsNullOrWhiteSpace))
+            {
+                throw new ArgumentException("informe ao menos o nome, a placa ou o modelo do veículo.");
+            }
+
             if (veiculo is null)
             {
                 _contexto.CadastrarVeiculo().Executar(new CadastrarVeiculoComando(

@@ -73,16 +73,24 @@ internal sealed class PaginaOrcamento : IPagina
     public void Atualizar()
     {
         var mes = _mes.SelectedItem is ItemValor<DateOnly> item ? item.Valor : InicioMes(Hoje());
-        var acompanhamento = _contexto.PlanejamentoFinanceiro().Acompanhar(mes);
-        var categoria = NomesCategorias(_contexto.RepositorioCategoria.Listar());
+        var hoje = Hoje();
+        var acompanhamento = _contexto.PlanejamentoFinanceiro().Acompanhar(mes, hoje: hoje);
+        var categorias = _contexto.RepositorioCategoria.Listar();
+        var categoria = NomesCategorias(categorias);
         var nomeBem = NomesBens(_contexto);
         var moeda = ApoioFichas.MoedaPadrao;
-        var limite = acompanhamento.Where(a => a.Orcamento.TitularId is null).Sum(a => a.Orcamento.LimiteMensal);
-        var gasto = acompanhamento.Where(a => a.Orcamento.TitularId is null).Sum(a => a.Gasto);
+        // Totais da família: o orçamento de uma subcategoria já está dentro do da categoria-mãe, quando ela também tem um.
+        var pai = categorias.Where(c => c.PaiId is not null).ToDictionary(c => c.Id, c => c.PaiId!.Value);
+        var daFamilia = acompanhamento.Where(a => a.Orcamento.TitularId is null).ToList();
+        var comOrcamento = daFamilia.Select(a => a.Orcamento.CategoriaId).ToHashSet();
+        var somados = daFamilia.Where(a => !(pai.TryGetValue(a.Orcamento.CategoriaId, out var mae) && comOrcamento.Contains(mae))).ToList();
+        var limite = somados.Sum(a => a.Orcamento.LimiteMensal);
+        var gasto = somados.Sum(a => a.Gasto);
+        var agendado = somados.Sum(a => a.Agendado);
         var estourados = acompanhamento.Count(a => a.Situacao == SituacaoOrcamento.Estourado);
-        var hoje = Hoje();
         var mesAtual = mes == InicioMes(hoje);
-        var projecao = mesAtual && hoje.Day > 0 ? gasto / hoje.Day * DateTime.DaysInMonth(hoje.Year, hoje.Month) : gasto;
+        // Só o que já venceu entra no ritmo; as contas agendadas do mês somam sem ser multiplicadas.
+        var projecao = mesAtual && hoje.Day > 0 ? (gasto - agendado) / hoje.Day * DateTime.DaysInMonth(hoje.Year, hoje.Month) + agendado : gasto;
         var usado = limite > 0 ? gasto / limite : 0;
         _indicadores.Mostrar(
             new Indicador("Orçado (família)", Formatador.Valor(limite, moeda), "limite somado das categorias"),
@@ -90,7 +98,7 @@ internal sealed class PaginaOrcamento : IPagina
             new Indicador(mesAtual ? "Ritmo (família)" : "Saldo (família)", mesAtual ? Formatador.Valor(projecao, moeda) : Formatador.Valor(limite - gasto, moeda),
                 mesAtual ? (projecao > limite && limite > 0 ? "fecha o mês acima do orçado" : "fecha o mês dentro do orçado") : (limite - gasto < 0 ? "acima do orçado" : "sobrou"),
                 mesAtual && projecao > limite && limite > 0 ? "StatusAviso" : null,
-                Dica: "Projeção: o gasto até hoje dividido pelos dias corridos, vezes os dias do mês."),
+                Dica: "Projeção: o gasto até hoje dividido pelos dias corridos, vezes os dias do mês, mais as contas já agendadas para o resto do mês."),
             new Indicador("Estourados", estourados.ToString(), estourados == 0 ? "nenhuma categoria" : "da família ou por pessoa", estourados > 0 ? "StatusPerigo" : null,
                 "Conta os orçamentos da família e os de cada pessoa. Os três primeiros números são só os da família, como no rodapé."));
 

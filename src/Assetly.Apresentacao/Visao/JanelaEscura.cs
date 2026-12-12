@@ -175,8 +175,17 @@ internal static class JanelaEscura
             AlternarScrim?.Invoke(true);
             Entrar(raiz);
         };
-        dialogo.Closed += (_, _) => AlternarScrim?.Invoke(false);
+        dialogo.Closed += (_, _) =>
+        {
+            AlternarScrim?.Invoke(false);
+            UltimoDialogoFechado = Environment.TickCount64;
+        };
     }
+
+    /// <summary>Quando o último diálogo fechou: o 2º clique de um duplo clique no Salvar cai na lista de trás e não deve abrir nada.</summary>
+    internal static long UltimoDialogoFechado { get; private set; }
+
+    internal static bool AcabouDeFecharDialogo => Environment.TickCount64 - UltimoDialogoFechado < 500;
 
     private static void Entrar(FrameworkElement raiz)
     {

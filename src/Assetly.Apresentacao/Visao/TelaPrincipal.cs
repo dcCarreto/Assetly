@@ -244,7 +244,7 @@ internal sealed class TelaPrincipal
         }
 
         // Pessoa da família: mora em Configurações, então a busca abre a ficha dela direto.
-        if (resultado.Area == Aplicacao.CasoDeUso.AreaBusca.Bem && _contexto.RepositorioBem.BuscarPorId(resultado.BemId) is { Tipo: Dominio.Bem.TipoBem.Pessoa } pessoa)
+        if (resultado.Area == Aplicacao.CasoDeUso.AreaBusca.Pessoa && _contexto.RepositorioBem.BuscarPorId(resultado.BemId) is { } pessoa)
         {
             _bens.AbrirFicha(pessoa);
             return;

@@ -17,12 +17,13 @@ public sealed record LinhaExtrato(DateOnly Data, string Descricao, decimal Valor
 /// <summary>Lê extratos OFX (o formato que todo banco exporta) e CSV (planilha com data, descrição e valor).</summary>
 public static partial class LeitorExtrato
 {
-    public static IReadOnlyList<LinhaExtrato> Ler(string nomeArquivo, byte[] conteudo)
+    /// <param name="descartadas">Recebe o texto das linhas com data ou valor que não reconheci, para a prévia mostrar o que ficou de fora.</param>
+    public static IReadOnlyList<LinhaExtrato> Ler(string nomeArquivo, byte[] conteudo, ICollection<string>? descartadas = null)
     {
         ArgumentNullException.ThrowIfNull(conteudo);
         var texto = Decodificar(conteudo);
         var extensao = Path.GetExtension(nomeArquivo).ToUpperInvariant();
-        var linhas = extensao is ".OFX" or ".QFX" || texto.Contains("<OFX>", StringComparison.OrdinalIgnoreCase) ? LerOfx(texto) : LerCsv(texto);
+        var linhas = extensao is ".OFX" or ".QFX" || texto.Contains("<OFX>", StringComparison.OrdinalIgnoreCase) ? LerOfx(texto, descartadas) : LerCsv(texto, descartadas);
         return linhas.Count > 0 ? linhas : throw new ArgumentException("nenhum lançamento encontrado no arquivo. Use o extrato em OFX ou um CSV com colunas de data, descrição e valor.");
     }
 
@@ -41,7 +42,7 @@ public static partial class LeitorExtrato
         }
     }
 
-    public static IReadOnlyList<LinhaExtrato> LerOfx(string texto)
+    public static IReadOnlyList<LinhaExtrato> LerOfx(string texto, ICollection<string>? descartadas = null)
     {
         ArgumentNullException.ThrowIfNull(texto);
         var linhas = new List<LinhaExtrato>();
@@ -53,8 +54,13 @@ public static partial class LeitorExtrato
             var dataTexto = Campo("DTPOSTED");
             var valorTexto = Campo("TRNAMT");
             if (dataTexto.Length < 8 || !DateOnly.TryParseExact(dataTexto[..8], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var data)
-                || !decimal.TryParse(valorTexto.Contains('.', StringComparison.Ordinal) ? valorTexto : valorTexto.Replace(',', '.'),
-                    NumberStyles.Number, CultureInfo.InvariantCulture, out var valor) || valor == 0)
+                || !TentarValorOfx(valorTexto, out var valor))
+            {
+                descartadas?.Add($"{dataTexto} {Campo("MEMO")} {valorTexto}".Trim());
+                continue;
+            }
+
+            if (valor == 0)
             {
                 continue;
             }
@@ -70,41 +76,49 @@ public static partial class LeitorExtrato
         return linhas;
     }
 
-    public static IReadOnlyList<LinhaExtrato> LerCsv(string texto)
+    public static IReadOnlyList<LinhaExtrato> LerCsv(string texto, ICollection<string>? descartadas = null)
     {
         ArgumentNullException.ThrowIfNull(texto);
         var linhasTexto = texto.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Trim().Length > 0).ToList();
-        var indiceCabecalho = linhasTexto.FindIndex(l => TextoNormalizado.De(l).Contains("DATA", StringComparison.Ordinal));
-        if (indiceCabecalho < 0)
+        // O cabeçalho é a 1ª linha com uma coluna de data e uma de valor: "Data de emissão: 05/11/2026" antes dele não serve.
+        for (var indiceCabecalho = 0; indiceCabecalho < linhasTexto.Count; indiceCabecalho++)
         {
-            return [];
-        }
-
-        var cabecalhoBruto = linhasTexto[indiceCabecalho];
-        var separador = new[] { ';', '\t', ',' }.OrderByDescending(s => cabecalhoBruto.Count(c => c == s)).First();
-        var cabecalho = Campos(cabecalhoBruto, separador).Select(TextoNormalizado.De).ToList();
-        int Coluna(params string[] nomes) => cabecalho.FindIndex(c => nomes.Any(n => c.Contains(n, StringComparison.Ordinal)));
-        var colunaData = Coluna("DATA");
-        var colunaDescricao = Coluna("DESCRI", "HISTORICO", "LANCAMENTO", "ESTABELECIMENTO", "TITULO", "MEMO", "DETALHE");
-        var colunaValor = Coluna("VALOR", "QUANTIA", "MONTANTE", "AMOUNT");
-        var colunaCredito = Coluna("CREDITO", "ENTRADA");
-        var colunaDebito = Coluna("DEBITO", "SAIDA");
-        if (colunaData < 0 || (colunaValor < 0 && colunaCredito < 0 && colunaDebito < 0))
-        {
-            return [];
-        }
-
-        var linhas = new List<LinhaExtrato>();
-        var ocorrencias = new Dictionary<string, int>();
-        foreach (var linhaTexto in linhasTexto.Skip(indiceCabecalho + 1))
-        {
-            var campos = Campos(linhaTexto, separador);
-            string Celula(int indice) => indice >= 0 && indice < campos.Count ? campos[indice].Trim() : string.Empty;
-            if (!TentarData(Celula(colunaData), out var data))
+            var cabecalhoBruto = linhasTexto[indiceCabecalho];
+            if (!TextoNormalizado.De(cabecalhoBruto).Contains("DATA", StringComparison.Ordinal))
             {
                 continue;
             }
 
+            var separador = new[] { ';', '\t', ',' }.OrderByDescending(s => cabecalhoBruto.Count(c => c == s)).First();
+            var cabecalho = Campos(cabecalhoBruto, separador).Select(TextoNormalizado.De).ToList();
+            var colunaData = cabecalho.FindIndex(c => c.Contains("DATA", StringComparison.Ordinal));
+            // A coluna da data fica de fora das outras: "Data Lançamento" (Inter) não é a descrição.
+            var semData = cabecalho.Select((c, i) => i == colunaData ? string.Empty : c).ToList();
+            int Coluna(params string[] nomes) => semData.FindIndex(c => nomes.Any(n => c.Contains(n, StringComparison.Ordinal)));
+            var colunaDescricao = Coluna("DESCRI", "HISTORICO", "LANCAMENTO", "ESTABELECIMENTO", "TITULO", "MEMO", "DETALHE");
+            var colunaValor = Coluna("VALOR", "QUANTIA", "MONTANTE", "AMOUNT");
+            var colunaCredito = Coluna("CREDITO", "ENTRADA");
+            var colunaDebito = Coluna("DEBITO", "SAIDA");
+            if (colunaValor >= 0 || colunaCredito >= 0 || colunaDebito >= 0)
+            {
+                return LerLinhasCsv(linhasTexto.Skip(indiceCabecalho + 1), separador, colunaData, colunaDescricao, colunaValor, colunaCredito, colunaDebito,
+                    descartadas);
+            }
+        }
+
+        return [];
+    }
+
+    private static List<LinhaExtrato> LerLinhasCsv(IEnumerable<string> linhasTexto, char separador, int colunaData, int colunaDescricao, int colunaValor,
+        int colunaCredito, int colunaDebito, ICollection<string>? descartadas)
+    {
+
+        var linhas = new List<LinhaExtrato>();
+        var ocorrencias = new Dictionary<string, int>();
+        foreach (var linhaTexto in linhasTexto)
+        {
+            var campos = Campos(linhaTexto, separador);
+            string Celula(int indice) => indice >= 0 && indice < campos.Count ? campos[indice].Trim() : string.Empty;
             var descricao = Celula(colunaDescricao);
             if (TextoNormalizado.De(descricao).StartsWith("SALDO", StringComparison.Ordinal))
             {
@@ -112,6 +126,12 @@ public static partial class LeitorExtrato
             }
 
             var valor = colunaValor >= 0 ? Valor(Celula(colunaValor)) : (Valor(Celula(colunaCredito)) ?? 0) - Math.Abs(Valor(Celula(colunaDebito)) ?? 0);
+            if (!TentarData(Celula(colunaData), out var data) || valor is null)
+            {
+                descartadas?.Add(linhaTexto.Trim());
+                continue;
+            }
+
             if (valor is not { } v || v == 0)
             {
                 continue;
@@ -133,10 +153,11 @@ public static partial class LeitorExtrato
         }
 
         var limpo = texto.Trim();
-        var negativo = limpo.EndsWith('D') || (limpo.StartsWith('(') && limpo.EndsWith(')'));
+        // "80,00 D", "(80,00)" e "80,00-" (sinal no fim, comum em extrato de banco) são saídas.
+        var negativo = limpo.EndsWith('D') || limpo.EndsWith('-') || (limpo.StartsWith('(') && limpo.EndsWith(')'));
         try
         {
-            var valor = ValorMonetario.InterpretarOpcional(limpo.TrimEnd('C', 'D', ' ').Trim('(', ')'));
+            var valor = ValorMonetario.InterpretarOpcional(limpo.TrimEnd('C', 'D', '-', ' ').Trim('(', ')'));
             return negativo && valor > 0 ? -valor : valor;
         }
         catch (ArgumentException)
@@ -146,8 +167,17 @@ public static partial class LeitorExtrato
     }
 
     private static bool TentarData(string texto, out DateOnly data) =>
-        DateOnly.TryParseExact(texto.Length > 10 ? texto[..10] : texto, ["dd/MM/yyyy", "d/M/yyyy", "dd/MM/yy", "yyyy-MM-dd", "dd-MM-yyyy", "dd.MM.yyyy"],
+        DateOnly.TryParseExact(texto.Length > 10 ? texto[..10] : texto,
+            ["dd/MM/yyyy", "d/M/yyyy", "dd/MM/yy", "yyyy-MM-dd", "yyyy/MM/dd", "dd-MM-yyyy", "dd.MM.yyyy"],
             CultureInfo.InvariantCulture, DateTimeStyles.None, out data);
+
+    /// <summary>TRNAMT costuma vir "-12.50", mas há banco que manda "-1.234,56": o separador decimal é o último que aparece.</summary>
+    private static bool TentarValorOfx(string texto, out decimal valor)
+    {
+        var normal = texto.LastIndexOf(',') > texto.LastIndexOf('.') ? texto.Replace(".", string.Empty, StringComparison.Ordinal).Replace(',', '.')
+            : texto.Replace(",", string.Empty, StringComparison.Ordinal);
+        return decimal.TryParse(normal, NumberStyles.Number, CultureInfo.InvariantCulture, out valor);
+    }
 
     private static List<string> Campos(string linha, char separador)
     {

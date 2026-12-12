@@ -403,6 +403,8 @@ public class CasosUsoAplicacaoTests
     [InlineData("1-2")]
     [InlineData("4.100.00")]
     [InlineData("4,100,00")]
+    [InlineData("12o,5O")]
+    [InlineData("1.234,5,6")]
     public void DeveRejeitarValoresMonetariosInvalidos(string texto)
     {
         Should.Throw<ArgumentException>(() => ValorMonetario.InterpretarOpcional(texto));

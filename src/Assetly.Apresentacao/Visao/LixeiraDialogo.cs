@@ -46,7 +46,8 @@ internal static class LixeiraDialogo
                 () => contexto.ExclusoesRecentes().ExcluirDefinitivamente(item.Lote)));
             var itens = bens.Concat(outros).OrderByDescending(i => i.Em).Select(i => new ItemValor<Item>(i, i.Texto)).ToList();
             lista.ItemsSource = itens.Count == 0 ? [new ItemValor<Item>(null!, "A lixeira está vazia.")] : itens;
-            lista.IsEnabled = itens.Count > 0;
+            // Desabilitada, a lista ganhava o fundo branco do sistema (e o aviso cinza sumia nele): só deixa de responder ao mouse.
+            lista.IsHitTestVisible = itens.Count > 0;
             if (itens.Count > 0)
             {
                 lista.SelectedIndex = 0;

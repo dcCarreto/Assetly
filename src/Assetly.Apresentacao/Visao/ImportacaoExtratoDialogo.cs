@@ -47,7 +47,11 @@ internal static class ImportacaoExtratoDialogo
             return;
         }
 
-        var linhas = LeitorExtrato.Ler(arquivo.FileName, File.ReadAllBytes(arquivo.FileName));
+        var descartadas = new List<string>();
+        var linhas = LeitorExtrato.Ler(arquivo.FileName, File.ReadAllBytes(arquivo.FileName), descartadas);
+        var foraDaPrevia = descartadas.Count == 0 ? string.Empty
+            : $"\n{descartadas.Count} linha(s) com data ou valor que não reconheci ficaram de fora (lance à mão se forem movimentos): "
+              + string.Join(" · ", descartadas.Take(3).Select(l => $"“{(l.Length > 60 ? l[..60] + "…" : l)}”")) + (descartadas.Count > 3 ? " …" : string.Empty);
         var recursos = Application.Current.Resources;
         var conta = ComboContas(contexto, contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao);
         var resumo = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = (Brush)recursos["TextSecondary"], Margin = new Thickness(0, 8, 0, 8) };
@@ -60,7 +64,7 @@ internal static class ImportacaoExtratoDialogo
             .Select(c => new ItemValor<CategoriaId?>(c.Id, $"{nomes(c.Id)}{(c.Tipo == TipoCategoria.Receita ? " (receita)" : string.Empty)}"))
             .OrderBy(i => i.Texto, StringComparer.CurrentCulture).Prepend(new ItemValor<CategoriaId?>(null, "(sem categoria)")).ToList();
         grade.Columns.Add(new DataGridCheckBoxColumn { Header = "Importar", Binding = new Binding(nameof(LinhaPreviaExtrato.Importar)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged }, Width = 70 });
-        grade.Columns.Add(new DataGridTextColumn { Header = "Data", Binding = new Binding(nameof(LinhaPreviaExtrato.Data)), IsReadOnly = true, Width = 90 });
+        grade.Columns.Add(new DataGridTextColumn { Header = "Data", Binding = new Binding(nameof(LinhaPreviaExtrato.Data)), IsReadOnly = true, Width = 104 });
         grade.Columns.Add(new DataGridTextColumn { Header = "Descrição", Binding = new Binding(nameof(LinhaPreviaExtrato.Descricao)), IsReadOnly = true, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         grade.Columns.Add(new DataGridTextColumn { Header = "Valor", Binding = new Binding(nameof(LinhaPreviaExtrato.Valor)), IsReadOnly = true, Width = 110 });
         grade.Columns.Add(new DataGridComboBoxColumn
@@ -84,7 +88,7 @@ internal static class ImportacaoExtratoDialogo
             var repetidas = previa.Count(l => l.Item.Situacao == SituacaoImportacao.PossivelDuplicada);
             var categorizadas = previa.Count(l => l.Categoria is not null);
             resumo.Text = $"{Path.GetFileName(arquivo.FileName)}: {previa.Count} lançamento(s) — {novas} novo(s), {previa.Count - novas - repetidas} já importado(s), "
-                          + $"{repetidas} parecem já lançados (desmarcados; confira). {categorizadas} com categoria sugerida pelas regras ou pelo histórico.";
+                          + $"{repetidas} parecem já lançados (desmarcados; confira). {categorizadas} com categoria sugerida pelas regras ou pelo histórico.{foraDaPrevia}";
         }
 
         conta.SelectionChanged += (_, _) => AcoesApoio.ExecutarComTratamento(Recalcular);

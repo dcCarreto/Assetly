@@ -46,7 +46,7 @@ internal sealed partial class ModuloConfiguracoes
                 : string.Empty);
         var linhas = new List<UIElement>
         {
-            Servico("Cotações e índices", $"Ligado, busca ao abrir e a cada {Aplicacao.Financeiro.ObterCotacoes.IntervaloHoras} horas",
+            Servico("Cotações e índices", $"Quando ligado, busca ao abrir e a cada {Aplicacao.Financeiro.ObterCotacoes.IntervaloHoras} horas",
                 "Envia só os códigos dos investimentos (ex.: PETR4) e as séries do Banco Central (CDI, Selic, IPCA).",
                 financeira.Obter().CotacoesAutomaticas,
                 ligar =>
@@ -72,11 +72,11 @@ internal sealed partial class ModuloConfiguracoes
 
         foreach (var (servico, titulo, automatico, envia) in new[]
         {
-            (ServicoOnline.Fipe, "Tabela FIPE", "Ligado, atualiza todo mês o valor dos veículos ligados à FIPE", "Envia só marca, modelo, código FIPE e ano do veículo."),
-            (ServicoOnline.Cep, "Endereço pelo CEP", "Ligado, preenche o endereço ao terminar de digitar o CEP", "Envia só o CEP digitado. O botão \"Buscar\" fica ao lado do CEP."),
-            (ServicoOnline.Cnpj, "Empresa pelo CNPJ", "Ligado, preenche o nome ao terminar de digitar o CNPJ", "Envia só o CNPJ digitado. O botão \"Buscar\" fica ao lado do CNPJ."),
-            (ServicoOnline.Cambio, "Câmbio", "Ligado, atualiza o câmbio uma vez por dia", "Envia só os códigos das moedas (USD, EUR…)."),
-            (ServicoOnline.Feriados, "Feriados nacionais", "Ligado, busca os feriados deste ano e do próximo", "Envia só o ano.")
+            (ServicoOnline.Fipe, "Tabela FIPE", "Quando ligado, atualiza todo mês o valor dos veículos ligados à FIPE", "Envia só marca, modelo, código FIPE e ano do veículo."),
+            (ServicoOnline.Cep, "Endereço pelo CEP", "Quando ligado, preenche o endereço ao terminar de digitar o CEP", "Envia só o CEP digitado. O botão \"Buscar\" fica ao lado do CEP."),
+            (ServicoOnline.Cnpj, "Empresa pelo CNPJ", "Quando ligado, preenche o nome ao terminar de digitar o CNPJ", "Envia só o CNPJ digitado. O botão \"Buscar\" fica ao lado do CNPJ."),
+            (ServicoOnline.Cambio, "Câmbio", "Quando ligado, atualiza o câmbio uma vez por dia", "Envia só os códigos das moedas (USD, EUR…)."),
+            (ServicoOnline.Feriados, "Feriados nacionais", "Quando ligado, busca os feriados deste ano e do próximo", "Envia só o ano.")
         })
         {
             string Estado()
@@ -108,7 +108,7 @@ internal sealed partial class ModuloConfiguracoes
                 servico is ServicoOnline.Cep or ServicoOnline.Cnpj ? null : depois => ServicosOnlineApoio.ObterAgora(_contexto, servico, depois)));
         }
 
-        return Grupo("Serviços online", "Tudo desligado por padrão. Ligado, o serviço busca sozinho; cada um também tem um botão onde é usado.", [.. linhas]);
+        return Grupo("Serviços online", "Tudo desligado por padrão. Quando ligado, o serviço busca sozinho; cada um também tem um botão onde é usado.", [.. linhas]);
     }
 
     private string EstadoServicos()

@@ -191,6 +191,16 @@ internal sealed class PaginaAbastecimentos : IPagina
             var litrosValor = DecimalOpcional(litros.Text) ?? throw new ArgumentException("informe a quantidade abastecida.");
             var valorTotal = DecimalOpcional(valor.Text) ?? throw new ArgumentException("informe o valor pago.");
             var tanqueCheio = cheio.IsChecked == true;
+            var doVeiculo = abastecimento is null ? ApoioFichas.ValorItem<Veiculo>(veiculo, "selecione o veículo")
+                : _contexto.RepositorioVeiculo.BuscarPorBem(abastecimento.BemId);
+            if (doVeiculo is not null && Aplicacao.CasoDeUso.RegistrarAbastecimento.AvisoHodometro(_contexto.RepositorioAbastecimento.ListarPorBem(doVeiculo.BemId), dataValor, kmValor,
+                    abastecimento?.Id, doVeiculo.Quilometragem) is { } aviso
+                && !MostrarConfirmacao("Confira o hodômetro", char.ToUpper(aviso[0], System.Globalization.CultureInfo.CurrentCulture) + aviso[1..]
+                    + "\n\nUm hodômetro errado estraga o consumo médio e a quilometragem do carro (revisão e alertas).", "Salvar assim mesmo", destrutiva: false))
+            {
+                throw new OperationCanceledException(); // volta ao formulário para corrigir, sem mensagem de erro
+            }
+
             if (abastecimento is null)
             {
                 _contexto.RegistrarAbastecimento().Executar(new RegistrarAbastecimentoComando(

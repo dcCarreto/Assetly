@@ -58,7 +58,7 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
             }
 
             var conteudo = raiz.TryGetProperty("dados", out var interno) ? interno : raiz;
-            if (!conteudo.TryGetProperty("bens", out _))
+            if (!conteudo.TryGetProperty("bens", out var bens) || bens.ValueKind != JsonValueKind.Array)
             {
                 throw new ArgumentException("o arquivo não é uma exportação do Assetly (falta a lista de bens).");
             }
@@ -293,9 +293,15 @@ public sealed class ImportarDados(FonteDados dados, IArmazenamentoDocumento arma
 
     private static void Cada(JsonElement conteudo, string colecao, Action<JsonElement> ler)
     {
-        if (!conteudo.TryGetProperty(colecao, out var lista) || lista.ValueKind != JsonValueKind.Array)
+        if (!conteudo.TryGetProperty(colecao, out var lista) || lista.ValueKind == JsonValueKind.Null)
         {
             return;
+        }
+
+        if (lista.ValueKind != JsonValueKind.Array)
+        {
+            // "garantias": 5 não é uma lista: o arquivo foi editado à mão ou não é do Assetly. Antes passava como "0 importados".
+            throw new ArgumentException($"o arquivo não é uma exportação do Assetly (\"{colecao}\" não é uma lista). Nada foi importado.");
         }
 
         var indice = 0;

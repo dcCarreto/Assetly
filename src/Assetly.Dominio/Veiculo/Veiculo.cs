@@ -97,6 +97,10 @@ public sealed partial class Veiculo
         return true;
     }
 
+    /// <summary>Volta a quilometragem quando o abastecimento que a levou até ali foi corrigido (um zero a mais no hodômetro).</summary>
+    public void CorrigirQuilometragem(int quilometragem) =>
+        Quilometragem = quilometragem >= 0 ? quilometragem : throw new ArgumentException("quilometragem não pode ser negativa");
+
     private void Aplicar(DadosVeiculo dados)
     {
         var hoje = DateOnly.FromDateTime(DateTime.Now);

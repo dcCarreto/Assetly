@@ -113,7 +113,7 @@ public class RetencaoLimpezaTests
 
     private sealed class ServicoQueRegistraRetencao : IServicoBackup
     {
-        public ResultadoTesteBackup TestarBackup(string caminhoBackup, string diretorioDocumentos, string? senha) => throw new NotSupportedException();
+        public ResultadoTesteBackup TestarBackup(string caminhoBackup, string diretorioDocumentos, string? senha) => new(1, 0, 0, 0);
 
         internal bool Falhar { get; init; }
 

@@ -120,7 +120,7 @@ public sealed class SincronizarDados(
                         "a cópia na pasta sincronizada é protegida por senha. Ative a proteção por senha dos backups (módulo Backup) com a mesma senha usada no outro computador.");
                 }
 
-                _restaurarBackup.Executar(_pasta.CaminhoCopia(configuracao.Pasta), remoto.Criptografado ? senha : null);
+                ComASenhaDoOutro(remoto, () => _restaurarBackup.Executar(_pasta.CaminhoCopia(configuracao.Pasta), remoto.Criptografado ? senha : null));
                 configuracao = _repositorioSincronizacao.Obter();
                 configuracao.RegistrarSincronizacao(_exportarDados.ImpressaoDigital(), Agora);
                 break;
@@ -132,6 +132,28 @@ public sealed class SincronizarDados(
 
         _repositorioSincronizacao.Salvar(configuracao);
         return new ResultadoSincronizacao(acao, acao != AcaoSincronizacao.NadaAFazer, remoto);
+    }
+
+    /// <summary>"Senha incorreta" ao abrir a cópia da pasta quer dizer que o outro computador usa outra senha de backup.</summary>
+    private static T ComASenhaDoOutro<T>(MetadadosSincronizacao remoto, Func<T> abrir)
+    {
+        try
+        {
+            return abrir();
+        }
+        catch (InvalidOperationException falha) when (Causas(falha).Any(e => e.Message.StartsWith("senha incorreta", StringComparison.Ordinal)))
+        {
+            throw new InvalidOperationException($"a cópia enviada por \"{remoto.Dispositivo}\" usa outra senha de backup. A senha dos backups (módulo Backup) " +
+                                                "precisa ser a mesma nos dois computadores. Nada foi alterado.", falha);
+        }
+    }
+
+    private static IEnumerable<Exception> Causas(Exception? excecao)
+    {
+        for (; excecao is not null; excecao = excecao.InnerException)
+        {
+            yield return excecao;
+        }
     }
 
     private void Juntar(ConfiguracaoSincronizacao configuracao, MetadadosSincronizacao remoto, string? senha)
@@ -147,8 +169,8 @@ public sealed class SincronizarDados(
                 "a cópia na pasta sincronizada é protegida por senha. Ative a proteção por senha dos backups (módulo Backup) com a mesma senha usada no outro computador.");
         }
 
+        var json = ComASenhaDoOutro(remoto, () => exportarCopia!(_pasta.CaminhoCopia(configuracao.Pasta!), remoto.Criptografado ? senha : null));
         criarCopiaSeguranca?.Invoke();
-        var json = exportarCopia!(_pasta.CaminhoCopia(configuracao.Pasta!), remoto.Criptografado ? senha : null);
         importarDados!.Executar(json);
         var impressao = _exportarDados.ImpressaoDigital();
         _pasta.Enviar(configuracao.Pasta!, arquivoBanco, diretorioDocumentos, senha,

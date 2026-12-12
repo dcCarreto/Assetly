@@ -26,7 +26,9 @@ public sealed class RegistrarDespesa(IRepositorioBem repositorioBem, IRepositori
             throw new ArgumentException("conta recorrente não tem parcelas: a do mês seguinte é gerada quando esta for paga");
         }
 
-        var valor = Dinheiro.De(comando.Valor, comando.CodigoMoeda);
+        var total = Math.Round(comando.Valor, 2, MidpointRounding.AwayFromZero);
+        var parcela = comando.ValorEhDaParcela || comando.Repeticoes == 1 ? total : Math.Floor(total * 100 / comando.Repeticoes) / 100;
+        var primeira = comando.ValorEhDaParcela ? parcela : total - parcela * (comando.Repeticoes - 1);
         var descricaoBase = Validacao.ExigirTexto(comando.Descricao, "descrição da despesa", Despesa.TamanhoMaximoDescricao - 10);
         var despesas = Enumerable.Range(0, comando.Repeticoes)
             .Select(indice => Despesa.Registrar(
@@ -34,7 +36,7 @@ public sealed class RegistrarDespesa(IRepositorioBem repositorioBem, IRepositori
                 comando.Tipo,
                 comando.Repeticoes == 1 ? descricaoBase : $"{descricaoBase} ({indice + 1}/{comando.Repeticoes})",
                 comando.Vencimento.AddMonths(indice),
-                valor))
+                Dinheiro.De(indice == 0 ? primeira : parcela, comando.CodigoMoeda)))
             .ToList();
         despesas.ForEach(despesa => despesa.DefinirRecorrencia(comando.Recorrente));
 

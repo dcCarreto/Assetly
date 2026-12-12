@@ -88,6 +88,28 @@ internal sealed class PaginaImoveis : IPagina
         }
 
         _contexto.NotificarAlteracao();
+        // Mais de um reajuste pendente: pergunta antes se o valor de hoje já os inclui (senão cada confirmação aplica um ano
+        // velho sobre o valor atual e o aluguel infla).
+        if (aluguel.Contrato(imovel.BemId) is { } salvo && aluguel.CalcularReajuste(imovel.BemId) is { } pendente
+            && Aplicacao.Financeiro.AluguelImovel.UltimoAniversario(salvo, Hoje()) is { } recente && pendente.Aniversario < recente)
+        {
+            var escolha = MostrarEscolha("Reajustes pendentes",
+                $"Nenhum reajuste aplicado está registrado desde {Formatador.Data(pendente.Aniversario)}, e o contrato já fez aniversário até " +
+                $"{Formatador.Data(recente)}. O aluguel de hoje ({Formatador.Valor(pendente.ValorAtual, "BRL")}) já inclui esses reajustes?",
+                "Sim, está em dia", "Não, calcular o de " + pendente.Aniversario.Year, "Decidir depois");
+            if (escolha == 0)
+            {
+                aluguel.SalvarContrato(salvo with { UltimoReajuste = recente });
+                _contexto.NotificarAlteracao();
+                return;
+            }
+
+            if (escolha != 1)
+            {
+                return;
+            }
+        }
+
         if (aluguel.CalcularReajuste(imovel.BemId) is { Completo: true } reajuste && reajuste.Aniversario <= Hoje()
             && MostrarConfirmacao("Aplicar o reajuste",
                 $"Pelo índice acumulado de {reajuste.Percentual.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}%, o aluguel passa de " +
@@ -103,7 +125,10 @@ internal sealed class PaginaImoveis : IPagina
     private void CarneLeao()
     {
         var anoAtual = Hoje().Year;
-        var ano = ApoioFichas.ComboItens(Enumerable.Range(0, 4).Select(i => new ItemValor<int>(anoAtual - i, (anoAtual - i).ToString())).ToList(), a => a == anoAtual);
+        // Só os anos com a tabela do IR no Assetly: um ano sem ela saía vazio, com "Total de DARF: R$ 0,00".
+        var ano = ApoioFichas.ComboItens(Enumerable.Range(0, 4).Select(i => anoAtual - i)
+            .Where(a => Aplicacao.Financeiro.TabelaIrMensal.Conhecida(new DateOnly(a, 12, 1)))
+            .Select(a => new ItemValor<int>(a, a.ToString())).ToList(), a => a == anoAtual);
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "Ano *", ano);
         var escolhido = anoAtual;
@@ -125,15 +150,37 @@ internal sealed class PaginaImoveis : IPagina
             var conta = _contexto.RepositorioConfiguracaoFinanceira.Obter().ContaPadrao
                         ?? throw new InvalidOperationException("defina a conta padrão em Finanças › Contas (\"Usar como padrão\") para lançar os DARFs.");
             var lancamentos = _contexto.Lancamentos();
-            var existentes = _contexto.FonteFinanceira().Lancamentos.Listar().Select(l => l.Descricao).ToHashSet();
-            foreach (var m in darfs.Where(m => !existentes.Contains(DescricaoDarf(m.Mes))))
+            var repositorio = _contexto.FonteFinanceira().Lancamentos;
+            var existentes = repositorio.Listar().GroupBy(l => l.Descricao).ToDictionary(g => g.Key, g => g.First());
+            var pagosDiferentes = new List<string>();
+            foreach (var m in darfs)
             {
-                lancamentos.Registrar(new Aplicacao.Financeiro.LancamentoComando(Dominio.Financeiro.TipoLancamento.Despesa, conta, null, m.Darf, m.Vencimento, null,
-                    DescricaoDarf(m.Mes), Dominio.Financeiro.CategoriasPadrao.Id(Dominio.Financeiro.CategoriasPadrao.ImpostoRenda),
-                    Observacoes: $"Código {Aplicacao.Financeiro.AluguelImovel.CodigoDarfCarneLeao} — gere o DARF no Carnê-Leão Web (gov.br)."));
+                if (!existentes.TryGetValue(DescricaoDarf(m.Mes), out var lancado))
+                {
+                    lancamentos.Registrar(new Aplicacao.Financeiro.LancamentoComando(Dominio.Financeiro.TipoLancamento.Despesa, conta, null, m.Darf, m.Vencimento, null,
+                        DescricaoDarf(m.Mes), Dominio.Financeiro.CategoriasPadrao.Id(Dominio.Financeiro.CategoriasPadrao.ImpostoRenda),
+                        Observacoes: $"Código {Aplicacao.Financeiro.AluguelImovel.CodigoDarfCarneLeao} — gere o DARF no Carnê-Leão Web (gov.br)."));
+                }
+                else if (lancado.Valor.Valor != m.Darf && lancado.PagoEm is null)
+                {
+                    // Aluguel atrasado registrado depois: o DARF em aberto passa ao valor recalculado.
+                    lancado.Atualizar(lancado.Tipo, lancado.ContaId, lancado.ContaDestinoId, Dominio.Compartilhado.Dinheiro.De(m.Darf, lancado.Valor.CodigoMoeda),
+                        lancado.Data, lancado.Descricao, lancado.CategoriaId, lancado.TitularId, lancado.BemId, lancado.Observacoes);
+                    repositorio.Salvar(lancado);
+                }
+                else if (lancado.Valor.Valor != m.Darf)
+                {
+                    pagosDiferentes.Add($"{m.Mes:MM/yyyy}: pago {Formatador.Dinheiro(lancado.Valor)}, o cálculo agora dá {Formatador.Dinheiro(Dominio.Compartilhado.Dinheiro.De(m.Darf, "BRL"))}");
+                }
             }
 
             _contexto.NotificarAlteracao();
+            if (pagosDiferentes.Count > 0)
+            {
+                MostrarInformacao("DARF já pago com outro valor",
+                    "Estes DARFs já estavam pagos com um valor diferente do cálculo de agora (aluguel ou despesa registrados depois):\n\n"
+                    + string.Join("\n", pagosDiferentes) + "\n\nSe faltou imposto, gere um DARF complementar no Carnê-Leão Web.");
+            }
         }
     }
 
@@ -142,6 +189,11 @@ internal sealed class PaginaImoveis : IPagina
     /// <summary>Recibo de aluguel para o inquilino (imprimir ou salvar em PDF), com o valor por extenso.</summary>
     private void EmitirRecibo(Imovel imovel)
     {
+        if (imovel.EnderecoCompleto.Length == 0)
+        {
+            throw new InvalidOperationException("o recibo leva o endereço do imóvel: preencha rua, número e cidade em Editar e emita de novo.");
+        }
+
         var dono = _contexto.BuscarBem().Executar(imovel.BemId)?.ResponsavelId is { } r ? _contexto.BuscarBem().Executar(r)?.Nome.Valor : null;
         var locador = CampoTexto("Nome de quem recebe (locador)", dono ?? string.Empty);
         var inquilino = CampoTexto("Nome do inquilino", imovel.Inquilino);

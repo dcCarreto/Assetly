@@ -21,7 +21,9 @@ public enum AreaBusca
     ContaFinanceira,
     Lancamento,
     Investimento,
-    Emprestimo
+    Emprestimo,
+    /// <summary>Pessoa da família (cadastrada como bem do tipo Pessoa, mas não aparece em Bens).</summary>
+    Pessoa
 }
 
 /// <summary>Um registro encontrado: onde ele mora, o que mostrar e a chave para a tela selecioná-lo.
@@ -50,7 +52,7 @@ public sealed class BuscaGeral(FonteDados dados)
             foreach (var b in bens)
             {
                 var i = b.Inventario;
-                yield return (new ResultadoBusca(AreaBusca.Bem, b.Nome.Valor, Juntar(i.Marca, i.Modelo, i.Localizacao), b.Id, b.Id),
+                yield return (new ResultadoBusca(b.Tipo == Dominio.Bem.TipoBem.Pessoa ? AreaBusca.Pessoa : AreaBusca.Bem, b.Nome.Valor, Juntar(i.Marca, i.Modelo, i.Localizacao), b.Id, b.Id),
                     $"{b.Nome.Valor} {i.Marca} {i.Modelo} {i.NumeroSerie} {i.Loja} {i.Localizacao} {b.Observacoes} {Impressos.CodigoEtiqueta(b.Id)}");
             }
 

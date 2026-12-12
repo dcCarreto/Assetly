@@ -29,6 +29,12 @@ public sealed class Familia(IRepositorioBem bens, IRepositorioPessoas pessoas, I
             throw new ArgumentException("dados de pessoa só valem para cadastros do tipo Pessoa.");
         }
 
+        pessoas.Salvar(Validar(dados, hoje));
+    }
+
+    /// <summary>CPF, nascimento e parentesco conferidos e normalizados, sem gravar: o cadastro da pessoa valida antes de criar o bem.</summary>
+    public static DadosPessoa Validar(DadosPessoa dados, DateOnly hoje)
+    {
         var cpf = CpfCnpj.Normalizar(dados.Cpf, "CPF");
         if (cpf.Length is not (0 or 11))
         {
@@ -36,7 +42,7 @@ public sealed class Familia(IRepositorioBem bens, IRepositorioPessoas pessoas, I
         }
 
         var nascimento = dados.Nascimento is { } n ? Validacao.ExigirDataNaoFutura(n, "data de nascimento", hoje) : (DateOnly?)null;
-        pessoas.Salvar(dados with { Cpf = cpf, Nascimento = nascimento, Parentesco = Validacao.TextoOpcional(dados.Parentesco, "parentesco", 60) });
+        return dados with { Cpf = cpf, Nascimento = nascimento, Parentesco = Validacao.TextoOpcional(dados.Parentesco, "parentesco", 60) };
     }
 
     public int DependentesNoIr() => pessoas.Listar().Count(p => p.DependenteIr);

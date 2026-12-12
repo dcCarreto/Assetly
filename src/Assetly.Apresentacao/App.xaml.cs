@@ -99,8 +99,9 @@ public partial class App : Application
                 Title = titulo,
                 Width = 1180,
                 Height = 790,
-                MinWidth = 980,
-                MinHeight = 670,
+                // Notebook 1366×768 a 125% tem cerca de 1093×574 úteis: o mínimo nunca passa da tela.
+                MinWidth = Math.Min(980, SystemParameters.WorkArea.Width),
+                MinHeight = Math.Min(670, SystemParameters.WorkArea.Height),
                 WindowStartupLocation = WindowStartupLocation.CenterScreen,
                 Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assetly;component/Recursos/Imagens/assetly.ico"))
             };

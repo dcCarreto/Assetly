@@ -25,6 +25,14 @@ internal static class ImpressaoApoio
     /// <summary>Abre o diálogo de impressão do Windows (escolha "Microsoft Print to PDF" para gerar um PDF).</summary>
     internal static void Imprimir(FlowDocument documento, string descricao)
     {
+        // Sem nenhuma impressora (nem a "Microsoft Print to PDF"), o Windows abria a pergunta de instalar uma, e o "salvar em PDF"
+        // prometido não acontecia.
+        if (!HaImpressora())
+        {
+            throw new InvalidOperationException("não há nenhuma impressora no Windows, nem a \"Microsoft Print to PDF\" (que salva em PDF). " +
+                                                "Ative-a em Configurações do Windows › Sistema › Recursos opcionais e tente de novo.");
+        }
+
         var dialogo = new PrintDialog();
         if (dialogo.ShowDialog() != true)
         {
@@ -35,6 +43,19 @@ internal static class ImpressaoApoio
         documento.PageHeight = dialogo.PrintableAreaHeight;
         documento.ColumnWidth = double.PositiveInfinity;
         dialogo.PrintDocument(((IDocumentPaginatorSource)documento).DocumentPaginator, $"Assetly — {descricao}");
+    }
+
+    private static bool HaImpressora()
+    {
+        try
+        {
+            using var servidor = new System.Printing.LocalPrintServer();
+            return servidor.GetPrintQueues([System.Printing.EnumeratedPrintQueueTypes.Local, System.Printing.EnumeratedPrintQueueTypes.Connections]).Any();
+        }
+        catch (System.Printing.PrintSystemException)
+        {
+            return true; // na dúvida, deixa o diálogo do Windows decidir
+        }
     }
 
     /// <summary>Página A4 (96 dpi), margens de 1,5 cm.</summary>

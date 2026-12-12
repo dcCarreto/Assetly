@@ -51,8 +51,9 @@ public sealed record CadastrarImovelComando(
 public sealed record EditarImovelComando(BemId BemId, DadosImovel Dados);
 
 /// <summary><paramref name="Repeticoes"/> &gt; 1 gera uma despesa por mês (parcelas de IPVA/IPTU, financiamento),
-/// com "(1/N)" no fim da descrição. <paramref name="Recorrente"/>: conta sem fim (condomínio, energia), que gera a
-/// do mês seguinte ao ser paga.</summary>
+/// com "(1/N)" no fim da descrição; como nos lançamentos, o valor é o total dividido entre elas (a 1ª leva os centavos que
+/// sobram), a não ser que <paramref name="ValorEhDaParcela"/>. <paramref name="Recorrente"/>: conta sem fim (condomínio,
+/// energia), que gera a do mês seguinte ao ser paga.</summary>
 public sealed record RegistrarDespesaComando(
     BemId BemId,
     TipoDespesa Tipo,
@@ -61,7 +62,8 @@ public sealed record RegistrarDespesaComando(
     decimal Valor,
     string CodigoMoeda,
     int Repeticoes = 1,
-    bool Recorrente = false);
+    bool Recorrente = false,
+    bool ValorEhDaParcela = false);
 
 public sealed record EditarDespesaComando(
     DespesaId Id,

@@ -190,6 +190,7 @@ public sealed class Lancamentos(FonteFinanceira fonte)
             throw new ArgumentException("um lançamento recorrente não tem parcelas: o do mês seguinte é gerado quando este é pago.");
         }
 
+        PagoNaoFuturo(comando.PagoEm);
         var conta = Conta(comando.Conta);
         var destino = comando.ContaDestino is { } idDestino ? Conta(idDestino) : null;
         ValidarCategoria(comando.Tipo, comando.Categoria);
@@ -236,6 +237,7 @@ public sealed class Lancamentos(FonteFinanceira fonte)
     {
         ArgumentNullException.ThrowIfNull(comando);
         var lancamento = Exigir(id);
+        PagoNaoFuturo(comando.PagoEm);
         var conta = Conta(comando.Conta);
         if (comando.ContaDestino is { } idDestino)
         {
@@ -279,9 +281,19 @@ public sealed class Lancamentos(FonteFinanceira fonte)
         }
 
         var lancamento = Exigir(new LancamentoId(id));
+        PagoNaoFuturo(pagoEm);
         lancamento.Pagar(pagoEm);
         var proximo = lancamento.Recorrente && !_fonte.Lancamentos.Listar().Any(lancamento.EhProximaRecorrencia) ? lancamento.ProximaRecorrencia() : null;
         _fonte.Lancamentos.SalvarTodos(proximo is null ? [lancamento] : [lancamento, proximo]);
+    }
+
+    /// <summary>Mesma regra das despesas de bens: o que o usuário marca como pago não pode estar no futuro.</summary>
+    private static void PagoNaoFuturo(DateOnly? pagoEm)
+    {
+        if (pagoEm is { } data)
+        {
+            Validacao.ExigirDataNaoFutura(data, "data do pagamento", DateOnly.FromDateTime(DateTime.Now));
+        }
     }
 
     public void DesfazerPagamento(OrigemMovimento origem, Guid id)

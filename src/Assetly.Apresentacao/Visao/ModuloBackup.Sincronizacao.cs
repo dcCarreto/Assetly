@@ -133,7 +133,7 @@ internal sealed partial class ModuloBackup
         var escolha = MostrarEscolha("Sincronização — os dois lados mudaram",
             $"Os dados mudaram neste computador e também em \"{remoto.Dispositivo}\" (enviado em {Formatador.DataHora(remoto.GravadoEm.LocalDateTime)}) desde a última sincronização.\n\n" +
             "\"Juntar os dois\" traz para cá o que só existe na pasta e envia o resultado: nada é apagado, e um registro alterado nos dois lados fica " +
-            "com a versão da pasta (uma exclusão feita só no outro computador volta). \"Manter deste computador\" substitui a cópia da pasta; " +
+            "com a versão da pasta. O que foi excluído desde a última sincronização, aqui ou no outro computador, volta: exclua de novo depois. \"Manter deste computador\" substitui a cópia da pasta; " +
             "\"Usar a da pasta\" substitui os dados daqui. Antes de mudar os dados daqui, o estado atual vai para a pasta de segurança.",
             "Juntar os dois", "Manter deste computador", "Usar a da pasta", "Decidir depois");
         return escolha switch

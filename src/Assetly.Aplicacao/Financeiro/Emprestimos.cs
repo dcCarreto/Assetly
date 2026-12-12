@@ -28,8 +28,9 @@ public sealed class Emprestimos(FonteFinanceira fonte, IRepositorioEmprestimo re
         ArgumentNullException.ThrowIfNull(comando);
         var emprestimo = Emprestimo.Criar(comando.Descricao, comando.Tipo, comando.Credor, comando.Sistema, comando.ValorFinanciado, comando.TaxaMensal,
             comando.Parcelas, comando.PrimeiroVencimento, Conta(comando.Conta), Titular(comando.Titular), comando.Bem);
+        var parcelas = MontarParcelas(emprestimo, new HashSet<int>()); // valida antes de gravar: nada fica órfão se uma parcela for inválida
         _repositorio.Salvar(emprestimo);
-        GerarParcelas(emprestimo, new HashSet<int>());
+        _fonte.Lancamentos.SalvarTodos(parcelas);
         return emprestimo;
     }
 
@@ -40,10 +41,12 @@ public sealed class Emprestimos(FonteFinanceira fonte, IRepositorioEmprestimo re
         var emprestimo = Exigir(id);
         emprestimo.Atualizar(comando.Descricao, comando.Tipo, comando.Credor, comando.Sistema, comando.ValorFinanciado, comando.TaxaMensal,
             comando.Parcelas, comando.PrimeiroVencimento, Conta(comando.Conta), Titular(comando.Titular), comando.Bem);
-        _repositorio.Salvar(emprestimo);
         var lancamentos = DoEmprestimo(id);
+        // Monta (e valida) as parcelas novas antes de gravar ou apagar qualquer coisa: um valor inválido não pode sumir com as antigas.
+        var parcelas = MontarParcelas(emprestimo, lancamentos.Where(l => l.PagoEm is not null).Select(l => l.Parcela ?? 0).ToHashSet());
+        _repositorio.Salvar(emprestimo);
         _fonte.Lancamentos.ExcluirTodos(lancamentos.Where(l => l.PagoEm is null).Select(l => l.Id));
-        GerarParcelas(emprestimo, lancamentos.Where(l => l.PagoEm is not null).Select(l => l.Parcela ?? 0).ToHashSet());
+        _fonte.Lancamentos.SalvarTodos(parcelas);
         return emprestimo;
     }
 
@@ -68,12 +71,17 @@ public sealed class Emprestimos(FonteFinanceira fonte, IRepositorioEmprestimo re
         }).ToList();
     }
 
-    private void GerarParcelas(Emprestimo emprestimo, ISet<int> pagas)
+    private List<Lancamento> MontarParcelas(Emprestimo emprestimo, ISet<int> pagas)
     {
         var conta = _fonte.Contas.BuscarPorId(emprestimo.ContaId)!;
         var categoria = CategoriasPadrao.Id(CategoriasPadrao.Parcelas);
-        var parcelas = emprestimo.Cronograma().Where(p => !pagas.Contains(p.Numero)).Select(p =>
+        return emprestimo.Cronograma().Where(p => !pagas.Contains(p.Numero)).Select(p =>
         {
+            if (p.Valor < 0.01m)
+            {
+                throw new ArgumentException("com esse valor e esse prazo a parcela fica abaixo de R$ 0,01 — aumente o valor ou reduza o número de parcelas.");
+            }
+
             var lancamento = Lancamento.Criar(TipoLancamento.Despesa, emprestimo.ContaId, null, Dinheiro.De(p.Valor, conta.Moeda), p.Vencimento,
                 $"{emprestimo.Descricao} {p.Numero}/{emprestimo.Parcelas}", categoria, emprestimo.TitularId ?? conta.TitularId, emprestimo.BemId,
                 $"Juros {p.Juros:N2} · amortização {p.Amortizacao:N2} · saldo devedor depois {p.SaldoDevedor:N2}");
@@ -81,7 +89,6 @@ public sealed class Emprestimos(FonteFinanceira fonte, IRepositorioEmprestimo re
             lancamento.DefinirOrigem(OrigemLancamento.Emprestimo, emprestimo.Id.Valor);
             return lancamento;
         }).ToList();
-        _fonte.Lancamentos.SalvarTodos(parcelas);
     }
 
     private List<Lancamento> DoEmprestimo(EmprestimoId id) =>

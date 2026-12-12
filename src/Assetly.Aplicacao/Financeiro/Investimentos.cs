@@ -93,7 +93,17 @@ public sealed class Investimentos(FonteFinanceira fonte, IRepositorioIndice indi
         return operacao;
     }
 
-    public void ExcluirOperacao(OperacaoInvestimentoId id) => _fonte.Operacoes.Excluir(id);
+    /// <summary>Exclui a operação; uma compra só sai se nenhuma venda depois dela ficar sem o que vender.</summary>
+    public void ExcluirOperacao(OperacaoInvestimentoId id)
+    {
+        if (_fonte.Operacoes.Listar().FirstOrDefault(o => o.Id == id) is { MexeNaQuantidade: true } operacao)
+        {
+            ChecarQuantidade(Exigir(operacao.AtivoId).Nome, _fonte.Operacoes.Listar().Where(o => o.AtivoId == operacao.AtivoId && o.Id != id),
+                "exclua antes a venda ou corrija a quantidade dela.");
+        }
+
+        _fonte.Operacoes.Excluir(id);
+    }
 
     public IReadOnlyList<PosicaoAtivo> Carteira(DateOnly hoje)
     {
@@ -122,15 +132,20 @@ public sealed class Investimentos(FonteFinanceira fonte, IRepositorioIndice indi
             return;
         }
 
-        var todas = _fonte.Operacoes.Listar().Where(o => o.AtivoId == ativo.Id && o.Id != editada).Append(operacao)
-            .Where(o => o.MexeNaQuantidade).OrderBy(o => o.Data).ThenBy(o => o.Tipo == TipoOperacao.Venda ? 1 : 0);
+        ChecarQuantidade(ativo.Nome, _fonte.Operacoes.Listar().Where(o => o.AtivoId == ativo.Id && o.Id != editada).Append(operacao),
+            "registre antes a compra (ou a posição inicial).");
+    }
+
+    /// <summary>Percorre as operações por data e recusa a primeira venda que deixaria a quantidade negativa.</summary>
+    public static void ChecarQuantidade(string nome, IEnumerable<OperacaoInvestimento> operacoes, string oQueFazer)
+    {
         decimal quantidade = 0;
-        foreach (var o in todas)
+        foreach (var o in operacoes.Where(o => o.MexeNaQuantidade).OrderBy(o => o.Data).ThenBy(o => o.Tipo == TipoOperacao.Venda ? 1 : 0))
         {
             quantidade += o.Tipo == TipoOperacao.Compra ? o.Quantidade : -o.Quantidade;
             if (quantidade < 0)
             {
-                throw new InvalidOperationException($"a venda de {o.Data:dd/MM/yyyy} deixaria \"{ativo.Nome}\" com quantidade negativa: registre antes a compra (ou a posição inicial).");
+                throw new InvalidOperationException($"a venda de {o.Data:dd/MM/yyyy} deixaria \"{nome}\" com quantidade negativa: {oQueFazer}");
             }
         }
     }

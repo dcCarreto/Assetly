@@ -91,6 +91,30 @@ public sealed class BloqueioPin(string arquivo)
         }
     }
 
+    /// <summary>Quanto falta para a próxima tentativa depois de erros seguidos. Fica no arquivo: fechar e abrir de novo não zera.</summary>
+    public TimeSpan Espera(DateTimeOffset agora) => Ler() is { BloqueadoAte: { } ate } && ate > agora ? ate - agora : TimeSpan.Zero;
+
+    /// <summary>Conta um PIN errado; do 3º em diante, cada um dobra a espera (5 s, 10 s, 20 s… até 15 min).</summary>
+    public void RegistrarFalha(DateTimeOffset agora)
+    {
+        if (Ler() is not { } registro)
+        {
+            return;
+        }
+
+        var falhas = registro.Falhas + 1;
+        var espera = falhas >= 3 ? TimeSpan.FromSeconds(Math.Min(5 * Math.Pow(2, falhas - 3), 900)) : TimeSpan.Zero;
+        Gravar(registro with { Falhas = falhas, BloqueadoAte = espera > TimeSpan.Zero ? agora + espera : null });
+    }
+
+    public void ZerarFalhas()
+    {
+        if (Ler() is { Falhas: > 0 } registro)
+        {
+            Gravar(registro with { Falhas = 0, BloqueadoAte = null });
+        }
+    }
+
     public void Remover()
     {
         if (File.Exists(Arquivo))
@@ -102,5 +126,6 @@ public sealed class BloqueioPin(string arquivo)
     private static byte[] Resumo(string pin, byte[] sal, int iteracoes) =>
         Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(pin), sal, iteracoes, HashAlgorithmName.SHA256, 32);
 
-    private sealed record Registro(int Versao, string Sal, int Iteracoes, string Resumo, bool WindowsHello = false);
+    private sealed record Registro(int Versao, string Sal, int Iteracoes, string Resumo, bool WindowsHello = false, int Falhas = 0,
+        DateTimeOffset? BloqueadoAte = null);
 }

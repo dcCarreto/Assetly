@@ -55,6 +55,9 @@ public sealed class RestaurarBackup(
             throw new ArgumentException("selecione a pasta do backup a restaurar.");
         }
 
+        // Abre e confere o backup antes da cópia de segurança: uma pasta errada não pode gerar cópias que empurram as boas
+        // (só as últimas 5 ficam) nem chegar a tocar nos dados.
+        _servicoBackup.TestarBackup(caminhoInstantaneo, _diretorioDocumentos, senha);
         var configuracaoAtual = _repositorioConfiguracaoBackup.Obter();
         var sincronizacaoAtual = _repositorioSincronizacao?.Obter();
         var senhaCopia = SenhaDaCopiaSeguranca(configuracaoAtual);
@@ -105,6 +108,9 @@ public sealed class RestaurarBackup(
         RemoverArquivosSemDocumento();
         return new ResultadoRestauracao(copiaSeguranca, relocalizados, semArquivo);
     }
+
+    /// <summary>Senha com que as cópias de segurança são gravadas, para desfazer uma restauração.</summary>
+    public string? SenhaDasCopias() => SenhaDaCopiaSeguranca(_repositorioConfiguracaoBackup.Obter());
 
     /// <summary>Senha dos backups para cifrar a cópia de segurança. Se ela não puder ser lida (outro usuário do
     /// Windows), a cópia sai sem senha em vez de impedir a restauração — fica na pasta de dados, ao lado dos

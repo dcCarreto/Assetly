@@ -85,7 +85,8 @@ public sealed class Meta
         ValorAlvo = Math.Round(valorAlvo, 2, MidpointRounding.AwayFromZero);
         Prazo = prazo;
         ContaId = conta;
-        Guardado = conta is null ? Math.Round(Validacao.ExigirNaoNegativo(guardado, "valor guardado"), 2, MidpointRounding.AwayFromZero) : 0;
+        // Com conta ligada o valor informado não é usado, mas fica guardado: desligar a conta não pode perdê-lo.
+        Guardado = Math.Round(Validacao.ExigirNaoNegativo(guardado, "valor guardado"), 2, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>Quanto falta guardar por mês, a partir de <paramref name="hoje"/>, para chegar ao alvo no prazo (nulo sem prazo).</summary>

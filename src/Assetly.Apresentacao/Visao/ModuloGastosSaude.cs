@@ -176,6 +176,12 @@ internal sealed class ModuloGastosSaude : IModulo, IPagina
             var valorDecimal = DecimalOpcional(valor.Text) ?? throw new ArgumentException("valor do gasto é obrigatório");
             var codigoMoeda = MoedaEscolhida(moeda);
             var valorReembolsado = DecimalOpcional(reembolsado.Text);
+            if (valorReembolsado is < 0 || valorReembolsado > valorDecimal)
+            {
+                // Antes de gravar: senão o gasto novo fica salvo e salvar de novo cria outro.
+                throw new ArgumentException("o reembolso deve ficar entre zero e o valor pago.");
+            }
+
             GastoSaude salvo;
             if (gasto is null)
             {

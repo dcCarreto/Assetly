@@ -615,6 +615,8 @@ internal sealed class PaginaOperacoes : IPagina
             return;
         }
 
+        importacao.Validar(plano); // antes do formulário: uma venda sem a compra não se corrige ali
+
         var novosAtivos = plano.Novas.Where(n => n.Ativo is null).Select(n => $"{n.Operacao.Codigo} ({Formatador.TextoEnum(n.Classe)})").Distinct().ToList();
         var resumo = UiApoio.Texto($"{plano.Novas.Count} operação(ões) nova(s) · {plano.JaRegistradas} já lançada(s) · {plano.Ignoradas} linha(s) ignorada(s)." +
             (novosAtivos.Count > 0 ? $"\nInvestimentos a cadastrar: {string.Join(", ", novosAtivos)} — confira a classe depois em Carteira." : string.Empty),

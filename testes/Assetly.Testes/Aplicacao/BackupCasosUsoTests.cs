@@ -80,7 +80,7 @@ public class BackupCasosUsoTests
 
     private sealed class ServicoBackupFalso : IServicoBackup
     {
-        public ResultadoTesteBackup TestarBackup(string caminhoBackup, string diretorioDocumentos, string? senha) => throw new NotSupportedException();
+        public ResultadoTesteBackup TestarBackup(string caminhoBackup, string diretorioDocumentos, string? senha) => new(1, 0, 0, 0);
 
         internal int Chamadas { get; private set; }
 

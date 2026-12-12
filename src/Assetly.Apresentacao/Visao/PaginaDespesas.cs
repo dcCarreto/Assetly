@@ -183,6 +183,7 @@ internal sealed class PaginaDespesas : IPagina
         var valor = CampoTexto("Valor (ex.: 1.234,56)", TextoValor(despesa?.Valor.Valor), Entrada.Dinheiro);
         var pagaEm = DataPicker(despesa?.PagaEm);
         var repeticoes = CampoTexto("Quantidade de parcelas (IPVA, IPTU, financiamento)", "1", Entrada.Inteiro);
+        var valorDaParcela = CaixaMarcacao("O valor informado é o de cada parcela (sem marcar: é o total, dividido)", false);
         var recorrente = CaixaMarcacao("Conta mensal sem fim (condomínio, energia...): ao pagar, gera a do mês seguinte", despesa?.Recorrente ?? false);
 
         var grade = GradeFormulario();
@@ -196,6 +197,7 @@ internal sealed class PaginaDespesas : IPagina
         {
             AdicionarCampo(grade, 3, 1, "Parcelas (meses)", repeticoes);
             recorrente.Checked += (_, _) => repeticoes.Text = "1";
+            AdicionarCampo(grade, 5, 0, "Parcelamento", valorDaParcela, ocupaLinhaToda: true);
         }
 
         AdicionarCampo(grade, 4, 0, "Recorrência", recorrente, ocupaLinhaToda: true);
@@ -238,6 +240,12 @@ internal sealed class PaginaDespesas : IPagina
             var dataVencimento = DataObrigatoria(vencimento, "vencimento");
             var valorDecimal = DecimalOpcional(valor.Text) ?? throw new ArgumentException("informe o valor da despesa.");
             var dataPagamento = ValorData(pagaEm);
+            if (dataPagamento is { } dataPaga)
+            {
+                // Antes de gravar: a despesa nova não pode ficar órfã (em aberto) se o pagamento for recusado depois.
+                Dominio.Compartilhado.Validacao.ExigirDataNaoFutura(dataPaga, "data do pagamento", Hoje());
+            }
+
             if (despesa is null)
             {
                 var quantidade = InteiroOpcional(repeticoes.Text, "repetir por") ?? 1;
@@ -248,7 +256,7 @@ internal sealed class PaginaDespesas : IPagina
 
                 var criadas = _contexto.RegistrarDespesa().Executar(new RegistrarDespesaComando(
                     ApoioFichas.ValorItem<BemId>(bem, "selecione o bem"), ValorEnum<TipoDespesa>(tipo), descricao.Text, dataVencimento,
-                    valorDecimal, ApoioFichas.MoedaPadrao, quantidade, recorrente.IsChecked == true));
+                    valorDecimal, ApoioFichas.MoedaPadrao, quantidade, recorrente.IsChecked == true, valorDaParcela.IsChecked == true));
                 if (dataPagamento is not null)
                 {
                     _contexto.PagarDespesa().Executar(criadas[0].Id, dataPagamento.Value);

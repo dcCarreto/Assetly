@@ -13,6 +13,12 @@ public static class ValorMonetario
             return null;
         }
 
+        // Letras no meio ("12o,5O", com o e O no lugar de zeros) não podem sumir em silêncio: o valor seria outro.
+        if (texto.Replace("R$", string.Empty, StringComparison.OrdinalIgnoreCase).Any(c => !char.IsDigit(c) && c is not (',' or '.' or '-') && !char.IsWhiteSpace(c)))
+        {
+            throw Invalido();
+        }
+
         var limpo = new string(texto.Where(c => char.IsDigit(c) || c is ',' or '.' or '-').ToArray());
         if (limpo.Length == 0 || limpo.Count(c => c == '-') > 1 || (limpo.Contains('-') && limpo[0] != '-'))
         {
@@ -34,6 +40,10 @@ public static class ValorMonetario
             var ocorrencias = limpo.Count(c => c == separador);
             var outroSeparadorPresente = limpo.Contains(separador == ',' ? '.' : ',');
             var digitosDepois = limpo.Length - indiceDecimal - 1;
+            if (ocorrencias > 1 && outroSeparadorPresente)
+            {
+                throw Invalido(); // "1.234,5,6": dois separadores decimais
+            }
 
             // "4.100.00" ou "4,100,00": o mesmo separador repetido só é milhar com grupos de 3 no fim; senão são centavos
             // com o separador errado, e adivinhar daria 100 vezes o valor.

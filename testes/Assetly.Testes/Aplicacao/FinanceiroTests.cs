@@ -317,7 +317,7 @@ public class FinanceiroTests
 
         progresso["Reserva de emergência"].Atual.ShouldBe(3000m);
         progresso["Reserva de emergência"].PorMes.ShouldBe(1000m); // 9000 em 9 meses (março → dezembro)
-        comConta.Guardado.ShouldBe(0);
+        comConta.Guardado.ShouldBe(999m); // guardado para quando a conta for desligada; com ela, vale o saldo
         progresso["Viagem"].PrazoVencido.ShouldBeTrue();
         progresso["Celular"].Atingida.ShouldBeTrue();
         progresso["Celular"].Percentual.ShouldBe(1);

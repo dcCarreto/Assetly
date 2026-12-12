@@ -23,6 +23,8 @@ internal static class BuscaGeralDialogo
         System.Windows.Automation.AutomationProperties.SetName(caixa, "Buscar em tudo");
         var lista = new ListBox { Style = (Style)recursos["ListaArquivosStyle"], Height = 340, Margin = new Thickness(0, 10, 0, 0) };
         System.Windows.Automation.AutomationProperties.SetName(lista, "Resultados da busca");
+        // Sem rolagem horizontal: com as duas barras, o canto entre elas ficava branco no tema escuro.
+        ScrollViewer.SetHorizontalScrollBarVisibility(lista, ScrollBarVisibility.Disabled);
         const string Orientacao = "Digite para buscar em bens, garantias, manutenções, documentos, alertas, saúde, veículos, imóveis e contas.";
         var dica = UiApoio.Texto(Orientacao,
             11.5, FontWeights.Normal, (Brush)recursos["TextMuted"]);
@@ -107,6 +109,7 @@ internal static class BuscaGeralDialogo
     private static string Rotulo(AreaBusca area) => area switch
     {
         AreaBusca.Bem => "Bem",
+        AreaBusca.Pessoa => "Pessoa da família",
         AreaBusca.Garantia => "Garantia",
         AreaBusca.Manutencao => "Manutenção",
         AreaBusca.Documento => "Documento",

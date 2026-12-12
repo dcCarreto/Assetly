@@ -167,6 +167,7 @@ public sealed class ImportacaoB3(FonteFinanceira fonte, Investimentos investimen
     /// <summary>Cria os investimentos que faltam (na conta da corretora escolhida) e registra as operações, na ordem das datas.</summary>
     public int Executar(PlanoImportacaoB3 plano, ContaFinanceiraId conta, BemId? titular)
     {
+        Validar(plano);
         var criados = new Dictionary<string, Ativo>(StringComparer.OrdinalIgnoreCase);
         var registradas = 0;
         foreach (var (operacao, existente, classe) in plano.Novas)
@@ -180,6 +181,23 @@ public sealed class ImportacaoB3(FonteFinanceira fonte, Investimentos investimen
         }
 
         return registradas;
+    }
+
+    /// <summary>Confere o plano inteiro antes de gravar qualquer coisa: dados de cada operação e nenhuma venda sem a compra antes
+    /// (planilha exportada a partir de uma data, sem as compras anteriores). Um erro no meio deixaria a importação pela metade.</summary>
+    public void Validar(PlanoImportacaoB3 plano)
+    {
+        var existentes = fonte.Operacoes.Listar();
+        foreach (var grupo in plano.Novas.GroupBy(n => n.Ativo?.Id.Valor.ToString() ?? n.Operacao.Codigo))
+        {
+            var ativo = grupo.First().Ativo;
+            var id = ativo?.Id ?? new AtivoId(Guid.Empty);
+            var novas = grupo.Select(n => OperacaoInvestimento.Criar(id, n.Operacao.Tipo, n.Operacao.Data,
+                n.Operacao.Tipo is TipoOperacao.Compra or TipoOperacao.Venda ? n.Operacao.Quantidade : 0, n.Operacao.Valor)).ToList();
+            Investimentos.ChecarQuantidade(ativo?.Nome ?? grupo.First().Operacao.Codigo,
+                existentes.Where(o => ativo is not null && o.AtivoId == ativo.Id).Concat(novas),
+                "a planilha não tem a compra. Exporte da B3 desde a primeira compra ou registre a posição inicial antes. Nada foi importado.");
+        }
     }
 
     /// <summary>Classe provável pelo código: final 11 é FII (ou ETF/unit — o usuário confere), 32 a 35 é BDR, o resto ação.</summary>
@@ -219,8 +237,9 @@ public sealed class ImportacaoB3(FonteFinanceira fonte, Investimentos investimen
         }
 
         // Número do Excel (ponto decimal) ou texto em formato brasileiro (1.234,56).
-        return limpo.Contains(',', StringComparison.Ordinal)
-            ? decimal.Parse(limpo, NumberStyles.Number, Brasil)
-            : decimal.Parse(limpo, NumberStyles.Float, CultureInfo.InvariantCulture);
+        var lido = limpo.Contains(',', StringComparison.Ordinal)
+            ? decimal.TryParse(limpo, NumberStyles.Number, Brasil, out var numero)
+            : decimal.TryParse(limpo, NumberStyles.Float, CultureInfo.InvariantCulture, out numero);
+        return lido ? numero : throw new ArgumentException($"a planilha tem um número que não reconheci: \"{texto}\". Nada foi importado.");
     }
 }

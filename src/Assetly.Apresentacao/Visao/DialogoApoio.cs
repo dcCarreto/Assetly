@@ -78,12 +78,29 @@ internal static class DialogoApoio
                 salvou = true;
                 janela.Close();
             }
+            catch (OperationCanceledException)
+            {
+                // O usuário desistiu numa confirmação do próprio salvar: o formulário continua aberto para corrigir.
+            }
             catch (Exception excecao) when (excecao is not OutOfMemoryException and not StackOverflowException)
             {
                 MostrarErro(excecao);
             }
         };
         cancelar.Click += (_, _) => janela.Close();
+        // Esc, Cancelar e o X perguntam antes de jogar fora o que foi digitado (só depois que o formulário apareceu: o
+        // preenchimento inicial não conta).
+        var alterado = false;
+        janela.ContentRendered += (_, _) =>
+        {
+            void Marcar(object? _, RoutedEventArgs __) => alterado = true;
+            conteudo.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent, new TextChangedEventHandler(Marcar));
+            conteudo.AddHandler(System.Windows.Controls.Primitives.Selector.SelectionChangedEvent, new SelectionChangedEventHandler(Marcar));
+            conteudo.AddHandler(System.Windows.Controls.Primitives.ToggleButton.CheckedEvent, new RoutedEventHandler(Marcar));
+            conteudo.AddHandler(System.Windows.Controls.Primitives.ToggleButton.UncheckedEvent, new RoutedEventHandler(Marcar));
+        };
+        janela.Closing += (_, e) => e.Cancel = !salvou && alterado
+            && !MostrarConfirmacao("Descartar alterações?", "O que você digitou neste formulário ainda não foi salvo e será perdido.", "Descartar");
         janela.Loaded += (_, _) => FocarPrimeiroCampo(conteudo);
 
         JanelaEscura.PrepararDialogo(janela, titulo, raizConteudo);
@@ -385,8 +402,18 @@ internal static class DialogoApoio
         return seletor;
     }
 
-    internal static DateOnly? ValorData(DatePicker campo) =>
-        campo.SelectedDate is null ? null : DateOnly.FromDateTime(campo.SelectedDate.Value);
+    internal static DateOnly? ValorData(DatePicker campo)
+    {
+        if (EntradaCampo.DataInvalida(campo) is { } texto)
+        {
+            throw new ArgumentException($"a data \"{texto}\" não existe — confira o dia, o mês e o ano.");
+        }
+
+        // "01/12/202" vira o ano 202: nada no Assetly é de antes de 1900 nem passa de 2100.
+        return campo.SelectedDate is not { } data ? null
+            : data.Year is < 1900 or > 2100 ? throw new ArgumentException($"confira o ano da data {data:dd/MM/yyyy} (de 1900 a 2100).")
+            : DateOnly.FromDateTime(data);
+    }
 
     internal static DateOnly DataObrigatoria(DatePicker campo, string nome) =>
         ValorData(campo) ?? throw new ArgumentException($"data de {nome} é obrigatória");
@@ -546,17 +573,16 @@ internal static class DialogoApoio
 
     internal static string MensagemErro(Exception excecao)
     {
-        if (!string.IsNullOrWhiteSpace(excecao.Message))
+        var mensagem = !string.IsNullOrWhiteSpace(excecao.Message) ? excecao.Message
+            : excecao.InnerException is { Message.Length: > 0 } causa ? causa.Message
+            : "Ocorreu um erro inesperado. Verifique os dados informados e tente novamente.";
+        // As regras do domínio escrevem em minúscula (para compor frases) e o .NET acrescenta " (Parameter 'x')".
+        if (excecao is ArgumentException { ParamName: { } parametro })
         {
-            return excecao.Message;
+            mensagem = mensagem.Replace($" (Parameter '{parametro}')", string.Empty, StringComparison.Ordinal);
         }
 
-        if (excecao.InnerException is { Message.Length: > 0 } causa)
-        {
-            return causa.Message;
-        }
-
-        return "Ocorreu um erro inesperado. Verifique os dados informados e tente novamente.";
+        return mensagem.Length > 0 ? char.ToUpper(mensagem[0], System.Globalization.CultureInfo.GetCultureInfo("pt-BR")) + mensagem[1..] : mensagem;
     }
 
     internal static void MostrarInformacao(string titulo, string mensagem) => MostrarAlerta(titulo, mensagem);

@@ -1,4 +1,3 @@
-using System.Threading;
 using Assetly.Infraestrutura.Seguranca;
 using static Assetly.Apresentacao.Visao.DialogoApoio;
 
@@ -24,22 +23,27 @@ internal static class DesbloqueioDialogo
         var pin = CampoSenha();
         var grade = GradeFormulario();
         AdicionarCampo(grade, 0, 0, "PIN *", pin, ocupaLinhaToda: true);
-        var falhas = 0;
+        // As Configurações (onde a dica também está) não se alcançam com o programa bloqueado.
+        var esqueceu = UiApoio.Texto($"Esqueceu o PIN? Feche o Assetly e apague o arquivo {bloqueio.Arquivo}. O bloqueio sai e os dados continuam.",
+            11.5, System.Windows.FontWeights.Normal, (System.Windows.Media.Brush)System.Windows.Application.Current.Resources["TextMuted"]);
+        esqueceu.TextWrapping = System.Windows.TextWrapping.Wrap;
+        AdicionarCampo(grade, 1, 0, "Esqueceu?", esqueceu, ocupaLinhaToda: true);
         return MostrarFormulario(titulo, grade, () =>
         {
+            // A espera depois de erros seguidos não trava a janela e vale entre aberturas (fica no arquivo do bloqueio).
+            if (bloqueio.Espera(DateTimeOffset.Now) is { TotalSeconds: > 0 } espera)
+            {
+                throw new ArgumentException($"muitas tentativas erradas: tente de novo em {Math.Ceiling(espera.TotalSeconds):0} s.");
+            }
+
             if (bloqueio.Conferir(pin.Password))
             {
+                bloqueio.ZerarFalhas();
                 return;
             }
 
-            falhas++;
             pin.Clear();
-            if (falhas >= 3)
-            {
-                // Cada erro a mais demora um pouco mais: desestimula tentar PINs em sequência.
-                Thread.Sleep(Math.Min(falhas, 10) * 500);
-            }
-
+            bloqueio.RegistrarFalha(DateTimeOffset.Now);
             throw new ArgumentException("PIN incorreto.");
         }, largura: 420, textoSalvar: "Desbloquear");
     }

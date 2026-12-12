@@ -116,8 +116,10 @@ internal sealed class PaginaEmprestimos : IPagina
             {
                 var simulado = Emprestimo.Criar("x", TipoEmprestimo.Outro, null, ValorEnum<SistemaAmortizacao>(sistema), DecimalOpcional(valor.Text) ?? 0,
                     DecimalOpcional(taxa.Text) ?? 0, InteiroOpcional(parcelas.Text, "parcelas") ?? 0, Hoje(), ContaFinanceiraId.Nova(), null, null).Cronograma();
+                // A taxa ao ano ao lado: "18" no campo mensal (pensando em 18% ao ano) vira 628% ao ano e salta aos olhos.
                 previa.Text = $"1ª parcela {Formatador.Valor(simulado[0].Valor, ApoioFichas.MoedaPadrao)}, última {Formatador.Valor(simulado[^1].Valor, ApoioFichas.MoedaPadrao)} · "
-                              + $"juros no total {Formatador.Valor(simulado.Sum(p => p.Juros), ApoioFichas.MoedaPadrao)}";
+                              + $"juros no total {Formatador.Valor(simulado.Sum(p => p.Juros), ApoioFichas.MoedaPadrao)} · "
+                              + $"{TaxaAnual(DecimalOpcional(taxa.Text) ?? 0):0.##}% ao ano";
             }
             catch (ArgumentException)
             {
@@ -153,6 +155,15 @@ internal sealed class PaginaEmprestimos : IPagina
                 DecimalOpcional(valor.Text) ?? throw new ArgumentException("informe o valor."), DecimalOpcional(taxa.Text) ?? 0,
                 InteiroOpcional(parcelas.Text, "parcelas") ?? throw new ArgumentException("informe o número de parcelas."), DataObrigatoria(primeiro, "1º vencimento"),
                 ContaObrigatoria(conta, "escolha a conta que paga as parcelas."), TitularEscolhido(titular), (bem.SelectedItem as ItemValor<BemId?>)?.Valor);
+            if (comando.TaxaMensal > TaxaMensalSuspeita && comando.TaxaMensal != emprestimo?.TaxaMensal
+                && !MostrarConfirmacao("Confira a taxa de juros",
+                    $"{comando.TaxaMensal:0.##}% ao mês dá {TaxaAnual(comando.TaxaMensal):0.##}% ao ano. O campo é a taxa mensal: se o contrato diz " +
+                    $"{comando.TaxaMensal:0.##}% ao ano, informe {(Math.Pow(1 + (double)comando.TaxaMensal / 100, 1 / 12.0) - 1) * 100:0.##}% ao mês.",
+                    "Salvar assim mesmo", destrutiva: false))
+            {
+                throw new OperationCanceledException(); // volta ao formulário para corrigir
+            }
+
             if (emprestimo is null)
             {
                 _contexto.Emprestimos().Criar(comando);
@@ -168,6 +179,11 @@ internal sealed class PaginaEmprestimos : IPagina
             _contexto.NotificarAlteracao();
         }
     }
+
+    /// <summary>Acima disto (ao mês) a taxa provavelmente foi digitada ao ano: só rotativo de cartão e agiota cobram mais.</summary>
+    private const decimal TaxaMensalSuspeita = 5m;
+
+    private static double TaxaAnual(decimal mensal) => (Math.Pow(1 + (double)mensal / 100, 12) - 1) * 100;
 
     private void AbrirFicha(EmprestimoLinha linha)
     {
