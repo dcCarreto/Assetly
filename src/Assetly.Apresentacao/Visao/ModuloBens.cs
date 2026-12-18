@@ -574,6 +574,7 @@ internal sealed class ModuloBens : IModulo, IPagina
         [
             new AcaoFicha("Imprimir ficha (seguro, boletim de ocorrência)…", () => ImprimirFicha(bem), !pessoa),
             new AcaoFicha("Imprimir etiqueta com QR…", () => ImprimirEtiquetas([bem.Id]), !pessoa),
+            new AcaoFicha("Lançamentos do financeiro…", () => LancamentosDoBemDialogo.Mostrar(_contexto, bem.Id, bem.Nome.Valor), !pessoa),
             new AcaoFicha("Histórico de alterações…", () =>
                 HistoricoDialogo.Mostrar(_contexto, $"Histórico: {bem.Nome.Valor}", _contexto.RepositorioHistorico.Listar(bem: bem.Id))),
             new AcaoFicha("", null),

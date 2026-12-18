@@ -62,17 +62,25 @@ internal static class FinancasApoio
     internal static CategoriaId? CategoriaEscolhida(ComboBox combo) => (combo.SelectedItem as ItemValor<CategoriaId?>)?.Valor;
 
     /// <summary>Pessoas cadastradas (bens do tipo Pessoa): o titular de contas e lançamentos.</summary>
-    internal static ComboBox ComboTitulares(ContextoAplicacao contexto, BemId? selecionado)
+    internal static ComboBox ComboTitulares(ContextoAplicacao contexto, BemId? selecionado) =>
+        ComboDeBens(contexto, selecionado, b => b.Tipo == TipoBem.Pessoa);
+
+    /// <summary>Imóveis, veículos e outros bens em uso (e o já escolhido): o bem de que o lançamento trata (IPTU, IPVA, seguro).</summary>
+    internal static ComboBox ComboBensDoLancamento(ContextoAplicacao contexto, BemId? selecionado) =>
+        ComboDeBens(contexto, selecionado, b => b.Tipo != TipoBem.Pessoa && b.Status is StatusBem.Ativo or StatusBem.EmManutencao);
+
+    private static ComboBox ComboDeBens(ContextoAplicacao contexto, BemId? selecionado, Func<Bem, bool> filtro)
     {
-        var pessoas = contexto.RepositorioBem.Listar()
-            .Where(b => b.Tipo == TipoBem.Pessoa || b.Id == selecionado)
+        var bens = contexto.RepositorioBem.Listar()
+            .Where(b => filtro(b) || b.Id == selecionado)
             .OrderBy(b => b.Nome.Valor, StringComparer.CurrentCulture)
             .Select(b => new ItemValor<BemId?>(b.Id, b.Nome.Valor))
             .Prepend(new ItemValor<BemId?>(null, Nenhum))
             .ToList();
-        return ApoioFichas.ComboItens(pessoas, id => id == selecionado);
+        return ApoioFichas.ComboItens(bens, id => id == selecionado);
     }
 
+    /// <summary>A pessoa ou o bem escolhido num combo de <see cref="ComboTitulares"/> ou <see cref="ComboBensDoLancamento"/>.</summary>
     internal static BemId? TitularEscolhido(ComboBox combo) => (combo.SelectedItem as ItemValor<BemId?>)?.Valor;
 
     internal static string NomeConta(ContaFinanceira conta) =>

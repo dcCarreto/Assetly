@@ -372,7 +372,8 @@ internal sealed class PaginaVeiculos : IPagina
                 new CampoFicha("Seguradora", veiculo.Seguradora),
                 new CampoFicha("Apólice", veiculo.Apolice),
                 new CampoFicha("Revisão por km", veiculo.ProximaRevisaoKm is { } km ? (km <= veiculo.Quilometragem ? $"{Formatador.Km(km)} (atrasada)" : $"{Formatador.Km(km)} (faltam {Formatador.Km(km - veiculo.Quilometragem)})") : null),
-                new CampoFicha("Combustível por km", custoKm is null ? null : Formatador.Dinheiro(Dinheiro.De(custoKm.Value, ApoioFichas.MoedaPadrao)))
+                new CampoFicha("Combustível por km", custoKm is null ? null : Formatador.Dinheiro(Dinheiro.De(custoKm.Value, ApoioFichas.MoedaPadrao))),
+                new CampoFicha($"Pago pelo financeiro em {hoje.Year}", LancamentosDoBemDialogo.PagoNoAno(_contexto, veiculo.BemId, hoje.Year))
             ])
         ])
         {
@@ -389,7 +390,8 @@ internal sealed class PaginaVeiculos : IPagina
             [new AcaoFicha("Abastecimento", () => _abastecimentos.AbrirDialogo(null, linha.Id), Icone: "fuel")],
             [
                 new AcaoFicha("Atualizar quilometragem", () => AtualizarKm(veiculo)),
-                new AcaoFicha("Nova despesa (IPVA, multa, seguro…)", () => _despesas.AbrirDialogo(null, linha.Id))
+                new AcaoFicha("Nova despesa (IPVA, multa, seguro…)", () => _despesas.AbrirDialogo(null, linha.Id)),
+                new AcaoFicha("Lançamentos do financeiro (IPVA, seguro…)…", () => LancamentosDoBemDialogo.Mostrar(_contexto, veiculo.BemId, bem.Nome.Valor))
             ], new AcaoFicha("Excluir…", () => Excluir(linha)));
     }
 

@@ -76,6 +76,30 @@ public class ImpostosAluguelTests
         aluguel.CarneLeao(2026, contexto.LivroCaixa().Movimentos()).Sum(m => m.Recebido).ShouldBe(0); // empresa retém na fonte
     }
 
+    /// <summary>IPTU pago pelo financeiro sem o bem: ligado depois pela ficha do imóvel, passa a deduzir no carnê-leão; solto, deixa.</summary>
+    [Fact]
+    public void LancamentoLigadoDepoisAoImovelEntraNoCarneLeao()
+    {
+        var contexto = Contexto();
+        var casa = contexto.CadastrarBem().Executar(new CadastrarBemComando("Casa", TipoBem.Imovel, null, null, null, null));
+        var conta = contexto.GerenciarContas().Criar(new ContaComando("Corrente", TipoConta.ContaCorrente, null, "BRL", 0, new DateOnly(2025, 1, 1), null));
+        contexto.Lancamentos().Registrar(new LancamentoComando(TipoLancamento.Receita, conta.Id, null, 3000m, new DateOnly(2026, 6, 5), new DateOnly(2026, 6, 5),
+            "Aluguel junho", CategoriasPadrao.Id(CategoriasPadrao.AluguelRecebido), Bem: casa.Id));
+        var iptu = contexto.Lancamentos().Registrar(new LancamentoComando(TipoLancamento.Despesa, conta.Id, null, 400m, new DateOnly(2026, 6, 10),
+            new DateOnly(2026, 6, 10), "IPTU", CategoriasPadrao.Id(CategoriasPadrao.Iptu))).Single();
+        var aluguelId = contexto.RepositorioLancamento.Listar().Single(l => l.BemId == casa.Id).Id;
+        decimal DeducaoJunho() => contexto.AluguelImovel().CarneLeao(2026, contexto.LivroCaixa().Movimentos()).Single(m => m.Mes.Month == 6).Deducoes;
+        DeducaoJunho().ShouldBe(0);
+
+        contexto.Lancamentos().LigarAoBem(casa.Id, [aluguelId, iptu.Id]).ShouldBe(1);
+        contexto.RepositorioLancamento.BuscarPorId(iptu.Id)!.BemId.ShouldBe(casa.Id);
+        DeducaoJunho().ShouldBe(400m);
+
+        contexto.Lancamentos().LigarAoBem(casa.Id, [aluguelId]).ShouldBe(1);
+        contexto.RepositorioLancamento.BuscarPorId(iptu.Id)!.BemId.ShouldBeNull();
+        DeducaoJunho().ShouldBe(0);
+    }
+
     [Fact]
     public void VendaComGanhoDeCapitalEOutrasDeducoes()
     {

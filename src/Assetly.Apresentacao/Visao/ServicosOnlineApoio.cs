@@ -208,14 +208,28 @@ internal static class ServicosOnlineApoio
     internal static bool Automatico(ContextoAplicacao contexto, ServicoOnline servico) =>
         contexto.ServicosOnline().Configuracao(servico) is { Automatico: true, AvisoAceito: true };
 
-    /// <summary>Consulta curta (CEP, CNPJ) com o cursor de espera; falha de rede vira mensagem.</summary>
+    /// <summary>Consulta curta (CEP, CNPJ, FIPE) com o cursor de espera; falha de rede vira mensagem. A consulta começa na
+    /// thread da interface (pode ler os campos da tela) e continua fora dela.</summary>
     internal static T? Consultar<T>(Func<Task<T?>> consulta) where T : class
     {
         var anterior = Mouse.OverrideCursor;
         Mouse.OverrideCursor = Cursors.Wait;
+        var contexto = SynchronizationContext.Current;
         try
         {
-            return Task.Run(consulta).GetAwaiter().GetResult();
+            // Sem o contexto da interface, cada await segue numa thread de fundo: esperar aqui não trava a tela num deadlock.
+            SynchronizationContext.SetSynchronizationContext(null);
+            Task<T?> tarefa;
+            try
+            {
+                tarefa = consulta();
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(contexto);
+            }
+
+            return tarefa.GetAwaiter().GetResult();
         }
         catch (Exception excecao) when (excecao is HttpRequestException or TaskCanceledException)
         {

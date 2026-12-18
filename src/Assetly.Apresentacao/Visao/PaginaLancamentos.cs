@@ -173,6 +173,7 @@ internal sealed class PaginaLancamentos : IPagina
                     new CampoFicha("Conta", linha.Conta),
                     new CampoFicha("Categoria", linha.Categoria),
                     new CampoFicha("Pessoa", linha.Titular),
+                    new CampoFicha("Bem", m.Bem is { } bem ? NomesBens(_contexto)(bem) : null),
                     new CampoFicha("Parcela", m.TotalParcelas is { } total ? $"{m.Parcela} de {total}" : null),
                     new CampoFicha("Repete", m.Recorrente ? "todo mês" : null),
                     new CampoFicha("Vem de", proprio ? null : linha.Origem)
@@ -242,6 +243,7 @@ internal sealed class PaginaLancamentos : IPagina
         var descricao = CampoTexto("Descrição", lancamento?.Descricao ?? sugestao?.Descricao);
         var categoria = ComboCategorias(_contexto, TipoCategoria(tipoInicial), lancamento?.CategoriaId);
         var titular = ComboTitulares(_contexto, lancamento?.TitularId);
+        var bem = ComboBensDoLancamento(_contexto, lancamento?.BemId);
         var parcelas = CampoTexto("1 = à vista", "1", Entrada.Inteiro);
         var valorDaParcela = CaixaMarcacao("O valor informado é o de cada parcela (sem marcar: é o total, dividido)", false);
         var recorrente = CaixaMarcacao("Mensal sem fim (salário, aluguel, assinatura): ao pagar, gera o do mês seguinte", lancamento?.Recorrente ?? false);
@@ -271,7 +273,8 @@ internal sealed class PaginaLancamentos : IPagina
         AdicionarCampo(grade, 3, 1, "Pago em (vazio = em aberto)", pagoEm);
         AdicionarCampo(grade, 4, 0, "Categoria", categoria);
         AdicionarCampo(grade, 4, 1, "Pessoa (vazio = a da conta)", titular);
-        var linha = 5;
+        AdicionarCampo(grade, 5, 0, "Imóvel, veículo ou bem (IPTU, IPVA…)", bem);
+        var linha = 6;
         if (lancamento is null)
         {
             AdicionarCampo(grade, linha, 0, "Parcelas (uma por mês)", parcelas);
@@ -324,7 +327,7 @@ internal sealed class PaginaLancamentos : IPagina
             var comando = new LancamentoComando(tipoEscolhido, ContaObrigatoria(conta, "escolha a conta ou cartão."),
                 tipoEscolhido == TipoLancamento.Transferencia ? ContaObrigatoria(destino, "escolha a conta que recebe a transferência.") : null,
                 DecimalOpcional(valor.Text) ?? throw new ArgumentException("informe o valor."), DataObrigatoria(data, "data"), ValorData(pagoEm),
-                descricao.Text, CategoriaEscolhida(categoria), TitularEscolhido(titular), lancamento?.BemId, observacoes.Text,
+                descricao.Text, CategoriaEscolhida(categoria), TitularEscolhido(titular), TitularEscolhido(bem), observacoes.Text,
                 InteiroOpcional(parcelas.Text, "parcelas") ?? 1, valorDaParcela.IsChecked == true, recorrente.IsChecked == true, lancamento?.FaturaReferencia);
             if (lancamento is null)
             {

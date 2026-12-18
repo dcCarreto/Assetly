@@ -508,6 +508,7 @@ internal sealed class PaginaImoveis : IPagina
                 new CampoFicha("Condomínio", imovel.ValorCondominio is null ? null : $"{Formatador.Dinheiro(imovel.ValorCondominio)}/mês"),
                 new CampoFicha("Contas pagas em " + hoje.Year, Formatador.Total(pagasNoAno)),
                 new CampoFicha("Contas em aberto", Formatador.Total(emAberto)),
+                new CampoFicha($"Pago pelo financeiro em {hoje.Year}", LancamentosDoBemDialogo.PagoNoAno(_contexto, imovel.BemId, hoje.Year)),
                 new CampoFicha("Seguro vence", linha.Seguro),
                 new CampoFicha("Seguradora", imovel.Seguradora),
                 new CampoFicha("Apólice", imovel.Apolice),
@@ -530,6 +531,7 @@ internal sealed class PaginaImoveis : IPagina
         };
         FichaDialogo.Mostrar(ficha, new AcaoFicha("Editar", () => AbrirDialogo(imovel)), [new AcaoFicha("Nova conta", () => _contas.AbrirDialogo(null, linha.Id))],
             [
+                new AcaoFicha("Lançamentos do financeiro (IPTU, condomínio…)…", () => LancamentosDoBemDialogo.Mostrar(_contexto, imovel.BemId, bem.Nome.Valor)),
                 new AcaoFicha("Aluguel no financeiro…", () => ProgramarAluguel(imovel), alugado),
                 new AcaoFicha("Recibo de aluguel…", () => EmitirRecibo(imovel), alugado),
                 new AcaoFicha("Contrato e reajuste…", () => ContratoEReajuste(imovel), alugado)

@@ -344,6 +344,21 @@ public sealed class Lancamentos(FonteFinanceira fonte)
         _fonte.Vinculos.Salvar(new VinculoFinanceiro(origem, id, conta, categoria, titular));
     }
 
+    /// <summary>Deixa ligados ao bem exatamente os lançamentos de <paramref name="ligados"/>: liga os novos (IPTU, IPVA, seguro
+    /// pagos pelo financeiro) e solta os que eram dele e saíram da lista. Devolve quantos mudaram.</summary>
+    public int LigarAoBem(BemId bem, IReadOnlyCollection<LancamentoId> ligados)
+    {
+        _ = _fonte.Bens.BuscarPorId(bem) ?? throw new Excecao.RecursoNaoEncontradoExcecao("bem não encontrado.");
+        var mudados = _fonte.Lancamentos.Listar().Where(l => (l.BemId == bem) != ligados.Contains(l.Id)).ToList();
+        foreach (var lancamento in mudados)
+        {
+            lancamento.DefinirBem(ligados.Contains(lancamento.Id) ? bem : null);
+        }
+
+        _fonte.Lancamentos.SalvarTodos(mudados);
+        return mudados.Count;
+    }
+
     public void DefinirContaPadrao(ContaFinanceiraId? conta)
     {
         if (conta is { } id)

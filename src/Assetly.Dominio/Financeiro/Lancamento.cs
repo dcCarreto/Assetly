@@ -130,6 +130,9 @@ public sealed class Lancamento
         Observacoes = Validacao.TextoOpcional(observacoes, "observações do lançamento", 500);
     }
 
+    /// <summary>O imóvel, veículo ou outro bem de que o lançamento trata (IPTU, IPVA, seguro); nulo solta.</summary>
+    public void DefinirBem(BemId? bem) => BemId = bem;
+
     public void DefinirParcela(int parcela, int total, Guid grupo)
     {
         if (total < 1 || parcela < 1 || parcela > total)
